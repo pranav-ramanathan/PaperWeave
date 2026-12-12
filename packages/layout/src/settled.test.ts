@@ -20,7 +20,6 @@ const text = (id: string, lines: number, more: Partial<Block> = {}): Block => ({
   lines,
   ...more,
 });
-
 const heading = (id: string, more: Partial<Block> = {}): Block => ({
   id,
   kind: 'heading',
@@ -39,6 +38,468 @@ const where = (pag: Pagination, blocks: readonly Block[]) =>
     const s = pag.places[i].slice;
     return `${b.id}@${s}/${+(pag.tops[i] - pag.slices[s].top).toFixed(6)}`;
   });
+
+describe('column-head headings that rejoin a proved paragraph', () => {
+  const opening = (path: 'flow' | 'waiting') =>
+    path === 'flow'
+      ? [text('printed', 4, { at: rows(0, 0, 4) }), text('edit', 6, { changed: true })]
+      : [text('printed', 10, { at: rows(0, 0, 10) })];
+  const noteRules: Rules = {
+    ...RULES,
+    notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+  };
+
+  test.each([
+    { top: 26, placed: 7, fixed: undefined },
+    { top: 36, placed: 6, fixed: 0 },
+  ])('checks the room for unproved body rows below a signed heading (pin: $top)', (c) => {
+    const blocks = [
+      heading('heading', { columnStart: -3 }),
+      text('body', 4, { at: [...rows(0, 6, 1), null, null, ...rows(0, c.top, 1)] }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(['heading@0/-3', `body@0/${c.placed}`]);
+    expect(page.places[1]?.fixed).toBe(c.fixed);
+    expect(page.slices[0].bottom).toBe(c.fixed === 0 ? c.top + 10 : 47);
+  });
+
+  test.each(['flow', 'waiting'] as const)(
+    '%s keeps the heading at the signed column origin',
+    (path) => {
+      const blocks = [
+        ...opening(path),
+        heading('heading', { columnStart: -3 }),
+        text('following', 2, { at: rows(1, 7, 2) }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      expect(where(page, blocks).slice(-2)).toEqual(['heading@1/-3', 'following@1/7']);
+      expect(page.places.at(-1)?.fixed).toBe(0);
+    },
+  );
+
+  test.each(['flow', 'waiting'] as const)(
+    '%s keeps a confirmed heading and the build’s one-row split at the signed origin',
+    (path) => {
+      const blocks: Block[] = [
+        ...opening(path),
+        heading('heading', { columnStart: -3 }),
+        { id: 'label', kind: 'box', height: 0 },
+        text('following', 3, { at: [...rows(1, 7, 1), ...rows(2, 0, 2)] }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      expect(where(page, blocks).slice(-3)).toEqual(['heading@1/-3', 'label@1/7', 'following@1/7']);
+      expect(page.places.at(-1)).toMatchObject({ fixed: 0, splits: [1] });
+    },
+  );
+
+  test.each(['flow', 'waiting'] as const)(
+    '%s includes a positive origin when checking a pin',
+    (path) => {
+      const blocks = [
+        ...opening(path),
+        heading('heading', { columnStart: 3 }),
+        text('following', 2, { at: rows(1, 8, 2) }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      expect(where(page, blocks).slice(-2)).toEqual(['heading@1/3', 'following@1/13']);
+      expect(page.places.at(-1)?.fixed).toBeUndefined();
+    },
+  );
+
+  describe.each(['flow', 'waiting'] as const)('%s overlap limit', (path) => {
+    test.each([
+      { lineHeight: 10, pin: 10, fixed: undefined },
+      { lineHeight: 10, pin: 10.5, fixed: 0 },
+      { lineHeight: 6, pin: 7, fixed: undefined },
+      { lineHeight: 6, pin: 7.5, fixed: 0 },
+    ])('a $lineHeight px heading and a pin at $pin px', ({ lineHeight, pin, fixed }) => {
+      const blocks = [
+        ...opening(path),
+        heading('heading', { lineHeight, columnStart: 3 }),
+        text('following', 2, { at: rows(1, pin, 2) }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      const top = fixed === 0 ? pin : 3 + lineHeight;
+      expect(where(page, blocks).slice(-2)).toEqual(['heading@1/3', `following@1/${top}`]);
+      expect(page.places.at(-1)?.fixed).toBe(fixed);
+    });
+
+    test.each([
+      { lineHeight: 10, pin: 10, fixed: undefined },
+      { lineHeight: 10, pin: 10.5, fixed: 0 },
+      { lineHeight: 6, pin: 7.5, fixed: 0 },
+      { lineHeight: 1, pin: 3.625, fixed: undefined },
+    ])(
+      'ignores an unprinted label after a $lineHeight px heading at pin $pin',
+      ({ lineHeight, pin, fixed }) => {
+        const blocks: Block[] = [
+          ...opening(path),
+          heading('heading', { lineHeight, columnStart: 3 }),
+          { id: 'label', kind: 'box', height: 0 },
+          text('following', 2, { at: rows(1, pin, 2) }),
+        ];
+        const page = paginateSettled(blocks, RULES, SHAPE);
+        expect(where(page, blocks).at(-1)).toBe(
+          `following@1/${fixed === 0 ? pin : 3 + lineHeight}`,
+        );
+        expect(page.places.at(-1)?.fixed).toBe(fixed);
+      },
+    );
+
+    test('keeps the space on an empty box above a pin with clearance', () => {
+      const blocks: Block[] = [
+        ...opening(path),
+        heading('heading', { columnStart: 3 }),
+        { id: 'spacer', kind: 'box', height: 0, space: 2 },
+        text('following', 2, { at: rows(1, 16, 2) }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      expect(where(page, blocks).slice(-3)).toEqual([
+        'heading@1/3',
+        'spacer@1/15',
+        'following@1/16',
+      ]);
+      expect(page.places.at(-1)?.fixed).toBe(0);
+    });
+  });
+
+  describe.each([
+    { path: 'same slice', before: [], slice: 0, top: 6 },
+    { path: 'next slice', before: opening('waiting'), slice: 1, top: 7 },
+  ])('$path note budget', ({ before, slice, top }) => {
+    test.each([
+      { count: 9, note: true, splits: [7], fixed: undefined },
+      { count: 7, note: true, splits: [], fixed: 0 },
+      { count: 9, note: false, splits: [], fixed: 0 },
+    ])('$count following rows with note=$note', ({ count, note, splits, fixed }) => {
+      const blocks = [
+        ...before,
+        heading('heading', { columnStart: -3 }),
+        text('following', count, {
+          at: rows(slice, top, count),
+          notes: note ? [{ row: 0, lines: 1 }] : undefined,
+        }),
+      ];
+      const page = paginateSettled(blocks, noteRules, SHAPE);
+      expect(where(page, blocks).slice(-2)).toEqual([
+        `heading@${slice}/-3`,
+        `following@${slice}/${fixed === 0 ? top : 7}`,
+      ]);
+      expect(page.places.at(-1)?.splits).toEqual(splits);
+      expect(page.places.at(-1)?.fixed).toBe(fixed);
+      expect(page.columns[slice].feet ?? []).toEqual(
+        note ? [{ block: blocks.length - 1, note: 0, from: 0, to: 1 }] : [],
+      );
+      const { bottom, top: sliceTop } = page.slices[slice];
+      expect(bottom - sliceTop + (note ? 20 : 0)).toBeLessThanOrEqual(SHAPE.rest.height);
+    });
+
+    test.each([
+      { tail: 7, mark: 'following', splits: [5], fixed: undefined },
+      { tail: 7, mark: 'tail', splits: [5], fixed: undefined },
+      { tail: 5, mark: 'following', splits: [], fixed: 0 },
+      { tail: 5, mark: 'tail', splits: [], fixed: 0 },
+      { tail: 7, mark: 'neither', splits: [], fixed: 0 },
+    ])('$tail trailing rows with the note on $mark', ({ tail, mark, splits, fixed }) => {
+      const notes = [{ row: 0, lines: 1 }];
+      const blocks = [
+        ...before,
+        heading('heading', { columnStart: -3 }),
+        text('following', 2, {
+          at: rows(slice, top, 2),
+          notes: mark === 'following' ? notes : undefined,
+        }),
+        text('tail', tail, {
+          at: rows(slice, top + 20, tail),
+          notes: mark === 'tail' ? notes : undefined,
+        }),
+      ];
+      const page = paginateSettled(blocks, noteRules, SHAPE);
+      expect(where(page, blocks).slice(-3)).toEqual([
+        `heading@${slice}/-3`,
+        `following@${slice}/${top}`,
+        `tail@${slice}/${top + 20}`,
+      ]);
+      expect(page.places.at(-2)?.fixed).toBe(0);
+      expect(page.places.at(-1)?.splits).toEqual(splits);
+      expect(page.places.at(-1)?.fixed).toBe(fixed);
+      const marked = blocks.length - (mark === 'following' ? 2 : 1);
+      expect(page.columns[slice].feet ?? []).toEqual(
+        mark === 'neither' ? [] : [{ block: marked, note: 0, from: 0, to: 1 }],
+      );
+      const { bottom, top: sliceTop } = page.slices[slice];
+      expect(bottom - sliceTop + (mark === 'neither' ? 0 : 20)).toBeLessThanOrEqual(
+        SHAPE.rest.height,
+      );
+    });
+  });
+
+  test.each([
+    { lines: 1, count: 8, splits: [6], fixed: undefined },
+    { lines: 3, count: 6, splits: [4], fixed: undefined },
+    { lines: 0, count: 8, splits: [], fixed: 0 },
+  ])(
+    'budgets a $lines-line note on the continued row before $count trailing rows',
+    ({ lines, count, splits, fixed }) => {
+      const blocks = [
+        heading('heading', { columnStart: -3 }),
+        text('following', 11, {
+          at: [...rows(0, 6, 9), ...rows(1, 0, 2)],
+          notes: lines ? [{ row: 9, lines }] : undefined,
+        }),
+        text('tail', count, { at: rows(1, 20, count) }),
+      ];
+      const page = paginateSettled(blocks, noteRules, SHAPE);
+      expect(where(page, blocks)).toEqual(['heading@0/-3', 'following@0/6', 'tail@1/20']);
+      expect(page.places[1]).toMatchObject({ fixed: 0, splits: [9] });
+      expect(page.places[2].splits).toEqual(splits);
+      expect(page.places[2].fixed).toBe(fixed);
+      expect(page.columns[1].feet ?? []).toEqual(
+        lines ? [{ block: 1, note: 0, from: 0, to: lines }] : [],
+      );
+      const { bottom, top } = page.slices[1];
+      expect(bottom - top + (lines ? 10 * (lines + 1) : 0)).toBe(SHAPE.rest.height);
+    },
+  );
+
+  test('a heading note leaves a later column without notes on its own anchors', () => {
+    const blocks = [
+      heading('heading', { columnStart: -3 }),
+      text('with note', 2, { at: rows(0, 7, 2), notes: [{ row: 0, lines: 1 }] }),
+      text('middle', 1, { at: rows(1, 0, 1) }),
+      text('later', 10, { at: rows(2, 1, 10) }),
+    ];
+    const page = paginateSettled(blocks, noteRules, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'heading@0/-3',
+      'with note@0/7',
+      'middle@1/0',
+      'later@2/1',
+    ]);
+    expect(page.columns[0].feet).toEqual([{ block: 1, note: 0, from: 0, to: 1 }]);
+    expect(page.columns[2].feet).toBeUndefined();
+    expect(page.places[3]).toMatchObject({ fixed: 0, splits: [] });
+  });
+
+  test('a pinned row can split one insertion when there is room for the other notes', () => {
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 120 } };
+    const long = { row: 0, lines: 7 };
+    const short = { row: 0, lines: 1 };
+    const body = (notes: Block['notes']) => [
+      heading('heading', { columnStart: -3 }),
+      text('body', 1, { at: rows(0, 49, 1), notes }),
+    ];
+    const split = body([long]);
+    const kept = paginateSettled(split, noteRules, shape);
+    expect(where(kept, split)).toEqual(['heading@0/-3', 'body@0/49']);
+    expect(kept.columns.map((c) => c.feet)).toEqual([
+      [{ block: 1, note: 0, from: 0, to: 5 }],
+      [{ block: 1, note: 0, from: 5, to: 7 }],
+    ]);
+
+    const crowded = body([long, short]);
+    const flowed = paginateSettled(crowded, noteRules, shape);
+    expect(where(flowed, crowded)).toEqual(['heading@0/-3', 'body@0/7']);
+    expect(flowed.places[1]?.fixed).toBeUndefined();
+    expect(flowed.columns[0].feet).toEqual([
+      { block: 1, note: 0, from: 0, to: 7 },
+      { block: 1, note: 1, from: 0, to: 1 },
+    ]);
+  });
+
+  test.each([
+    { count: 8, fixed: 0, placed: 6 },
+    { count: 9, fixed: undefined, placed: 7 },
+  ])('checks an unproved continuation row after $count pinned rows', ({ count, fixed, placed }) => {
+    const at = [...rows(0, 6, 1), ...rows(1, 0, count), null, ...rows(2, 10, 1)];
+    const blocks: Block[] = [
+      heading('heading', { columnStart: -3 }),
+      { id: 'figure', kind: 'box', height: 10, float: true, at: rows(1, 90, 1) },
+      text('following', at.length, { at }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(['heading@0/-3', 'figure@1/90', `following@0/${placed}`]);
+    expect(page.places[1]?.apart).toBe(true);
+    expect(page.places[2]?.fixed).toBe(fixed);
+    const { bottom, top } = page.slices[1];
+    expect(bottom - top).toBeLessThanOrEqual(90);
+  });
+
+  test.each([
+    { leadingTop: 0, count: 8, fixed: 9 },
+    { leadingTop: 6, count: 9, fixed: undefined },
+  ])('checks an unproved row when rejoining at a column break ($count pinned rows)', (c) => {
+    const at = [...rows(0, c.leadingTop, 9), ...rows(1, 0, c.count), null, ...rows(2, 10, 1)];
+    const blocks: Block[] = [
+      heading('heading', { columnStart: -3 }),
+      { id: 'figure', kind: 'box', height: 10, float: true, at: rows(1, 90, 1) },
+      text('following', at.length, { at }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(['heading@0/-3', 'figure@1/90', 'following@0/7']);
+    expect(page.places[1]?.apart).toBe(true);
+    expect(page.places[2]?.fixed).toBe(c.fixed);
+    expect(page.places[2]?.splits).toEqual([9, 18]);
+    const { bottom, top } = page.slices[1];
+    expect(bottom - top).toBe(90);
+  });
+
+  describe.each([
+    { path: 'same slice', before: [], slice: 0 },
+    { path: 'next slice', before: opening('waiting'), slice: 1 },
+  ])('$path held figure', ({ before, slice }) => {
+    test.each([
+      { prefix: 0, split: 5 },
+      { prefix: 2, split: 3 },
+    ])('keeps the figure clear after $prefix pinned rows', ({ prefix, split }) => {
+      const following = [
+        ...(prefix ? [text('near', prefix, { at: rows(slice, 7, prefix) })] : []),
+        text('following', 6 - prefix, { at: rows(slice, 7 + 10 * prefix, 6 - prefix) }),
+      ];
+      const blocks: Block[] = [
+        ...before,
+        heading('heading', { columnStart: -3 }),
+        {
+          id: 'figure',
+          kind: 'box',
+          height: 30,
+          float: true,
+          preserveHeight: true,
+          at: rows(slice, 64, 1),
+        },
+        ...following,
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      const figure = blocks.length - following.length - 1;
+      expect(where(page, blocks).at(figure)).toBe(`figure@${slice}/64`);
+      expect(where(page, blocks).at(-1)).toBe(`following@${slice}/${7 + 10 * prefix}`);
+      if (prefix) expect(page.places.at(-2)?.fixed).toBe(0);
+      expect(page.places.at(-1)?.splits).toEqual([split]);
+      expect(page.places.at(-1)?.fixed).toBeUndefined();
+      expect(page.places[figure]?.apart).toBe(true);
+    });
+
+    test.each([
+      { count: 3, fixed: 0, placed: 6, splits: [] },
+      { count: 5, fixed: undefined, placed: 7, splits: [3] },
+    ])(
+      'keeps a flowing note above the figure after $count body rows',
+      ({ count, fixed, placed, splits }) => {
+        const blocks: Block[] = [
+          ...before,
+          heading('heading', { columnStart: -3 }),
+          { id: 'figure', kind: 'box', height: 30, float: true, at: rows(slice, 64, 1) },
+          text('following', count, { at: rows(slice, 6, count), notes: [{ row: 0, lines: 1 }] }),
+        ];
+        const page = paginateSettled(blocks, noteRules, SHAPE);
+        const body = blocks.length - 1;
+        expect(where(page, blocks).slice(-2)).toEqual([
+          `figure@${slice}/64`,
+          `following@${slice}/${placed}`,
+        ]);
+        expect(page.places[body - 1]?.apart).toBe(true);
+        expect(page.places[body]?.splits).toEqual(splits);
+        expect(page.places[body]?.fixed).toBe(fixed);
+        expect(page.columns[slice].feet).toEqual([{ block: body, note: 0, from: 0, to: 1 }]);
+        const { bottom, top } = page.slices[slice];
+        expect(bottom - top + 20).toBeLessThanOrEqual(64);
+      },
+    );
+  });
+
+  test('a printed note below a held figure keeps the body pinned', () => {
+    const blocks: Block[] = [
+      heading('heading', { columnStart: -3 }),
+      { id: 'figure', kind: 'box', height: 20, float: true, at: rows(0, 64, 1) },
+      text('following', 5, {
+        at: rows(0, 7, 5),
+        notes: [{ row: 0, lines: 1, slices: [0], baselines: [98] }],
+      }),
+    ];
+    const page = paginateSettled(blocks, noteRules, SHAPE);
+    expect(where(page, blocks)).toEqual(['heading@0/-3', 'figure@0/64', 'following@0/7']);
+    expect(page.places[1]?.apart).toBe(true);
+    expect(page.places[2]).toMatchObject({ fixed: 0, splits: [] });
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(57);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('waiting below a held float keeps its fitted clearance and following pin', () => {
+    const blocks: Block[] = [
+      ...opening('waiting'),
+      heading('heading', { columnStart: -3 }),
+      text('following', 2, { space: 4, at: rows(1, 44, 2) }),
+      { id: 'figure', kind: 'box', float: true, height: 30, at: rows(1, 0, 1) },
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks).slice(-3)).toEqual(['heading@1/33', 'following@1/44', 'figure@1/0']);
+    expect(page.places.at(-2)?.fixed).toBe(0);
+    expect(page.places.at(-1)?.apart).toBe(true);
+  });
+});
+
+describe.each([false, true])('heading keeps during live rejoin (label: %s)', (label) => {
+  test.each([
+    { proof: 'live', changed: true, cut: 1, split: 2, fixed: undefined },
+    { proof: 'current build', changed: false, cut: 1, split: 1, fixed: 0 },
+    { proof: 'live', changed: true, cut: 2, split: 2, fixed: 0 },
+  ])('a $proof heading with a pin that breaks after $cut row(s)', (c) => {
+    const blocks = [
+      text('prefix', 5, { at: rows(0, 0, 5) }),
+      heading('heading', { changed: c.changed }),
+      ...(label ? [{ id: 'label', kind: 'box' as const, height: 0 }] : []),
+      text('body', 3, { at: [...rows(0, 100 - 10 * c.cut, c.cut), ...rows(1, 0, 3 - c.cut)] }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    const body = blocks.length - 1;
+    expect(page.places[1].slice).toBe(0);
+    expect(page.places[body]).toMatchObject({ slice: 0, splits: [c.split] });
+    expect(page.places[body].fixed).toBe(c.fixed);
+    expect(sliceOfLine(page, body, 1)).toBe(c.split === 1 ? 1 : 0);
+  });
+
+  test.each([
+    { top: 80, placed: 80, fixed: 0 },
+    { top: 90, placed: 72, fixed: undefined },
+  ])(
+    'keeps an unpinned second body row within the column (pin: $top)',
+    ({ top, placed, fixed }) => {
+      const blocks = [
+        text('prefix', 5, { at: rows(0, 0, 5) }),
+        heading('heading', { changed: true }),
+        ...(label ? [{ id: 'label', kind: 'box' as const, height: 0 }] : []),
+        text('body', 3, { at: [{ slice: 0, top }, null, { slice: 1, top: 0 }] }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      const body = blocks.length - 1;
+      expect(where(page, blocks).at(-1)).toBe(`body@0/${placed}`);
+      expect(page.places[body]).toMatchObject({ slice: 0, splits: [2] });
+      expect(page.places[body].fixed).toBe(fixed);
+      expect(sliceOfLine(page, body, 1)).toBe(0);
+      expect(page.slices[0].bottom - page.slices[0].top).toBeLessThanOrEqual(SHAPE.rest.height);
+    },
+  );
+
+  test.each([
+    { top: 70, placed: 70, fixed: 0 },
+    { top: 80, placed: 62, fixed: undefined },
+  ])('keeps an unpinned second body row above a held float (pin: $top)', (c) => {
+    const blocks: Block[] = [
+      text('prefix', 4, { at: rows(0, 0, 4) }),
+      { id: 'figure', kind: 'box', float: true, height: 10, at: rows(0, 90, 1) },
+      heading('heading', { changed: true }),
+      ...(label ? [{ id: 'label', kind: 'box' as const, height: 0 }] : []),
+      text('body', 3, { at: [{ slice: 0, top: c.top }, null, { slice: 1, top: 10 }] }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    const body = blocks.length - 1;
+    expect(page.places[1]).toMatchObject({ slice: 0, apart: true });
+    expect(where(page, blocks).at(-1)).toBe(`body@0/${c.placed}`);
+    expect(page.places[body]).toMatchObject({ slice: 0, splits: [2] });
+    expect(page.places[body].fixed).toBe(c.fixed);
+    expect(page.slices[0].bottom - page.slices[0].top).toBeLessThanOrEqual(90);
+  });
+});
 
 describe('rejoining around a held figure', () => {
   const figure: Block = {
@@ -357,6 +818,214 @@ describe('paginateSettled', () => {
     expect(paginateSettled(blocks, RULES, SHAPE)).toEqual(plain);
   });
 
+  test.each([
+    { top: 30, placed: 0, fixed: undefined, bottom: 40 },
+    { top: 38, placed: 10, fixed: 0, bottom: 48 },
+    { top: 40, placed: 10, fixed: 0, bottom: 50 },
+  ])('checks the room for a wrapped command between two pins (last pin: $top)', (c) => {
+    const blocks = [text('body', 4, { at: [...rows(0, 10, 1), null, null, ...rows(0, c.top, 1)] })];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([`body@0/${c.placed}`]);
+    expect(page.places[0]?.fixed).toBe(c.fixed);
+    expect(page.slices[0].bottom).toBe(c.bottom);
+  });
+
+  test('a gap check leaves consecutive pins on their measured baselines', () => {
+    const blocks = [text('body', 4, { at: rows(0, 10, 4, 6) })];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(['body@0/10']);
+    expect(page.places[0]?.fixed).toBe(0);
+    expect(page.slices[0].bottom).toBe(38);
+  });
+
+  test.each([
+    { count: 1, next: 20, fixed: 0, splits: [2], bottom: 90 },
+    { count: 3, next: 20, fixed: 0, splits: [3], bottom: 100 },
+    { count: 3, next: 0, fixed: undefined, splits: [], bottom: 50 },
+  ])('turns an overflowing gap only when there is room before the next pin', (c) => {
+    const at = [...rows(0, 70, 1), ...Array<null>(c.count).fill(null), ...rows(1, c.next, 1)];
+    const page = paginateSettled([text('body', at.length, { at })], RULES, SHAPE);
+    expect(page.places[0]?.fixed).toBe(c.fixed);
+    expect(page.places[0]?.splits).toEqual(c.splits);
+    expect(page.slices[0].bottom).toBe(c.bottom);
+  });
+
+  test.each([false, true])('many gap turns keep a bounded probe (last gap fits: %s)', (fits) => {
+    const count = 12;
+    const anchors = Array.from({ length: count }, (_, slice) => [
+      ...rows(slice, 20, 7),
+      null,
+      null,
+    ]).flat();
+    if (fits) anchors.pop();
+
+    let reads = 0;
+    const at = new Proxy(anchors, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const page = paginateSettled([text('body', at.length, { at })], RULES, SHAPE);
+    expect(reads).toBeLessThan(2_048);
+    if (fits) {
+      expect(page.places[0]).toMatchObject({
+        slice: 0,
+        fixed: 0,
+        splits: Array.from({ length: count - 1 }, (_, slice) => 8 + slice * 9),
+      });
+    } else {
+      expect(page.places[0]).toMatchObject({
+        slice: 0,
+        splits: Array.from({ length: 10 }, (_, slice) => 10 + slice * 10),
+      });
+      expect(page.places[0]?.fixed).toBeUndefined();
+    }
+  });
+
+  test.each([false, true])('a trailing gap fits the column (distant pin: %s)', (distant) => {
+    const body = (top: number) => {
+      const at = [...rows(0, top, 1), null, null, ...(distant ? rows(2, 20, 1) : [])];
+      return text('body', at.length, { at });
+    };
+    const kept = paginateSettled([body(70)], RULES, SHAPE);
+    expect(kept.places[0]?.fixed).toBe(0);
+    expect(kept.slices[0].bottom).toBe(100);
+
+    const flowed = paginateSettled([body(80)], RULES, SHAPE);
+    expect(flowed.places[0]?.fixed).toBeUndefined();
+    expect(flowed.slices[0].bottom).toBe(distant ? 40 : 30);
+  });
+
+  test.each([
+    { top: 50, fixed: 0, bottom: 80 },
+    { top: 60, fixed: undefined, bottom: 30 },
+  ])('a trailing gap leaves room for a note anchored above it (pin: $top)', (c) => {
+    const rules: Rules = {
+      ...RULES,
+      notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+    };
+    const body = text('body', 3, {
+      at: [...rows(0, c.top, 1), null, null],
+      notes: [{ row: 0, lines: 1 }],
+    });
+    const page = paginateSettled([body], rules, SHAPE);
+    expect(page.places[0]?.fixed).toBe(c.fixed);
+    expect(page.slices[0].bottom).toBe(c.bottom);
+    expect(page.columns[0].feet).toEqual([{ block: 0, note: 0, from: 0, to: 1 }]);
+  });
+
+  test.each([
+    { count: 6, figure: false, fixed: 0, splits: [] },
+    { count: 8, figure: false, fixed: undefined, splits: [6] },
+    { count: 5, figure: true, fixed: undefined, splits: [4] },
+  ])('later pins leave room for the note carried by a turned list row', (c) => {
+    const rules: Rules = {
+      ...RULES,
+      notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+    };
+    const blocks: Block[] = [
+      text('list', 3, {
+        at: [...rows(0, 90, 1), null, ...rows(1, 10, 1)],
+        notes: [{ row: 1, lines: 1 }],
+      }),
+      ...(c.figure
+        ? [{ id: 'figure', kind: 'box' as const, height: 10, float: true, at: rows(1, 84, 1) }]
+        : []),
+      text('tail', c.count, { at: rows(1, 20, c.count) }),
+    ];
+    const page = paginateSettled(blocks, rules, SHAPE);
+    expect(page.places[0]).toEqual({ slice: 0, fixed: 0, splits: [1] });
+    if (c.figure) expect(page.places[1]?.apart).toBe(true);
+    expect(page.places.at(-1)?.fixed).toBe(c.fixed);
+    expect(page.places.at(-1)?.splits).toEqual(c.splits);
+    expect(page.columns[1].feet).toEqual([{ block: 0, note: 0, from: 0, to: 1 }]);
+    const { bottom, top } = page.slices[1];
+    expect(bottom - top + 20).toBeLessThanOrEqual(c.figure ? 84 : 100);
+  });
+
+  test.each([
+    { top: 0, fixed: undefined, splits: [], apart: undefined },
+    { top: 10, fixed: 0, splits: [1], apart: true },
+  ])('does not turn a list row through a later apart box (box top: $top)', (c) => {
+    const blocks: Block[] = [
+      text('list', 3, { at: [...rows(0, 90, 1), null, ...rows(1, 20, 1)] }),
+      { id: 'aside', kind: 'box', height: 10, at: rows(1, c.top, 1) },
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0]?.fixed).toBe(c.fixed);
+    expect(page.places[0]?.splits).toEqual(c.splits);
+    expect(page.places[1]?.apart).toBe(c.apart);
+  });
+
+  describe('a box that has moved inline since the build', () => {
+    const edited = text('edit', 1, { changed: true, built: 1 });
+    const aside = (top: number): Block => ({
+      id: 'aside',
+      kind: 'box',
+      height: 10,
+      at: rows(0, top, 1),
+    });
+
+    test('an unproved row can use the old box position', () => {
+      const blocks = [edited, aside(35), text('list', 2, { at: [...rows(0, 25, 1), null] })];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      expect(where(page, blocks)).toEqual(['edit@0/0', 'aside@0/10', 'list@0/25']);
+      expect(page.places[1]?.apart).toBeUndefined();
+      expect(page.places[2]).toMatchObject({ fixed: 0, splits: [] });
+      expect(page.slices[0].bottom - page.slices[0].top).toBe(45);
+    });
+
+    test('a flowing note can use the old box position', () => {
+      const rules: Rules = {
+        ...RULES,
+        notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+      };
+      const blocks = [
+        edited,
+        aside(45),
+        text('body', 1, { at: rows(0, 25, 1), notes: [{ row: 0, lines: 1 }] }),
+      ];
+      const page = paginateSettled(blocks, rules, SHAPE);
+      expect(where(page, blocks)).toEqual(['edit@0/0', 'aside@0/10', 'body@0/25']);
+      expect(page.places[1]?.apart).toBeUndefined();
+      expect(page.places[2]?.fixed).toBe(0);
+      expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    });
+
+    test('a measured list prefix can use the old box position', () => {
+      const blocks = [
+        edited,
+        aside(45),
+        text('body', 1, { at: rows(0, 25, 1) }),
+        text('list', 2, { changed: true, atPrefix: rows(0, 45, 1) }),
+      ];
+      const page = paginateSettled(blocks, RULES, SHAPE);
+      expect(where(page, blocks)).toEqual(['edit@0/0', 'aside@0/10', 'body@0/25', 'list@0/45']);
+      expect(page.places[1]?.apart).toBeUndefined();
+      expect(page.places[2]?.fixed).toBe(0);
+      expect(page.places[3]).toMatchObject({ fixed: 0, splits: [] });
+    });
+  });
+
+  test('a gap turn cannot split the first two rows after a heading', () => {
+    const blocks = [
+      heading('heading', { columnStart: -3 }),
+      text('body', 4, { at: [...rows(0, 90, 1), null, null, ...rows(1, 50, 1)] }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(['heading@0/-3', 'body@0/7']);
+    expect(page.places[1]).toEqual({ slice: 0, splits: [] });
+  });
+
+  test('a changed list with the only remaining anchors flows as one block', () => {
+    const list = text('list', 8, { changed: true, atPrefix: rows(0, 50, 3, 20) });
+    const pag = paginateSettled([list], RULES, { ...SHAPE, cols: 2 });
+    expect(pag.settled).toBeUndefined();
+    expect(pag.places[0]).toEqual({ slice: 0, splits: [] });
+    expect(pag.tops[0]).toBe(0);
+  });
+
   test('a full-width title leaves room in both columns', () => {
     const title = {
       id: 'title',
@@ -379,6 +1048,69 @@ describe('paginateSettled', () => {
       'right@1/35',
       'right anchor@1/55',
     ]);
+  });
+
+  test('a proven prefix uses its measured column room while later rows and notes flow', () => {
+    const shape: Shape = { ...SHAPE, cols: 2 };
+    const rules: Rules = {
+      ...RULES,
+      notes: { skip: 5, stretch: 0, shrink: 0, sep: 7, leading: 8, depth: 0, split: 100 },
+    };
+    const title: Block = { id: 'title', kind: 'box', height: 30, at: rows(0, 0, 1), span: 2 };
+    const lead = text('lead', 1, { at: rows(0, 30, 1) });
+    const list = text('list', 8, {
+      changed: true,
+      atPrefix: rows(0, 50, 3, 20),
+      notes: [{ row: 3, lines: 1 }],
+    });
+    const pag = paginateSettled([title, lead, list], rules, shape);
+    expect(pag.places[2]).toEqual({ slice: 0, splits: [3], fixed: 0 });
+    expect(pag.columnHeads?.[1]).toBe(30);
+    expect(pag.columns[0].feet).toBeUndefined();
+    expect(pag.columns[1].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+
+    const less = text('list', 8, { changed: true, atPrefix: rows(0, 50, 3) });
+    const fits = paginateSettled([title, lead, less], rules, shape);
+    expect(fits.places[2]).toEqual({ slice: 0, splits: [5], fixed: 0 });
+
+    const short: Shape = { ...shape, first: [{ ...shape.rest, height: 90 }] };
+    const tooTall = paginateSettled([title, lead, list], rules, short);
+    expect(tooTall.places[2].fixed).toBeUndefined();
+    const earlierEdit = paginateSettled([title, { ...lead, changed: true }, list], rules, shape);
+    expect(earlierEdit.places[2].fixed).toBeUndefined();
+    const priorNote = { ...lead, notes: [{ row: 0, lines: 1, slices: [0] }] };
+    const withNote = paginateSettled([title, priorNote, list], rules, shape);
+    expect(withNote.places[2].fixed).toBeUndefined();
+  });
+
+  test.each([
+    { height: 0, note: false, fixed: 0 },
+    { height: 1, note: false, fixed: undefined },
+    { height: 0, note: true, fixed: undefined },
+  ])('a box of height $height and note=$note before a measured negative column origin', (c) => {
+    const rules: Rules = {
+      ...RULES,
+      leading: 15.9375,
+      notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+    };
+    const shape = { ...SHAPE, cols: 2, rest: { ...SHAPE.rest, height: 195.234375 } };
+    const blocks: Block[] = [
+      { id: 'before', kind: 'box', height: c.height, notes: c.note ? [{ row: 0, lines: 1 }] : [] },
+      text('lead', 1, { at: rows(0, -1.046875, 1) }),
+      text('list', 9, {
+        changed: true,
+        atPrefix: [22.359375, 74.34375, 126.3125, 178.28125].map((top) => ({ slice: 0, top })),
+      }),
+    ];
+
+    const page = paginateSettled(blocks, rules, shape);
+    expect(page.places[1].fixed).toBe(c.fixed);
+    expect(page.places[2].fixed).toBe(c.fixed);
+    if (c.fixed === 0) {
+      expect(where(page, blocks)).toEqual(['before@0/0', 'lead@0/-1.046875', 'list@0/22.359375']);
+      expect(page.places[2].splits).toEqual([4]);
+      expect(page.columns[1]).toMatchObject({ block: 2, line: 4 });
+    }
   });
 
   test('a full-width title keeps its room when text must flow before the first known line', () => {

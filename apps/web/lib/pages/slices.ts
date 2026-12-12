@@ -223,7 +223,7 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
   const box = block.kind === 'box';
   const rows = box ? 1 : block.lines!;
   const step = box ? block.height! : (block.lineHeight ?? rules.leading);
-  const at = block.at!;
+  const at = (block.changed ? block.atPrefix : block.at)!;
   const H = f.colH;
   const col = pag.columns[k];
   const starts = col.block === b && col.line === 0;
@@ -254,7 +254,8 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
     if (next !== slice) placed.push({ row, slice: next, jump: want - was });
     // A row of the part the build set always has its jump, if only of nothing: its line ends in a
     // block of its own, never where the browser would wrap.
-    jumps.push(row >= fixed! || want !== was || next !== slice ? want - was : undefined);
+    const set = row >= fixed! && row < at.length;
+    jumps.push(set || want !== was || next !== slice ? want - was : undefined);
     shown.push(want);
     slice = next;
   }

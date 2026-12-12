@@ -67,6 +67,8 @@ export type Block = {
   float?: boolean;
   /** The glue above the block. It is in the galley, but dropped at the top of a page. */
   space?: number;
+  /** Where a heading's row starts if it flows to an empty column in a settled paper. */
+  columnStart?: number;
   /** How far that glue may stretch (TeX's `plus`). Only used to judge breaks. */
   stretch?: number;
   /** Penalty for ending a page just before this block: −300 before a section, 10000 before a
@@ -75,6 +77,8 @@ export type Block = {
   /** Where a build set each of the block's rows (one per row; null for a row it did not prove),
    * when it proved them: read only by `paginateSettled` (settled.ts). */
   at?: readonly (Anchor | null)[];
+  /** A changed block's proven first rows, all on one slice. The rest are laid out live. */
+  atPrefix?: readonly Anchor[];
   /** The block is not as the build that set the others saw it (edited, or new): the pages after
    * it are the page builder's again, until one starts where the build's did (settled.ts). */
   changed?: boolean;
@@ -163,7 +167,7 @@ export type ColumnStart = {
 export type Place = {
   slice: number;
   splits: number[];
-  /** The rows from this one on are where the build set them (`Block.at`; settled.ts). */
+  /** The rows from this one through the end of `Block.at` or `Block.atPrefix` are set. */
   fixed?: number;
   /**
    * The top of its first row, from its slice's head, for a block the build did not prove that
@@ -409,11 +413,13 @@ export function buildColumn(
   held: readonly NotePart[] = [],
   /** The notes already at this page's foot (settled.ts): their room is taken; `height` is not read. */
   from?: Foot,
+  /** Where the first row starts in an empty column (settled.ts), relative to its usual top. */
+  columnStart = 0,
 ) {
   const n = blocks.length;
   let best: [number, number] | null = null;
   let least = AWFUL_BAD;
-  let natural = used; // the page's height so far, from the top of its first row
+  let natural = used;
   let stretch = 0;
   // The notes (TeX's insertions, tex.web §1008–§1010): the page's goal, less the notes' room.
   const nr = rules.notes;
@@ -433,7 +439,7 @@ export function buildColumn(
   // Past the end: a page of notes held over, and nothing else (LaTeX's \clearpage).
   if (start >= n) return { block: n, line: 0, seen: n, feet: foot.feet, held: foot.wait };
 
-  if (used > 0 && start < n) {
+  if (used > 0) {
     const p = penaltyAt(blocks, start, line, rules);
     if (p < INF_PENALTY) {
       [best, least] = [[start, line], cost(p)];
@@ -443,7 +449,7 @@ export function buildColumn(
       if (least === AWFUL_BAD || p <= -INF_PENALTY) return at(start, line, start);
     }
     if (line === 0) natural += blocks[start].space ?? 0;
-  }
+  } else natural += columnStart;
   let b = start;
   let l = line;
   for (;;) {

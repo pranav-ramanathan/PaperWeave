@@ -62,6 +62,7 @@ import {
   emptyColumn,
   Foot,
   isBox,
+  noteHeight,
   type ColumnStart,
   type Note,
   type NotePart,
@@ -99,14 +100,18 @@ const GIVE = 1 / 3;
 export function anchorsOf(b: Block): Block['at'] | null {
   const at = b.at;
   if (!at || b.changed || at.length !== rowsOf(b) || !at[0]) return null;
+  return ordered(at) ? at : null;
+}
+
+function ordered(at: readonly (Anchor | null)[]) {
   let p: Anchor | null = null;
   for (const a of at) {
     if (!a) continue;
-    if (!Number.isInteger(a.slice) || a.slice < 0 || !Number.isFinite(a.top)) return null;
-    if (p && (a.slice < p.slice || (a.slice === p.slice && a.top <= p.top))) return null;
+    if (!Number.isInteger(a.slice) || a.slice < 0 || !Number.isFinite(a.top)) return false;
+    if (p && (a.slice < p.slice || (a.slice === p.slice && a.top <= p.top))) return false;
     p = a;
   }
-  return at;
+  return true;
 }
 
 /** Whether a row the build set comes before another: on an earlier slice, or higher on the same. */
@@ -176,6 +181,7 @@ export function paginateSettled(
   prev?: Pagination,
 ): Pagination {
   const anchors = blocks.map(anchorsOf);
+  // A changed block's prefix can extend an in-step walk, but cannot start one on its own.
   if (!anchors.some(Boolean))
     return paginate(blocks, rules, shape, prev?.settled ? undefined : prev);
   check(blocks);
@@ -245,6 +251,11 @@ export function paginateSettled(
       height(s),
     );
 
+  // A box already passed by the walk keeps its old room only if it was set apart.
+  const reservationsFor = (b: number) => [...done, ...floats.filter((f) => f.b > b && !held[f.b])];
+  const overlapsRoom = (rooms: readonly Room[], slice: number, top: number, bottom: number) =>
+    rooms.some((f) => f.slice === slice && Math.min(f.bottom, bottom) - Math.max(f.top, top) > FIT);
+
   // Where the walk is: the slice being filled, the bottom of what is in it (from its head), and
   // whether it is empty (the glue above the next block is then dropped, as at any page's head).
   let k = 0;
@@ -252,6 +263,9 @@ export function paginateSettled(
   let empty = true;
   /** The height of the last row set in the slice being filled. */
   let lastH = 0;
+  let originRowHeight: number | undefined;
+  let columnAtOrigin = false;
+  let recheckNotes = false;
   /** The last row set where the build set it. */
   let mark: Anchor | null = null;
   /** After flow, the notes can leave different room under the build's rows. */
@@ -351,15 +365,30 @@ export function paginateSettled(
     from: number,
     position?: RowPosition,
     budget: Budget = { slice: k, foot, empty },
-    rejoin?: { waitingCount: number; floats: readonly Room[] },
+    rejoin?: {
+      waitingCount: number;
+      checkFloats: boolean;
+      reservations: readonly Room[];
+      unprovedBlock?: number;
+    },
   ) => {
     const f = budget.foot.clone();
     let natural = from;
     let bottom = from;
     let waitingEnd: number | undefined;
+    let unprovedEnd: number | undefined;
+    let afterUnproved = false;
     let overlapsFloat = false;
+    let overlapsPin = false;
     rows.forEach(([w, r], i) => {
       const at = position?.(w, r, i);
+      if (
+        afterUnproved &&
+        at?.proven &&
+        at.top !== undefined &&
+        natural - at.top > overlapRoom(rowHeight(blocks[w], rules), w) + FIT
+      )
+        overlapsPin = true;
       if (at?.top !== undefined) natural = at.top;
       else if (r === 0 && !(budget.empty && i === 0)) natural += blocks[w].space ?? 0;
       const top = natural;
@@ -367,13 +396,27 @@ export function paginateSettled(
       bottom = Math.max(bottom, natural);
       if (rejoin) {
         if (i + 1 === rejoin.waitingCount) waitingEnd = bottom;
-        overlapsFloat ||= rejoin.floats.some(
-          (f) => Math.min(f.bottom, natural) - Math.max(f.top, top) > FIT,
-        );
+        afterUnproved = w === rejoin.unprovedBlock && !at?.proven;
+        if (afterUnproved) unprovedEnd = bottom;
+        if (afterUnproved || rejoin.checkFloats)
+          overlapsFloat ||= overlapsRoom(
+            afterUnproved ? rejoin.reservations : done,
+            budget.slice,
+            top,
+            natural,
+          );
       }
       notesOf(f, w, r, natural, !!at?.proven, budget.later, budget.slice);
     });
-    return { end: bottom, waitingEnd, overlapsFloat, goal: f.goal + f.shrink, foot: f };
+    return {
+      end: bottom,
+      waitingEnd,
+      unprovedEnd,
+      overlapsFloat,
+      overlapsPin,
+      goal: f.goal + f.shrink,
+      foot: f,
+    };
   };
   type RejoinLimit = { bottom: number; whole?: boolean; fitWaiting?: boolean };
   const withinBudget = (
@@ -387,15 +430,7 @@ export function paginateSettled(
     const reserve = Math.max(0, height(slice) - goal);
     return (allowOverfull && reserve === 0) || end <= bottom - reserve + FIT;
   };
-  /**
-   * A pictured note reserves everything from just above it to the column foot. A note drawn at
-   * its printed baselines can be in that room already. For fixed rows, leave room for both the
-   * picture and the actual note positions, with the same clearance as the view gives the notes.
-   */
-  const printedNoteGoal = (foot: Foot, slice: number) => {
-    const nr = rules.notes;
-    const cap = height(slice);
-    if (!nr || cap >= shape.rest.height || !foot.feet.length) return;
+  const printedNoteBaselines = (foot: Foot, slice: number) => {
     let first: number | undefined;
     let last = -Infinity;
     for (const part of foot.feet) {
@@ -413,7 +448,25 @@ export function paginateSettled(
         last = baseline;
       }
     }
-    if (first !== undefined) return Math.min(cap, first - nr.sep - nr.skip + nr.shrink);
+    if (first !== undefined) return { first, last };
+  };
+  /** A pictured note can share its reserved room with a note drawn at its printed baselines. */
+  const printedNoteGoal = (first: number, nr: NonNullable<Rules['notes']>) =>
+    first - nr.sep - nr.skip + nr.shrink;
+  const noteOverlapsFloat = (
+    trial: ReturnType<typeof goalWith>,
+    slice: number,
+    printed: ReturnType<typeof printedNoteBaselines>,
+    reservations: readonly Room[],
+  ) => {
+    const nr = rules.notes;
+    if (!nr || !trial.foot.feet.length) return false;
+    // Use the same baseline clearance as the view before assuming the note stays on the PDF grid.
+    if (printed && trial.end <= printedNoteGoal(printed.first, nr) + FIT)
+      return overlapsRoom(reservations, slice, printed.first - nr.sep, printed.last + nr.depth);
+    const start = trial.end + nr.skip;
+    const lines = trial.foot.feet.reduce((count, part) => count + part.to - part.from, 0);
+    return overlapsRoom(reservations, slice, start, start + noteHeight(nr, lines));
   };
   const openHead = (to: number) => {
     const top = done.reduce(
@@ -436,6 +489,8 @@ export function paginateSettled(
       // head, under a title across the columns: LaTeX sets no text above it).
       const head = openHead(to);
       [k, y, empty, lastH, below] = [to, head, head === 0, 0, head > 0];
+      originRowHeight = undefined;
+      columnAtOrigin = false;
       // The view starts the slice there too: a row the page builder carries on into it (a
       // paragraph typed in since the build, under a figure at the column's head) is drawn below
       // the float, not under it.
@@ -453,7 +508,7 @@ export function paginateSettled(
    * Set row `line` of block `b` below what is in the slice being filled, or with its top at `at`
    * (a block's first row: `Place.set`), in `room` if that is less than its height (`Place.room`).
    */
-  const stack = (b: number, line: number, at?: number, room?: number) => {
+  const stack = (b: number, line: number, at?: number, room?: number, origin = false) => {
     open(k, b, line);
     const glue = line === 0 && !empty ? (blocks[b].space ?? 0) : 0;
     // The first block below a float at the slice's head says where it is: nothing else would.
@@ -465,22 +520,33 @@ export function paginateSettled(
     if (at !== undefined && line === 0) places[b].set = at;
     if (room !== undefined) places[b].room = room;
     lastH = room ?? rowHeight(blocks[b], rules);
+    if (origin) {
+      originRowHeight = lastH;
+      columnAtOrigin = true;
+      recheckNotes = true;
+    } else if (lastH > 0) originRowHeight = undefined;
     y += lastH;
     empty = false;
     notesOf(foot, b, line, y, false, later);
   };
+  /** The column breaks chosen by `fixedFits` for the next block `fix` commits. */
+  let fixedTurns: { block: number; from: number; rows: Set<number> } | undefined;
   /** Set block `b`'s rows from `from` on where the build set them (one it did not prove, below). */
-  const fix = (b: number, from: number) => {
-    const at = anchors[b]!;
+  const fix = (b: number, from: number, at = anchors[b]!) => {
+    const turns = fixedTurns?.block === b && fixedTurns.from === from ? fixedTurns.rows : undefined;
+    fixedTurns = undefined;
+    if (turns) recheckNotes = true;
     for (let r = from; r < at.length; r++) {
       const a = at[r];
       if (!a) {
+        if (turns?.has(r)) open(k + 1, b, r);
         stack(b, r);
         continue;
       }
       open(a.slice, b, r);
       enter(b, r, a.slice);
       lastH = rowHeight(blocks[b], rules);
+      if (lastH > 0) originRowHeight = undefined;
       y = a.top + lastH;
       empty = false;
       below = false;
@@ -644,9 +710,7 @@ export function paginateSettled(
     const high = terminalTop - below - h;
     if (low > high) return;
     const top = (low + high) / 2;
-    const overlaps = (f: Room) =>
-      f.slice === k && Math.min(f.bottom, top + h) - Math.max(f.top, top) > FIT;
-    if (done.some(overlaps) || floats.some((f) => f.b > b && !held[f.b] && overlaps(f))) return;
+    if (overlapsRoom(reservationsFor(b), k, top, top + h)) return;
     return top;
   };
   /**
@@ -712,7 +776,10 @@ export function paginateSettled(
       // The notes at this slice's foot so far take their room from it too.
       const notes = foot.clone();
       notes.goal -= height(k) - bottom;
-      const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes);
+      // An empty column starts at the build's baseline. The heading's row can start
+      // a little above its usual top because its baseline is lower in its row.
+      const columnStart = empty && line === 0 ? blocks[b].columnStart : undefined;
+      const next = buildColumn(flowing, b, line, bottom, rules, used, [], notes, columnStart);
       let resume: [number, number] | null = null;
       for (let i = b; i <= next.block && i < n; i++) {
         if (held[i]) continue;
@@ -764,7 +831,10 @@ export function paginateSettled(
           }
         } else if (back >= 0) return [back, 0, false];
         const to = i === next.block ? next.line : rowsOf(blocks[i]);
-        for (let r = from; r < to; r++) stack(i, r);
+        for (let r = from; r < to; r++) {
+          const start = i === b && r === 0 ? columnStart : undefined;
+          stack(i, r, start, undefined, start !== undefined);
+        }
       }
       if (resume) {
         [b, line] = resume;
@@ -839,78 +909,211 @@ export function paginateSettled(
     return [b, r];
   };
 
-  type PendingRows = { rows: Rows; offsets?: Offset[] };
-  const stackRows = ({ rows, offsets }: PendingRows) =>
-    rows.forEach(([w, r], i) => stack(w, r, offsets?.[i]?.top, offsets?.[i]?.room));
+  type Waiting = { rows: Rows; offsets?: Offset[]; origin?: number };
+  const columnStartOf = (head: boolean, first?: Rows[number]) =>
+    head && first?.[1] === 0 ? blocks[first[0]].columnStart : undefined;
+  const waitingAt = (rows: Rows, top?: number, origin?: number): Waiting => ({
+    rows,
+    offsets: top === undefined ? undefined : [{ top }],
+    origin,
+  });
+  const stackRows = ({ rows, offsets, origin }: Waiting) =>
+    rows.forEach(([w, r], i) =>
+      stack(w, r, offsets?.[i]?.top, offsets?.[i]?.room, i === 0 && origin !== undefined),
+    );
+  const lastVisibleHeight = (rows: Rows) => {
+    const last = rows.findLast(([w]) => rowHeight(blocks[w], rules) > 0);
+    return last ? rowHeight(blocks[last[0]], rules) : (originRowHeight ?? lastH);
+  };
+  const overlapRoom = (h: number, b: number) => SHARE * Math.min(h, rowHeight(blocks[b], rules));
 
   /** Budget the rows to be fixed using the same note arrivals as `stack` and `fix`. */
   const fixedFits = (
     b: number,
     line: number,
     to: Anchor,
-    waiting: PendingRows,
+    waiting: Waiting,
     limit?: RejoinLimit,
-    turn?: { before: PendingRows; start: [number, number]; head: number },
+    turn?: { before: Waiting; start: [number, number]; head: number },
   ) => {
-    const checkFloats = limit !== undefined && done.length > 0;
-    if (!limit?.whole && !limit?.fitWaiting && !checkFloats && !(flowed && hasNotes)) return true;
-    const future = new Map(later);
-    let budget: Budget = { slice: k, foot, empty, later: future };
-    let used = empty ? 0 : y;
-    const advance = (slice: number, start: [number, number], head: number) => {
-      const f = carryNotes(budget.foot, future, slice, emptyColumn(blocks, shape, slice, ...start));
-      budget = { slice, foot: f, empty: head === 0, later: future };
-      used = head;
-    };
-    if (to.slice > k) {
-      if (turn?.before.rows.length) {
-        const { rows, offsets } = turn.before;
-        const trial = goalWith(rows, used, (_w, _r, i) => offsets?.[i], budget);
-        if (trial.foot.inserts >= INF_PENALTY || trial.end > trial.goal + FIT) return false;
-        budget.foot = trial.foot;
+    fixedTurns = undefined;
+    const at = anchors[b];
+    if (!at) return true;
+    const second = at[1];
+    let keepSecond = false;
+    if (line === 0 && at.length > 1 && (!second || second.slice > to.slice)) {
+      let before = b - 1;
+      while (before >= 0 && outOfFlow(before)) before--;
+      if (blocks[before]?.kind === 'heading' && blocks[before].changed) {
+        if (second) return false;
+        keepSecond = true;
       }
-      advance(to.slice, turn?.start ?? [b, line], turn?.head ?? openHead(to.slice));
+    }
+    const partial = at.includes(null, line);
+    const rejoining = limit !== undefined;
+    const signedHere = columnAtOrigin || turn?.before.origin !== undefined;
+    const signedThere = waiting.origin !== undefined;
+    const checkNotes = hasNotes && (flowed || recheckNotes || signedHere || signedThere || partial);
+    if (
+      !partial &&
+      !limit?.whole &&
+      !limit?.fitWaiting &&
+      !(rejoining && done.length) &&
+      !signedHere &&
+      !signedThere &&
+      !checkNotes
+    )
+      return true;
+
+    const reservations = reservationsFor(b);
+    type Trial = ReturnType<typeof goalWith> & {
+      future: Map<number, NotePart[]>;
+      printed: ReturnType<typeof printedNoteBaselines>;
+    };
+    const probe = (
+      budget: Budget,
+      rows: Rows,
+      used: number,
+      position: RowPosition,
+      waitingCount: number,
+      signed: boolean,
+      unprovedBlock?: number,
+    ): Trial => {
+      const future = new Map(budget.later);
+      const trial = goalWith(
+        rows,
+        used,
+        position,
+        { ...budget, later: future },
+        {
+          waitingCount,
+          checkFloats: rejoining || signed,
+          reservations,
+          unprovedBlock,
+        },
+      );
+      const printed = checkNotes ? printedNoteBaselines(trial.foot, budget.slice) : undefined;
+      return { ...trial, future, printed };
+    };
+    const belowGoal = (trial: Trial, slice: number, strict: boolean) => {
+      const nr = rules.notes;
+      if (nr && trial.printed && height(slice) < shape.rest.height)
+        return trial.end <= Math.min(height(slice), printedNoteGoal(trial.printed.first, nr)) + FIT;
+      if (
+        trial.unprovedEnd !== undefined &&
+        !withinBudget({ end: trial.unprovedEnd, goal: trial.goal }, slice)
+      )
+        return false;
+      return withinBudget(trial, slice, { allowOverfull: !strict });
+    };
+    const notesClear = (trial: Trial, slice: number) =>
+      !checkNotes || !noteOverlapsFloat(trial, slice, trial.printed, reservations);
+    const onward = (
+      budget: Budget,
+      trial: Trial,
+      slice: number,
+      start: [number, number],
+      head: number,
+    ) => {
+      const future = trial.future;
+      const f = carryNotes(trial.foot, future, slice, emptyColumn(blocks, shape, slice, ...start));
+      return { ...budget, slice, foot: f, empty: head === 0, later: future };
+    };
+
+    let budget: Budget = { slice: k, foot, empty, later };
+    let used = empty ? 0 : y;
+    if (to.slice > k) {
+      const before: Waiting = turn?.before ?? { rows: [] };
+      const trial = probe(
+        budget,
+        before.rows,
+        used,
+        (_w, _r, i) => before.offsets?.[i],
+        before.rows.length,
+        signedHere,
+      );
+      if (
+        (before.rows.length || signedHere || checkNotes) &&
+        (trial.foot.inserts >= INF_PENALTY ||
+          trial.overlapsFloat ||
+          !belowGoal(trial, k, before.rows.length > 0 || signedHere) ||
+          !notesClear(trial, k))
+      )
+        return false;
+      used = turn?.head ?? openHead(to.slice);
+      budget = onward(budget, trial, to.slice, turn?.start ?? [b, line], used);
     }
 
-    const at = anchors[b]!;
-    for (;;) {
+    const turns = new Set<number>();
+    for (let from = line; ;) {
+      const slice = budget.slice;
       const rows = [...waiting.rows];
-      const end = rejoinEnd(rows, b, at, line, budget.slice);
-      const strict = limit?.whole || limit?.fitWaiting;
-      if (strict && end[0] === b && penaltyAt(flowing, ...end, rules) >= INF_PENALTY) return false;
+      const end = rejoinEnd(rows, b, at, from, slice);
+      const first = slice === to.slice;
+      const signed = first && (signedThere || (slice === k && signedHere));
+      const strictRejoin = first && (limit?.whole || limit?.fitWaiting);
+      const strict = !!(strictRejoin || signed || (first && keepSecond));
+      if (strictRejoin && end[0] === b && penaltyAt(flowing, ...end, rules) >= INF_PENALTY)
+        return false;
       const position: RowPosition = (w, r, i) => {
         if (i < waiting.rows.length) return waiting.offsets?.[i];
         const a = w === b ? at[r] : null;
         if (a) return { top: a.top, proven: true };
       };
-      const trial = goalWith(rows, used, position, budget, {
-        waitingCount: waiting.rows.length,
-        floats: checkFloats ? done.filter((f) => f.slice === budget.slice) : [],
-      });
-      // The waiting rows still flow above the builder's boundary. The rows that follow can be
-      // pinned below a float if their actual positions leave room for the notes.
-      if (trial.foot.inserts >= INF_PENALTY || trial.overlapsFloat) return false;
-      if (
-        limit &&
-        limit.bottom < height(budget.slice) &&
-        trial.waitingEnd !== undefined &&
-        !withinBudget({ end: trial.waitingEnd, goal: trial.goal }, budget.slice, {
-          bottom: limit.bottom,
-        })
-      )
-        return false;
-      const printedGoal = printedNoteGoal(trial.foot, budget.slice);
-      if (printedGoal !== undefined) {
-        if (trial.end > printedGoal + FIT) return false;
-      } else if (!withinBudget(trial, budget.slice, { allowOverfull: !strict })) return false;
-      if (end[0] !== b || !(hasNotes || checkFloats)) return true;
-      line = end[1];
-      budget.foot = trial.foot;
-      const slice = at[line]!.slice;
-      advance(slice, end, openHead(slice));
+      const trialOf = (selected: Rows) =>
+        probe(budget, selected, used, position, waiting.rows.length, signed, b);
+      let trial = trialOf(rows);
+      const fits = (trial: Trial) =>
+        trial.foot.inserts < INF_PENALTY &&
+        !trial.overlapsFloat &&
+        !trial.overlapsPin &&
+        !(
+          first &&
+          limit &&
+          limit.bottom < height(slice) &&
+          trial.waitingEnd !== undefined &&
+          !withinBudget({ end: trial.waitingEnd, goal: trial.goal }, slice, {
+            bottom: limit.bottom,
+          })
+        ) &&
+        belowGoal(trial, slice, strict) &&
+        notesClear(trial, slice);
+
+      let next = end[1];
+      if (!fits(trial)) {
+        if (
+          end[0] !== b ||
+          at[next]?.slice !== slice + 1 ||
+          (trial.foot.inserts < INF_PENALTY && belowGoal(trial, slice, strict))
+        )
+          return false;
+        // Keep the latest legal cut that fits here. A later conflict sends the block back to
+        // flow without retrying every combination of earlier breaks.
+        let cut = next - 1;
+        for (; cut >= from && at[cut] === null; cut--) {
+          if (
+            penaltyAt(flowing, b, cut, rules) >= INF_PENALTY ||
+            emptyColumn(blocks, shape, slice + 1, b, cut)
+          )
+            continue;
+          const kept = trialOf(rows.slice(0, rows.length - (next - cut)));
+          if (!fits(kept)) continue;
+          trial = kept;
+          break;
+        }
+        if (cut < from || at[cut] !== null) return false;
+        next = cut;
+        turns.add(cut);
+      }
+      if (end[0] !== b) break;
+      const nextSlice = at[end[1]]!.slice;
+      used = openHead(nextSlice);
+      budget = onward(budget, trial, nextSlice, [b, next], used);
+      from = next;
       waiting = { rows: [] };
-      limit = undefined;
     }
+    if (turns.size) fixedTurns = { block: b, from: line, rows: turns };
+    return true;
   };
   /** The height of `rows`, set from the head of a slice (`head`) or below a row. */
   const tall = (rows: Rows, head: boolean) => {
@@ -958,7 +1161,7 @@ export function paginateSettled(
    * height, each by the same share. Kept to 1/64: the unit the page is laid out in, so that the
    * rows below add up as they do there.
    */
-  const fit = (rows: Rows, from: number, end: number, after: number, head: boolean) => {
+  const fit = (rows: Rows, from: number, end: number, after: number, head: boolean): Waiting => {
     const unit = (v: number) => Math.round(v * 64) / 64;
     const room = end - from;
     let glue = after;
@@ -979,9 +1182,9 @@ export function paginateSettled(
       const h = rowHeight(blocks[w], rules);
       const share = blank(blocks[w]) ? g : canShrink(blocks[w]) ? s : 1;
       const less = share < 1 && h > 0 ? unit(h * share) : undefined;
-      const at = r === 0 ? unit(top) : undefined;
+      const offset = { top: r === 0 ? unit(top) : undefined, room: less };
       top += less ?? h;
-      return { top: at, room: less };
+      return offset;
     });
     return { rows, offsets };
   };
@@ -991,12 +1194,15 @@ export function paginateSettled(
    * row. A block with a height of its own between two proven ones (a heading, a box: a display, a
    * picture, a place-holder) can need more room than the build gave it (G1-F8).
    */
-  const over = (rows: Rows, b: number, a: Anchor) => {
-    if (empty && !rows.length) return false;
-    const bottom = (empty ? 0 : y) + tall(rows, empty);
-    const h = rows.length ? rowHeight(blocks[rows.at(-1)![0]], rules) : lastH;
-    return bottom - a.top > SHARE * Math.min(h, rowHeight(blocks[b], rules)) + FIT;
+  const over = (rows: Rows, b: number, a: Anchor, from: number, exact: boolean) => {
+    // Unprinted blocks at the column head leave the first measured row its baseline.
+    if (empty && rows.every(([w]) => outOfFlow(w) && !blocks[w].notes?.length)) return false;
+    const bottom = from + tall(rows, empty);
+    const last = rows.at(-1);
+    const h = exact ? lastVisibleHeight(rows) : last ? rowHeight(blocks[last[0]], rules) : lastH;
+    return bottom - a.top > overlapRoom(h, b) + (exact ? 0 : FIT);
   };
+
   /**
    * Set the blocks waiting between two proven ones (`wait`), before row `line` of block `b`,
    * which the build set at `to`. False, and nothing set, where that cannot be done: the walk is
@@ -1038,22 +1244,27 @@ export function paginateSettled(
       // the float, as at the head of a later slice: down to the proven row, or fitted into the
       // room between the two.
       const head = empty ? headOf(floats, k, to.top) : 0;
-      let waiting: PendingRows = { rows };
+      const origin = columnStartOf(empty && head === 0, rows[0]);
+      const from = origin ?? used;
+      const exact =
+        origin !== undefined ||
+        (originRowHeight !== undefined && rows.every(([w]) => rowHeight(blocks[w], rules) === 0));
+      let waiting = waitingAt(rows, origin, origin);
       if (limit?.whole) {
         const h = tall(rows, empty);
         const first = head > 0 && rows.length ? Math.max(head, to.top - after - h) : undefined;
-        if ((first ?? used) + h + (rows.length || !empty ? after : 0) > to.top + FIT) return false;
+        if ((first ?? from) + h + (rows.length || !empty ? after : 0) > to.top + FIT) return false;
         if (first !== undefined) waiting.offsets = [{ top: first }];
       } else if (head > 0 && rows.length) {
         const room = to.top - head;
         if (tall(rows, true) + after <= room + FIT) {
           const first = to.top - after - tall(rows, true);
-          waiting.offsets = [{ top: Math.max(head, first) }];
+          waiting = waitingAt(rows, Math.max(head, first));
         } else if (fits(rows, room)) waiting = fit(rows, head, to.top, after, true);
         else return false;
-      } else if (limit?.fitWaiting || over(rows, b, to)) {
-        if (!fits(rows, to.top - used)) return false;
-        waiting = fit(rows, used, to.top, after, empty);
+      } else if (limit?.fitWaiting || over(rows, b, to, from, exact)) {
+        if (!fits(rows, to.top - from)) return false;
+        waiting = { ...fit(rows, from, to.top, after, empty), origin };
       }
       if (!fixedFits(b, line, to, waiting, limit)) return false;
       stackRows(waiting);
@@ -1065,15 +1276,27 @@ export function paginateSettled(
     const legal = (i: number) => penaltyAt(blocks, ...at(i), rules) < INF_PENALTY;
     const head = headOf(floats, to.slice, to.top);
     const foot = footOf(floats, k, used);
+    const hereAtHead = empty && clearOf(floats, k, used) <= used + FIT;
     /** Whether rows [i, end) can start `to`'s slice: whole blocks only, under a float. */
     const starts = (i: number) => legal(i) && !(head > 0 && at(i)[1] !== 0);
     // TeX sets a slice's first baseline at \topskip, a little higher in its row than a row here
     // has it: rows set from the head reach the build's next row a pixel lower than its own did.
-    const tail = (i: number) =>
-      tall(rows.slice(i), head === 0) <= to.top - head + (head === 0 ? SHARE * rules.leading : FIT);
+    const tail = (i: number) => {
+      const there = rows.slice(i);
+      const origin = columnStartOf(head === 0, there[0]);
+      const slack =
+        origin === undefined
+          ? head === 0
+            ? SHARE * rules.leading
+            : FIT
+          : overlapRoom(lastVisibleHeight(there), b);
+      return tall(there, head === 0) <= to.top - (origin ?? head) + slack;
+    };
     const kept = (i: number) => {
-      const h = tall(rows.slice(0, i), empty);
-      return h === 0 || used + h <= Math.min(foot, goalWith(rows.slice(0, i), used).goal) + FIT;
+      const here = rows.slice(0, i);
+      const from = columnStartOf(hereAtHead, here[0]) ?? used;
+      const h = tall(here, empty);
+      return h === 0 || from + h <= Math.min(foot, goalWith(here, from).goal) + FIT;
     };
     let cut = -1;
     let fallback = -1;
@@ -1091,29 +1314,35 @@ export function paginateSettled(
     if (cut < 0) return false;
     const here = rows.slice(0, cut);
     const there = rows.slice(cut);
+    const hereOrigin = columnStartOf(hereAtHead, here[0]);
+    const thereOrigin = columnStartOf(head === 0, there[0]);
+    const from = hereOrigin ?? used;
     // The room on this slice, the notes at its foot left theirs.
-    const bottom = Math.min(foot, goalWith(here, used).goal);
-    const squeeze = !kept(cut) && fits(here, bottom - used);
+    const bottom = Math.min(foot, goalWith(here, from).goal);
+    const squeeze = !kept(cut) && fits(here, bottom - from);
     if (!kept(cut) && !squeeze) {
       // Kept here, they would run into the room drawn at this slice's foot (it is shorter than
       // the column: a footnote's picture is there), or into the notes set at its foot (TeX's
       // page would be overfull).
-      const end = used + tall(here, empty);
+      const end = from + tall(here, empty);
       const past = end - height(k);
       if (height(k) < shape.rest.height - FIT && past > SHARE * rules.leading + FIT) return false;
       if (end > bottom + FIT) return false;
     }
-    const before = squeeze ? fit(here, used, bottom, 0, empty) : { rows: here };
+    const before = squeeze
+      ? { ...fit(here, from, bottom, 0, empty), origin: hereOrigin }
+      : waitingAt(here, hereOrigin, hereOrigin);
     const fitsTail = tail(cut);
     const startsAtTop = there.length > 0 && fitsTail && head === 0;
-    let waiting: PendingRows = { rows: there };
+    let waiting = waitingAt(there, thereOrigin, thereOrigin);
     if (!fitsTail) {
-      if (!fits(there, to.top - head)) return false;
-      waiting = fit(there, head, to.top, after, head === 0);
+      const start = thereOrigin ?? head;
+      if (!fits(there, to.top - start)) return false;
+      waiting = { ...fit(there, start, to.top, after, head === 0), origin: thereOrigin };
     } else if (head > 0 && there.length) {
       // Under a float: down to the proven row, and not above the float's foot.
       const first = Math.max(head, to.top - after - tall(there, true));
-      waiting.offsets = [{ top: first }];
+      waiting = waitingAt(there, first);
     }
     const start = at(cut);
     const turn = { before, start, head: startsAtTop ? 0 : openHead(to.slice) };
@@ -1131,11 +1360,27 @@ export function paginateSettled(
   /** Whether the build's place for a row can still be had: not above what is set already. */
   const behind = (a: Anchor) =>
     a.slice < k || (!!mark && a.slice === mark.slice && a.top <= mark.top);
+  /** Keep a proven list prefix only when it fits in the current column as the build set it. */
+  const prefixOf = (b: number) => {
+    const block = blocks[b];
+    const at = block.atPrefix;
+    if (!block.changed || block.kind !== 'text' || !at?.length || at.length >= rowsOf(block))
+      return null;
+    const first = at[0];
+    if (first.slice !== k || !at.every((a) => a.slice === k) || !ordered(at) || behind(first))
+      return null;
+    if (block.notes?.some((note) => note.row < at.length)) return null;
+    if (penaltyAt(blocks, b, at.length, rules) >= INF_PENALTY) return null;
+    const bottom = at[at.length - 1].top + rowHeight(block, rules);
+    if (bottom > Math.min(height(k), foot.goal + foot.shrink) + FIT) return null;
+    if (overlapsRoom(reservationsFor(b), k, first.top, bottom)) return null;
+    return !over([], b, first, empty ? 0 : y, originRowHeight !== undefined) ? at : null;
+  };
   /**
    * A block the build proved, set out of step a whole number of lines from where the build set
    * its first row (`rejoins`): there, its row's top on the slice being filled.
    */
-  type Snap = { b: number; top: number; fitted?: PendingRows; canKeepFoot?: boolean };
+  type Snap = { b: number; top: number; fitted?: Waiting; canKeepFoot?: boolean };
   /**
    * Where the walk, out of step, is in step again from block `i` on (`flow`): at the first block
    * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
@@ -1301,6 +1546,11 @@ export function paginateSettled(
       wait.push(b);
       b++;
     } else {
+      const prefix = line === 0 && wait.length === 0 ? prefixOf(b) : null;
+      if (prefix) {
+        fix(b, 0, prefix);
+        line = prefix.length;
+      }
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.
       const back = wait.length ? flow(wait[0], 0, true, b) : flow(b, line, true, b);
@@ -1366,7 +1616,7 @@ function finish(
       }
       const at =
         p.fixed !== undefined && line >= p.fixed
-          ? (block.at![line]?.top ?? null)
+          ? ((block.changed ? block.atPrefix : block.at)?.[line]?.top ?? null)
           : line === 0
             ? (p.set ?? null)
             : null;

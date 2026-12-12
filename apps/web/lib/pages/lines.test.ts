@@ -3,9 +3,11 @@
 import { schema } from '@paperweave/bridge';
 import { expect, test } from 'vitest';
 import {
+  ATOM,
   breakText,
   drawnWidth,
   FIT,
+  keepLines,
   type Line,
   lineDecorations,
   type LineSetting,
@@ -14,6 +16,7 @@ import {
   readPara,
   type Setting,
   slackOf,
+  texLine,
   widthOf,
   wordEnd,
 } from './lines';
@@ -92,6 +95,100 @@ function wellFormed(p: Para, lines: Line[], s: Setting, policy: 'tex' | 'first-f
 }
 
 const ends = (lines: Line[]) => lines.map((l) => `${l.to}${l.hyphen ? '-' : ''}`);
+
+test('tex: an oversized inline atom may stand alone, but a breakable line reserves each row', () => {
+  const s = { width: 330, indent: 0, justify: true };
+  const p: Para = {
+    text: `Here ${ATOM} ends.`,
+    runs: [
+      { from: 0, to: 5, font: 'f' },
+      { from: 5, to: 6, font: '', atom: 274 },
+      { from: 6, to: 12, font: 'f' },
+    ],
+  };
+  const overfull = (canWrap: boolean) => !canWrap;
+  const lines = breakText(p, s, measure, { policy: 'tex', overfull }).lines;
+  expect(lines).toHaveLength(2);
+  expect(lines.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
+
+  const atom: Para = { text: ATOM, runs: [{ from: 0, to: 1, font: '', atom: 350 }] };
+  const alone = breakText(atom, s, measure, { policy: 'tex', overfull });
+  expect(alone.loose).toBeUndefined();
+  expect(alone.lines.map((line) => drawnWidth(atom, line))).toEqual([350]);
+});
+
+test('tex: repairing a wide raw atom preserves the fitting lines above it', () => {
+  const text = `Field crews check the bridge before opening the lane each morning. ${ATOM} an extra label at the end of the report.`;
+  const at = text.indexOf(ATOM);
+  const p: Para = {
+    text,
+    runs: [
+      { from: 0, to: at, font: 'f' },
+      { from: at, to: at + 1, font: '', atom: 131 },
+      { from: at + 1, to: text.length, font: 'f' },
+    ],
+  };
+  const s = { width: 175, indent: 0, justify: true };
+  const original = breakText(p, s, measure, { policy: 'tex', overfull: () => true });
+  const prefix = original.lines.slice(0, 2);
+  expect(prefix.map(({ from, to }) => text.slice(from, to))).toEqual([
+    'Field crews check the bridge ',
+    'before opening the lane each ',
+  ]);
+  expect(prefix.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
+  expect(drawnWidth(p, original.lines[2])).toBeGreaterThan(s.width);
+
+  for (const frozen of [[], prefix.slice(0, 1)]) {
+    const options = {
+      policy: 'tex' as const,
+      frozen,
+      overfull: (canWrap: boolean) => !canWrap,
+      keepFittingPrefix: () => true,
+    };
+    const repaired = breakText(p, s, measure, options);
+    expect(repaired.lines.slice(0, 2)).toEqual(prefix);
+    expect(repaired.frozen).toBe(frozen.length);
+    expect(repaired.lines).toHaveLength(6);
+    expect(repaired.lines.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
+    expect(repaired.lines.map(({ from, to }) => text.slice(from, to)).join('')).toBe(text);
+  }
+});
+
+test('holding a command keeps the exact fit above it as the field widens', () => {
+  const head = `${'a'.repeat(24)} ${'b'.repeat(23)} `;
+  const width = 330;
+  const setting = { width, indent: 0, justify: true };
+  const measured: Measure = (text, font) =>
+    measure(text, font) + 2 * [...text].filter((c) => c === ' ').length;
+  const withCommand = (atom: number): Para => ({
+    text: `${head}${ATOM} ends.`,
+    runs: [
+      { from: 0, to: head.length, font: 'f' },
+      { from: head.length, to: head.length + 1, font: '', atom },
+      { from: head.length + 1, to: head.length + 7, font: 'f' },
+    ],
+  });
+  let paragraph = withCommand(20);
+  let lines = [
+    texLine(paragraph, 0, head.length, 1, false, width, true, measured, 5),
+    texLine(paragraph, head.length, paragraph.text.length, 0, false, width, false, measured, 5),
+  ];
+  const first = lines[0];
+  expect(first.natural).toBe(334);
+  expect(first.fit).toBeLessThan(1);
+  expect(first.space).toBeLessThan(0);
+  expect(drawnWidth(paragraph, first)).toBeCloseTo(329.98, 6);
+
+  for (const fieldWidth of [75, 160]) {
+    const draft = withCommand(fieldWidth);
+    lines = keepLines(draft, lines, (offset) => offset, setting, measured, paragraph)!;
+    expect(ends(lines)).toEqual([`${head.length}`, `${draft.text.length}`]);
+    expect(drawnWidth(draft, lines[0])).toBeCloseTo(329.98, 6);
+    expect(lines[0]).toEqual(first);
+    expect(drawnWidth(draft, lines[1])).toBe(fieldWidth + 40);
+    paragraph = draft;
+  }
+});
 
 test('tex: every character on one line, justified lines filled, shrinking as TeX does', () => {
   const rnd = seeded(3);

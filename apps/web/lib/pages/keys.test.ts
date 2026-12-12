@@ -9,6 +9,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { expect, test, vi } from 'vitest';
 import { type KeyLayout, pagesKeys, type Row } from './keys';
 import type { Line } from './lines';
+import { caretClick, keepSide } from './selection';
 import { ARTICLE, type Frame } from './sheets';
 import { target } from './slices';
 
@@ -133,6 +134,69 @@ const sel = (view: EditorView) => {
   const { anchor, head } = view.state.selection;
   return { anchor, head };
 };
+
+test('a fallback click switches the visual sides of the same wrapped caret', () => {
+  const plugin = keepSide();
+  const wrap = P0 + 10;
+  const atWrap = TextSelection.create(doc, wrap);
+  let state = EditorState.create({ doc, selection: atWrap, plugins: [plugin] });
+  const document = {
+    addEventListener() {},
+    removeEventListener() {},
+    getSelection: () => selection,
+    createRange() {
+      let top = 0;
+      return {
+        setStart: (node: Node) => (top = node === before ? 40 : 50),
+        getClientRects: () => [{ top, bottom: top + 10 }],
+      };
+    },
+  };
+  const before = { nodeType: 3, ownerDocument: document } as unknown as Node;
+  const after = { nodeType: 3, ownerDocument: document } as unknown as Node;
+  const selection = {
+    isCollapsed: true,
+    focusNode: before,
+    focusOffset: 1,
+    collapse(node: Node, offset: number) {
+      this.focusNode = node;
+      this.focusOffset = offset;
+    },
+  };
+  const view = {
+    get state() {
+      return state;
+    },
+    hasFocus: () => true,
+    composing: false,
+    dom: {
+      ownerDocument: document,
+      contains: (node: Node) => node === before || node === after,
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    domAtPos: (_pos: number, side: number) =>
+      side > 0 ? { node: after, offset: 0 } : { node: before, offset: 1 },
+    domObserver: { disconnectSelection() {}, setCurSelection() {}, connectSelection() {} },
+  } as unknown as EditorView;
+  const pluginView = plugin.spec.view!(view);
+  const apply = (tr: Parameters<EditorView['dispatch']>[0]) => {
+    const previous = state;
+    state = state.apply(tr);
+    expect(state.selection.eq(previous.selection)).toBe(true);
+    pluginView.update!(view, previous);
+  };
+
+  apply(state.tr.setSelection(atWrap));
+  expect(selection.focusNode).toBe(before);
+  apply(state.tr.setSelection(atWrap).setMeta(caretClick, { y: 55 }));
+  expect(selection.focusNode).toBe(after);
+  expect(selection.focusOffset).toBe(0);
+  apply(state.tr.setSelection(atWrap).setMeta(caretClick, { y: 45 }));
+  expect(selection.focusNode).toBe(before);
+  expect(selection.focusOffset).toBe(1);
+  pluginView.destroy?.();
+});
 
 test('Down from the foot of a column lands on the head of the next at the nearest place; Up comes back', () => {
   const keys = pagesKeys(L);

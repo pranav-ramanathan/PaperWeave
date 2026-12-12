@@ -1,5 +1,6 @@
 import { atomProblem, floatParts } from '../../latex/src/floats.ts';
 import { fragment, rng, soup } from '../../latex/src/testutil.ts';
+import { joinBackward, joinForward, splitBlock } from '@tiptap/pm/commands';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, test } from 'vitest';
@@ -454,6 +455,88 @@ test('Enter opens a paragraph that reaches the source only once something is typ
   expect(r.dispatch(r.state.tr.join(first.start + 5 + 1))).toBe(true);
   expect(r.src).toBe(before.replace('First para', 'Firstpara'));
   r.check();
+});
+
+describe('preserving the separator on an immediate backward join', () => {
+  const left = 'The first $8$ pages matter most.';
+  const right = 'Here is a summary.\n';
+  const open = (separator: string, preserveSplitSeparator = true) => {
+    const r = replica(
+      left + separator + right,
+      undefined,
+      preserveSplitSeparator ? { preserveSplitSeparator } : undefined,
+    );
+    const [paragraph] = textblocks(r);
+    r.select(paragraph.start + paragraph.size - right.trimEnd().length);
+    expect(splitBlock(r.state, r.dispatch)).toBe(true);
+    expect(r.src).toBe(left + separator + '\n\n' + right);
+    expect(r.state.selection.from).toBe(textblocks(r)[1].start);
+    return r;
+  };
+
+  test.each(['\n', ' \t', '\n  '])('Enter then Backspace preserves %j exactly', (separator) => {
+    const r = open(separator);
+    const changes: Y.YTextEvent['delta'][] = [];
+    r.ytext.observe((event) => changes.push(event.delta));
+    expect(joinBackward(r.state, r.dispatch)).toBe(true);
+    expect(r.src).toBe(left + separator + right);
+    expect(changes).toEqual([[{ retain: left.length + separator.length }, { delete: 2 }]]);
+    r.check();
+  });
+
+  test.each([
+    ['before', ' '],
+    ['after', ' '],
+    ['before', '\n'],
+    ['after', '\n'],
+  ])('Enter then Backspace keeps typing %s the separator %j', (side, separator) => {
+    const source = `Alpha${separator}beta.\n`;
+    const r = replica(source, undefined, { preserveSplitSeparator: true });
+    const offset = side === 'before' ? 'Alpha'.length : 'Alpha'.length + separator.length;
+    const caret = textblocks(r)[0].start + offset;
+    r.select(caret);
+    expect(splitBlock(r.state, r.dispatch)).toBe(true);
+    expect(r.state.selection.from).toBe(textblocks(r)[1].start);
+    expect(joinBackward(r.state, r.dispatch)).toBe(true);
+    expect(r.src).toBe(source);
+    const restoredCaret = r.state.selection.from;
+    expect(r.dispatch(r.state.tr.insertText('!'))).toBe(true);
+    expect(r.src).toBe(source.slice(0, offset) + '!' + source.slice(offset));
+    expect(restoredCaret).toBe(caret);
+    r.check();
+  });
+
+  test('an existing paragraph break and the default bridge still use the ordinary join', () => {
+    const existing = replica(left + '\n\n\n' + right, undefined, { preserveSplitSeparator: true });
+    existing.select(textblocks(existing)[1].start);
+    expect(joinBackward(existing.state, existing.dispatch)).toBe(true);
+    expect(existing.src).toBe(left + right);
+
+    const unchanged = open('\n', false);
+    expect(joinBackward(unchanged.state, unchanged.dispatch)).toBe(true);
+    expect(unchanged.src).toBe(left + right);
+  });
+
+  test('a remote replacement invalidates the split even if the source reads the same', () => {
+    const r = open('\n');
+    const peer = replica('', r.ydoc);
+    peer.ydoc.transact(() => {
+      peer.ytext.delete(0, 1);
+      peer.ytext.insert(0, left[0]);
+    });
+    Y.applyUpdate(r.ydoc, Y.encodeStateAsUpdate(peer.ydoc));
+    expect(r.src).toBe(left + '\n\n\n' + right);
+    expect(joinBackward(r.state, r.dispatch)).toBe(true);
+    expect(r.src).toBe(left + right);
+  });
+
+  test('Delete from the left still uses the ordinary join', () => {
+    const r = open('\n');
+    const [paragraph] = textblocks(r);
+    r.select(paragraph.start + paragraph.size);
+    expect(joinForward(r.state, r.dispatch)).toBe(true);
+    expect(r.src).toBe(left + right);
+  });
 });
 
 test('a paste of several paragraphs goes in a blank line apart, at the end of the last paragraph too', () => {

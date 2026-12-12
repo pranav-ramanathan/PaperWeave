@@ -11,6 +11,8 @@ export type Edit = { from: number; to: number; insert: string };
 export type Translation = {
   edits: Edit[];
   phantom: Phantom | null;
+  /** Backspace reversed the recorded Enter insertion. */
+  restoresSplit?: true;
   /** The caret is to be put in the phantom paragraph once the edits are in (leaving a list). */
   leave?: boolean;
 };
@@ -603,6 +605,8 @@ export function translate(
   across?: Across,
   /** Where the change split a block in two (Enter), if that is all it did. */
   cut?: number,
+  /** Where the preceding Enter inserted two LFs, for an immediate backward join only. */
+  splitAt?: number,
 ): Translation | null {
   const dd = diff(before, after);
   if (across) {
@@ -819,6 +823,13 @@ export function translate(
     const y = locate(m, before, endA)!;
     if (x.block < 0 || y.block < 0) return { edits: [], phantom: null };
     const from = x.base + x.text.length;
+    // This is the inverse of the recorded insertion. The rest of the gap was already there.
+    if (splitAt !== undefined && from <= splitAt && splitAt + 2 <= y.base)
+      return {
+        edits: [{ from: splitAt, to: splitAt + 2, insert: '' }],
+        phantom: m.phantom,
+        restoresSplit: true,
+      };
     const insert = guard(src.slice(0, from), src[y.base] ?? '');
     return { edits: [{ from, to: y.base, insert }], phantom: m.phantom };
   }

@@ -148,6 +148,154 @@ async function mountHarness(page: Page) {
   await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready === true);
 }
 
+test('a far PDF picture keeps its measured box before its pixels are drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1500 });
+  await mountHarness(page);
+  await page.addStyleTag({ path: join(process.cwd(), 'apps/web/app/next/pages-view.css') });
+  const boxes = await page.evaluate(
+    async ({ cropsPath, hardPath }) => {
+      const { Crops } = (await import(
+        cropsPath
+      )) as typeof import('../../apps/web/lib/pages/crops');
+      const { drawHard, watchNear } = (await import(
+        hardPath
+      )) as typeof import('../../apps/web/lib/pages/nodes/hard');
+      document.body.innerHTML = `
+        <section style="position:relative;height:96vh;overflow:auto">
+          <main class="pages-view" style="--pg-col:312px">
+            <div class="pages-scroll">
+              <div class="pg-root" style="width:816px;height:7560px">
+                <div class="pg-galley ProseMirror" contenteditable="true">
+                  <div class="pg-b pg-hard-wrap" data-crop="picture"
+                       style="left:74px;top:3722px;width:312px;height:185px;overflow:hidden"></div>
+                  <p class="pg-b" style="top:3722px;height:16px"><span>Offscreen text</span></p>
+                  <div class="pg-b pg-hard-wrap" data-crop="cold-picture"
+                       style="left:74px;top:3722px;width:312px;height:185px;overflow:hidden"></div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </section>`;
+      const pane = document.querySelector('section')!;
+      const host = document.querySelector<HTMLElement>('[data-crop="picture"]')!;
+      const coldHost = document.querySelector<HTMLElement>('[data-crop="cold-picture"]')!;
+      const prose = document.querySelector('.pg-b span')!;
+      let seen!: (near: boolean) => void;
+      let markPainted!: () => void;
+      const initialNear = new Promise<boolean>((resolve) => (seen = resolve));
+      const painted = new Promise<void>((resolve) => (markPainted = resolve));
+      const props: import('../../apps/web/lib/pages/nodes/hard').HardProps = {
+        build: 'compiled',
+        doc: Promise.resolve({
+          numPages: 4,
+          getPage: async () => ({
+            getViewport: () => ({ width: 312, height: 185 }),
+            render: ({ canvas }) => {
+              const context = canvas.getContext('2d')!;
+              context.fillStyle = '#31436d';
+              context.fillRect(0, 0, canvas.width, canvas.height);
+              return { promise: Promise.resolve() };
+            },
+          }),
+        }),
+        pieces: [
+          {
+            file: 'main.tex',
+            from: 0,
+            to: 7,
+            hash: 'picture',
+            env: 'picture',
+            n: 1,
+            page: 4,
+            x: 55.5,
+            y: 350,
+            w: 234,
+            h: 138.75,
+          },
+        ],
+        hash: 'picture',
+        source: 'Picture',
+        build_now: 'done',
+        near: false,
+        pxPerPt: 4 / 3,
+        env: 'picture',
+        logUrl: null,
+        painted: markPainted,
+      };
+      const crops = new Crops();
+      const hard = drawHard(crops, props);
+      const cold = drawHard(crops, { ...props, pieces: null });
+      host.append(hard.el);
+      coldHost.append(cold.el);
+      const stop = watchNear(host, (near) => {
+        hard.update({ ...props, near });
+        seen(near);
+      });
+      const measure = (rect: DOMRectReadOnly) => [rect.x, rect.y, rect.width, rect.height];
+      const near = await initialNear;
+      // Let Chromium settle its offscreen layout after the initial observer notification.
+      for (let frame = 0; frame < 4; frame++)
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      // Read as the recorder does. Another read inside the box can make a skipped canvas lay out.
+      const canvas = host.querySelector('canvas')!;
+      const wrapper = measure(host.getBoundingClientRect());
+      const first = measure(canvas.getBoundingClientRect());
+      const auto = canvas.checkVisibility({ contentVisibilityAuto: true });
+      const proseAuto = prose.checkVisibility({ contentVisibilityAuto: true });
+      const backing = [canvas.width, canvas.height];
+      const sourceAuto = coldHost
+        .querySelector('.pg-hard-source')!
+        .checkVisibility({ contentVisibilityAuto: true });
+      // The first build swaps in a canvas while the far wrapper is still skipped. Read it in that
+      // same task, before any later frame or visibility check can lay out the new descendant.
+      cold.update(props);
+      const coldCanvas = coldHost.querySelector('canvas')!;
+      const coldWrapper = measure(coldHost.getBoundingClientRect());
+      const coldFirst = measure(coldCanvas.getBoundingClientRect());
+      const coldAuto = coldCanvas.checkVisibility({ contentVisibilityAuto: true });
+      const coldBacking = [coldCanvas.width, coldCanvas.height];
+      pane.scrollTop = 3320;
+      await painted;
+      const after = measure(canvas.getBoundingClientRect());
+      const ink = [...canvas.getContext('2d')!.getImageData(1, 1, 1, 1).data];
+      stop();
+      return {
+        near,
+        wrapper,
+        first,
+        auto,
+        proseAuto,
+        backing,
+        after,
+        ink,
+        sourceAuto,
+        coldWrapper,
+        coldFirst,
+        coldAuto,
+        coldBacking,
+      };
+    },
+    { cropsPath: '/__crops/crops.js', hardPath: '/__crops/hard.js' },
+  );
+  expect(boxes.sourceAuto).toBe(false);
+  expect(boxes.coldWrapper[1]).toBeGreaterThan(1500);
+  expect(boxes.coldFirst).toEqual(boxes.coldWrapper);
+  expect(boxes.coldFirst.slice(2)).toEqual([312, 185]);
+  expect(boxes.coldAuto).toBe(true);
+  expect(boxes.coldBacking).toEqual([0, 0]);
+  expect(boxes.near).toBe(false);
+  expect(boxes.wrapper[1]).toBeGreaterThan(1500);
+  expect(boxes.first).toEqual(boxes.wrapper);
+  expect(boxes.first.slice(2)).toEqual([312, 185]);
+  expect(boxes.auto).toBe(true);
+  expect(boxes.proseAuto).toBe(false);
+  expect(boxes.backing).toEqual([0, 0]);
+  expect(boxes.after[1]).toBeGreaterThanOrEqual(0);
+  expect(boxes.after[1]).toBeLessThan(1500);
+  expect(boxes.after.slice(2)).toEqual([312, 185]);
+  expect(boxes.ink).toEqual([49, 67, 109, 255]);
+});
+
 /** The ids of the paper and of what its builds are now. */
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type Builds = { latest: { id: string; status: string } | null; lastGood: { id: string } | null };

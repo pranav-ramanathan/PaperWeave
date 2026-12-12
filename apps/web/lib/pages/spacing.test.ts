@@ -2,13 +2,20 @@
 // prints: TeX's numbers in its log (packages/latex prelude.ts), the look that carries them
 // (look.ts `tex`, with the headings it measures on the PDF), the served look's report (styles.ts
 // `reportOf`) and the frame (sheets.ts). Lengths: TeX points in, CSS pixels out.
+import { model, projector, schema } from '@paperweave/bridge';
+import { parse } from '@paperweave/latex';
 import { expect, test } from 'vitest';
+import { Doc } from 'yjs';
 import { headingKey, learnLook } from '../../../../packages/latex/src/look.ts';
 import { parsePrelude } from '../../../../packages/latex/src/prelude.ts';
+import { numbers, setNumbers } from '../numbers';
+import { type FeatureEnv, mountFeatures } from './feature';
+import { headings } from './features/headings';
+import { readPara } from './lines';
 import { ARTICLE, type Frame, frameFromLook, q } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
 import { reportOf, type ServedLook } from './styles';
-import { placeOf } from './view';
+import { headingColumnStart, placeOf } from './view';
 
 const BP = 72 / 72.27;
 const PX = 96 / 72;
@@ -88,10 +95,132 @@ test('the glue a build prints reaches the frame: \\parskip, the display skips, t
   });
   expect(f.listMargin).toBe(px(25.00003));
   expect(f.flushBottom).toBe(true);
+  expect(f.y + f.columnBaseline!.offset).toBeCloseTo(
+    spacedLook().margins.topToFirstBaseline! * PX,
+    8,
+  );
+  expect(f.columnBaseline!.topSkip).toBeCloseTo(10 * BP * PX, 8);
   // The headings' gaps as the PDF shows them, in pixels.
   expect(f.heads[1]!.pitch).toEqual({ above: 28.6 * PX, below: 19.4 * PX });
   expect(f.heads[2]!.pitch).toEqual({ above: 25.1 * PX, below: 18.7 * PX });
   expect(f.heads[3]!.pitch).toEqual({ above: null, below: null });
+});
+
+test('a column baseline needs measured origin, leading, and top skip', () => {
+  const look = spacedLook();
+  expect(frameFromLook({ look }).columnBaseline).toBeUndefined();
+  look.margins.topToFirstBaseline = null;
+  expect(frameOf(look).columnBaseline).toBeUndefined();
+
+  const measured = spacedLook();
+  const pdfOnly = { ...measured, from: { vertical: 'pdf' as const } };
+  expect(frameOf(pdfOnly).y).toEqual(frameOf(measured).y);
+  expect(frameOf(pdfOnly).columnBaseline).toBeUndefined();
+  const report = reportOf(measured);
+  report.find((row) => row.what === 'column top skip (\\topskip)')!.tex = Infinity;
+  expect(frameFromLook({ look: measured, report }).columnBaseline).toBeUndefined();
+});
+
+test('a column-head heading measures its title and the number the heading feature draws', () => {
+  const source = String.raw`\documentclass[10pt]{article}
+\setlength{\topskip}{8pt}
+\begin{document}
+
+\section*{xxx}
+
+\section{\texttt{xxx}}
+
+\appendix
+\section{xxx}
+
+\section{xxx}
+\label{sec:version}
+
+\section*{Tall}
+
+\end{document}`;
+  const doc = projector(schema)(model(parse(source)));
+  const ydoc = new Doc();
+  const ytext = ydoc.getText('main.tex');
+  ytext.insert(0, source);
+  const previousNumbers = numbers();
+  setNumbers({
+    labels: { 'sec:version': { number: 'App-Z', page: '1' } },
+    known: true,
+    stale: false,
+  });
+  const parts = mountFeatures([headings], { source: { ytext, path: 'main.tex' } } as FeatureEnv);
+  try {
+    parts.begin.forEach((begin) => begin(doc));
+    const nodes: (typeof doc)[] = [];
+    doc.forEach((node) => {
+      if (node.type.name === 'heading') nodes.push(node);
+    });
+    expect(nodes.map((node) => node.textContent)).toEqual(['xxx', 'xxx', 'xxx', 'xxx', 'Tall']);
+
+    const look = spacedLook();
+    look.tex!.topskip = { width: 8 };
+    const f = frameOf(look);
+    const baseline = 16;
+    const expected = q(f.columnBaseline!.offset - baseline);
+    const calls: [string, string][] = [];
+    const ascent = (text: string, font: string) => {
+      calls.push([text, font]);
+      // In LM bold at the article section size, lowercase x fits 8 TeX pt, but its
+      // numerals and capitals do not. The typewriter title keeps its own face.
+      if (font === 'typewriter') return 8;
+      return /[0-9A-Z]/.test(text) ? 12.9 : 8.5;
+    };
+    const ctx = {
+      f,
+      built: new WeakSet(nodes),
+      parts,
+      fonts: { of: () => 'heading' },
+      measure: { ascent },
+    } as unknown as Parameters<typeof headingColumnStart>[2];
+    const start = (node: typeof doc) => {
+      const para = readPara(
+        node,
+        (marks) => (marks.includes('texttt') ? 'typewriter' : 'heading'),
+        () => 0,
+      );
+      return headingColumnStart(
+        { node, kind: 'heading', rows: 1, parts: [{ para, lines: [{}] }] } as unknown as Parameters<
+          typeof headingColumnStart
+        >[0],
+        baseline,
+        ctx,
+      );
+    };
+
+    expect(start(nodes[0]!)).toBe(expected);
+    expect(calls.splice(0)).toEqual([['xxx', 'heading']]);
+
+    expect(start(nodes[1]!)).toBeUndefined();
+    expect(calls.splice(0)).toEqual([
+      ['xxx', 'typewriter'],
+      ['1', 'heading'],
+    ]);
+
+    expect(start(nodes[2]!)).toBeUndefined();
+    expect(calls.splice(0)).toEqual([
+      ['xxx', 'heading'],
+      ['A', 'heading'],
+    ]);
+
+    expect(start(nodes[3]!)).toBeUndefined();
+    expect(calls.splice(0)).toEqual([
+      ['xxx', 'heading'],
+      ['App-Z', 'heading'],
+    ]);
+
+    expect(start(nodes[4]!)).toBeUndefined();
+    expect(calls.splice(0)).toEqual([['Tall', 'heading']]);
+  } finally {
+    parts.destroy.forEach((destroy) => destroy());
+    setNumbers(previousNumbers);
+    ydoc.destroy();
+  }
 });
 
 test('paragraphs are a line and \\parskip apart, as TeX sets them; so are the halves Enter makes', () => {

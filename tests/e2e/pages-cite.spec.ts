@@ -277,10 +277,29 @@ test('a citation is its key until the build prints it; Enter opens the command; 
   const before = (await fileText(page))!;
   expect(before).toBe(MAIN);
 
+  // Open the first citation while the lines and labels are still held. Its wider LaTeX field
+  // used to rebreak the paragraph and take down the field before it received the keyboard.
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  const early = field(page, 'citation');
+  const original = '\\cite{shapiro2011}';
+  const draft = '\\cite{shapiro2011,nicolaescu2016}';
+  await page.locator(CITES).first().click();
+  await page.keyboard.press('Enter');
+  await expect(early).toBeFocused();
+  await expect(early).toHaveValue(original);
+  await early.fill(draft);
+  expect(await fileText(page)).toBe(before);
+
   // What the build printed: from the PDF, where each command stands.
   release();
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 30_000 });
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 30_000 });
+  await expect(early).toBeFocused();
+  await expect(early).toHaveValue(draft);
+  expect(await fileText(page)).toBe(before);
+  await early.fill(original);
+  await page.keyboard.press('Escape');
+  await expect(early).toHaveCount(0);
   await expect(page.locator(CITES)).toHaveText(['[2]', '[1, 2]', '[1]']);
   await expect(page.locator(REFS)).toHaveText(['2', '1', '1']);
   await expect(page.locator(CITES).first()).not.toHaveCSS('color', 'rgb(89, 89, 89)');
@@ -313,10 +332,16 @@ test('a citation is its key until the build prints it; Enter opens the command; 
     .toEqual([]);
 
   // Enter on a selected citation opens its command; nothing is written while it is open.
+  const method = page.locator(`${GALLEY} p`).filter({ hasText: 'Closing words stay put.' });
+  const paperWidth = () => method.evaluate((paragraph) => paragraph.style.width);
+  // The paragraph's explicit width comes from its applied PDF anchors.
+  const width = await paperWidth();
+  expect(width).toMatch(/^\d+(\.\d+)?px$/);
   await page.locator(CITES).nth(2).click();
   await page.keyboard.press('Enter');
   await expect(field(page, 'citation')).toBeFocused();
   await expect(field(page, 'citation')).toHaveValue('\\cite{nicolaescu2016}');
+  expect(await paperWidth()).toBe(width);
   expect(await wrong(page)).toEqual([]);
   await field(page, 'citation').fill('\\cite{shapiro2011}');
   expect(await fileText(page)).toBe(before);
@@ -382,6 +407,8 @@ test("a co-author's concurrent change to the same citation is not overwritten", 
   await expect(field(b.page, 'citation')).toHaveCount(0);
   await expect.poll(() => fileText(a.page)).toContain('work~\\cite{nicolaescu2016}.');
   await expect(a.page.locator(`${GALLEY} .pw-c-note`)).toContainText('changed by someone else');
+  await expect(field(a.page, 'citation')).toBeFocused();
+  await expect(field(a.page, 'citation')).toHaveValue('\\cite{shapiro2011,nicolaescu2016}');
 
   // A leaves: refused. B's command stays, what A typed stays in A's field, with the problem named.
   await a.page.keyboard.press('Enter');

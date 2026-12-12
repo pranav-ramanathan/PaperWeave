@@ -51,6 +51,7 @@ import {
   footRoomOf,
   glueAfterOf,
   leadOf,
+  leadTextOf,
   mountFeatures,
   noteRulesOf,
   notesOf,
@@ -85,6 +86,7 @@ import {
 } from './policy';
 import {
   indentedInPdf,
+  listPrefixOf,
   NO_TEXT,
   pxOf,
   type Settled,
@@ -96,7 +98,7 @@ import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf } from './indent';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
-import { readScreen } from './selection';
+import { caretClick, readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
@@ -159,6 +161,8 @@ type Part = {
   node: PMNode;
   /** Where its content starts in the document. */
   pos: number;
+  /** The text cache key for the setting and faces these lines were measured with. */
+  key: string;
   para: Para;
   lines: Line[];
   /** Its first line's row in the block. */
@@ -289,6 +293,8 @@ type Ctx = {
    * field), from the view once there is one: its line is then not TeX's in any case.
    */
   opened?: (pos: number) => boolean;
+  /** The text block holding an inline command's open LaTeX field. */
+  openCommandPart?: () => number | undefined;
   /** Text blocks whose pins were last found too wide for the face drawn (`tooWide`). */
   wide: WeakSet<PMNode>;
   /** Text blocks last broken looser than TeX's breaker would, its lines too wide as drawn. */
@@ -388,6 +394,41 @@ function sameUpTo(a: Para, b: Para): number {
     if (x.to !== y.to) return Math.min(same, x.to, y.to);
   }
   return same;
+}
+
+/** The exact measurement of a paragraph a proven inverse join has restored. */
+export function restoredLines(
+  original: PMNode,
+  current: PMNode,
+  key: string,
+  para: Para,
+  texts: Ctx['texts'],
+): Line[] | undefined {
+  const was = texts.get(original);
+  if (
+    !was ||
+    was.rough ||
+    was.pin ||
+    was.pinned ||
+    was.key !== key ||
+    !original.eq(current) ||
+    was.para.text !== para.text ||
+    was.para.runs.length !== para.runs.length
+  )
+    return;
+  if (
+    para.runs.every((run, i) => {
+      const old = was.para.runs[i];
+      return (
+        run.from === old.from &&
+        run.to === old.to &&
+        run.font === old.font &&
+        run.atom === old.atom &&
+        run.italic === old.italic
+      );
+    })
+  )
+    return was.lines;
 }
 
 /** The lines to keep frozen: before the caret's line, and before the first change. */
@@ -520,6 +561,42 @@ function stackedOf(
   };
 }
 
+// A font change invalidates the breaker entry and gives the heading a new Para.
+const headingAscents = new WeakMap<Para, number>();
+/** The top of a flowing heading's row when TeX's top skip sets its first baseline. */
+export function headingColumnStart(laid: Laid, base: number, ctx: Ctx): number | undefined {
+  const origin = ctx.f.columnBaseline;
+  if (
+    !origin ||
+    laid.kind !== 'heading' ||
+    laid.rows !== 1 ||
+    laid.whole ||
+    !Number.isFinite(base) ||
+    base <= 0 ||
+    !ctx.built.has(laid.node)
+  )
+    return;
+  const { para, lines, rough } = laid.parts[0]!;
+  const [run] = para.runs;
+  // Tall headings and inline objects need their own top metrics.
+  if (
+    rough ||
+    !run ||
+    para.runs.length !== 1 ||
+    run.atom !== undefined ||
+    lines[0]!.fit !== undefined
+  )
+    return;
+  let ascent = headingAscents.get(para);
+  if (ascent === undefined) {
+    ascent = ctx.measure.ascent(para.text, run.font);
+    headingAscents.set(para, ascent);
+  }
+  const number = leadTextOf(ctx.parts, laid.node);
+  const numberAscent = number ? ctx.measure.ascent(number, ctx.fonts.of(tagOf(laid.node), [])) : 0;
+  return Math.max(ascent, numberAscent) <= origin.topSkip ? q(origin.offset - base) : undefined;
+}
+
 /**
  * A block atom's LaTeX, broken into rows as the style sheet sets it (`pre-wrap`, no stretch).
  * Asked for every block atom at every layout (a hard block not built yet is its source): kept.
@@ -556,13 +633,13 @@ function settingOf(node: PMNode, flush: boolean, f: Frame): Setting {
 
 const listIndent = (f: Frame) => q(2.5 * f.size);
 
-/** The old lines of the text block now at `pos`, kept through a composition, or null. */
-type Hold = (pos: number, para: Para, set: Setting) => Line[] | null;
+/** The old lines of the text block now at `pos`, kept while an editor uses them, or null. */
+type Hold = (part: Pick<Part, 'node' | 'pos' | 'key' | 'para'>, set: Setting) => Line[] | null;
 
 const builtLinesOf = (node: PMNode, ctx: Ctx) =>
   ctx.provedLines.get(node) ?? ctx.carried?.get(node);
 
-/** The lines of a text block: from the cache, or held through a composition, or broken now. */
+/** The lines of a text block: from the cache, held for an active editor, or broken now. */
 function partOf(
   node: PMNode,
   pos: number,
@@ -573,8 +650,10 @@ function partOf(
   tag = tagOf(node),
   /** Whether it is broken now if it has to be broken (asked only then). */
   exact: () => boolean = () => true,
+  restored?: PMNode,
 ): Omit<Part, 'row'> {
-  const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}|${tag}`;
+  const { space } = set;
+  const key = `${set.width}|${set.indent}|${set.justify}|${space?.width}|${space?.stretch}|${space?.shrink}|${space?.extra}|${ctx.policy}|${ctx.version}|${tag}`;
   const width = set.width;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
@@ -582,6 +661,7 @@ function partOf(
     return {
       node,
       pos,
+      key,
       para: had.para,
       lines: had.lines,
       width,
@@ -597,9 +677,18 @@ function partOf(
   }
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
-  if (!caret && !hold && !exact()) {
+  if (!caret && !hold && !restored && !exact()) {
     if (had)
-      return { node, pos, para: had.para, lines: had.lines, width, pinned: false, rough: true };
+      return {
+        node,
+        pos,
+        key: had.key,
+        para: had.para,
+        lines: had.lines,
+        width,
+        pinned: false,
+        rough: true,
+      };
     const guess = readPara(
       node,
       (marks) => ctx.fonts.of(tag, marks),
@@ -608,7 +697,7 @@ function partOf(
     );
     const lines = roughLines(guess, set, (font) => charWidth(ctx, font));
     ctx.texts.set(node, { key: '', para: guess, lines, pin, pinned: false, rough: true });
-    return { node, pos, para: guess, lines, width, pinned: false, rough: true };
+    return { node, pos, key: '', para: guess, lines, width, pinned: false, rough: true };
   }
   // The size of the block's text over the body's: an atom is sized at the body's (G1-F18).
   const scale = ctx.fonts.size(tag) / ctx.fonts.size('p');
@@ -620,9 +709,13 @@ function partOf(
       return sized ? sized(atom, scale) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
     },
   );
-  const kept = hold?.(pos, para, set) ?? null;
+  const kept = hold?.({ node, pos, key, para }, set) ?? null;
   if (kept) ctx.held.add(node);
-  let lines = kept;
+  const resumed =
+    restored && !pin && !ctx.held.has(restored)
+      ? restoredLines(restored, node, key, para, ctx.texts)
+      : undefined;
+  let lines = kept ?? resumed ?? null;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   let wide = false;
@@ -661,19 +754,16 @@ function partOf(
   if (!lines) {
     // In the caret's block, the lines above the caret stay as they are (DESIGN 4.2).
     const frozen = caret && typing.was.key === key ? frozenOf(typing, para) : undefined;
-    // A line too wide as drawn is kept only where the width is not the face's: an atom drawn
-    // otherwise than the PDF prints it (its key, its LaTeX), or one open in a field. Never
-    // because the block changed since the build (G1-F26): a co-author's change makes the block
-    // anew, not `built`, and its first line was then kept as TeX's breaker left it, wider than
-    // the column even with its spaces shrunk by all they may be. It was drawn with no room
-    // between its words, the browser wrapped it onto a row the layout had not counted, and the
-    // paragraph's last row was cut off by its box, in the place of the picture after it.
+    // An unlike atom may be too wide for a line of its own. Where there is a word break, count
+    // the rows ourselves: an overfull line can wrap in the browser at the atom's edge, over the
+    // next paragraph or picture. An open field keeps the lines it was opened on.
     let other: boolean | undefined;
     const unlike = () => (other ??= unlikeOf(ctx, node));
     const broken = breakText(para, set, ctx.measure, {
       policy: ctx.policy,
       frozen,
-      overfull: () => unlike() || (open() && !ctx.loose.has(node)),
+      overfull: (canWrap) => (open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap),
+      keepFittingPrefix: () => !open() && unlike(),
     });
     // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
     if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {
@@ -684,7 +774,7 @@ function partOf(
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
   ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps });
-  return { node, pos, para, lines, width, pinned, wide, over: wraps };
+  return { node, pos, key, para, lines, width, pinned, wide, over: wraps };
 }
 
 /** Whether a feature says something in a block is not as wide as the PDF set it (an atom by its key). */
@@ -705,8 +795,10 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.span === want.span &&
     had.float === want.float &&
     had.space === want.space &&
+    had.columnStart === want.columnStart &&
     had.penalty === want.penalty &&
     had.at === want.at &&
+    had.atPrefix === want.atPrefix &&
     had.changed === want.changed &&
     had.built === want.built &&
     had.whole === want.whole &&
@@ -750,7 +842,11 @@ function lay(
   mapped: DecorationSet,
   ctx: Ctx,
   upTo: number,
-  change: { mapping: Mapping; composing: boolean } | null,
+  change: {
+    mapping: Mapping;
+    composing: boolean;
+    restored?: { original: PMNode; current: PMNode };
+  } | null,
   typing: Typing | null = null,
   budget = 0,
   /** A step between keys (far.ts): nothing changed but how far the decorations are to reach. */
@@ -773,13 +869,34 @@ function lay(
     const old = new Map<number, { lines: Line[]; pos: number }>();
     for (const b of before.blocks)
       for (const p of b.parts) old.set(composing.map(p.pos, -1), { lines: p.lines, pos: p.pos });
-    hold = (pos, para, set) => {
+    hold = ({ pos, para }, set) => {
       const was = old.get(pos);
       if (!was) return null;
       const map = (o: number) => composing.map(was.pos + o, -1) - pos;
       return keepLines(para, was.lines, map, set, ctx.measure);
     };
   }
+  // A field's width can move line boundaries across its command. That can replace the
+  // command's node view, taking the field and its keyboard with it. Keep the boundaries of
+  // the active field's paragraph while laying out the same document. A pinned part already
+  // keeps its TeX lines. Closing an unpinned field breaks the paragraph again.
+  const command = before && !change ? ctx.openCommandPart?.() : undefined;
+  const commandPart =
+    command === undefined
+      ? undefined
+      : before?.blocks[blockAt(before, command)].parts.find((part) => part.pos === command);
+  const holdAt = (pos: number): Hold | null =>
+    commandPart && !commandPart.pinned && !commandPart.rough && commandPart.pos === pos
+      ? ({ node, key, para }, set) =>
+          keepLines(
+            para,
+            commandPart.lines,
+            (offset) => offset,
+            set,
+            ctx.measure,
+            commandPart.node === node && commandPart.key === key ? commandPart.para : undefined,
+          )
+      : hold;
 
   // Blocks are broken while the column they are about to fall in (their height so far over a
   // column's: an estimate) is before `upTo`, and always to `through`; one the estimate put
@@ -848,7 +965,17 @@ function lay(
         // A heading's number is drawn before its text, in the room its first line gives it.
         const set: Setting =
           name === 'heading' ? { ...base, indent: base.indent + leadOf(ctx.parts, node) } : base;
-        const part = partOf(node, start + 1, set, ctx, hold, typing, style?.tag, exact);
+        const part = partOf(
+          node,
+          start + 1,
+          set,
+          ctx,
+          holdAt(start + 1),
+          typing,
+          style?.tag,
+          exact,
+          node === change?.restored?.current ? change.restored.original : undefined,
+        );
         const lh = style
           ? style.lineH
           : name === 'heading'
@@ -876,12 +1003,13 @@ function lay(
         const parts: Part[] = [];
         let row = 0;
         node.forEach((item, off) => {
+          const pos = start + off + 2;
           const part = partOf(
             item,
-            start + 1 + off + 1,
+            pos,
             settingOf(item, false, fw),
             ctx,
-            hold,
+            holdAt(pos),
             typing,
             undefined,
             exact,
@@ -889,12 +1017,35 @@ function lay(
           parts.push({ ...part, row });
           row += part.lines.length;
         });
-        const settled = settledFor(ctx.settled, node, parts, ctx, {
+        const set = {
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
           inset: listIndent(f),
-        });
+        };
+        let settled = settledFor(ctx.settled, node, parts, ctx, set);
+        const old = before?.blocks[bi];
+        const placed = before?.placement.blocks[bi];
+        const fixed = before?.placement.pag.places[bi]?.fixed;
+        if (
+          !whole &&
+          old?.start === start &&
+          placed &&
+          fixed === 0 &&
+          (old.settled.prefix || (old.node !== node && typing))
+        ) {
+          const prefix = listPrefixOf(
+            node,
+            parts,
+            settled,
+            old,
+            placed,
+            typing?.node,
+            ctx.pins,
+            set,
+          );
+          if (prefix) settled = { changed: true, prefix };
+        }
         laid = {
           node,
           start,
@@ -958,7 +1109,7 @@ function lay(
       const glue = prev ? glueAfterOf(ctx.parts, prev.node) : 0;
       space += glue;
       height += space + laid.rows * laid.lh;
-      const { at } = laid.settled;
+      const { at, prefix } = laid.settled;
       // With that room above it, the block is not where the build set it: it is set from the
       // block before, as one that changed is. On a page settled on a build it was kept at the
       // build's place, and the callout was drawn over it: the paragraph after a formula left
@@ -986,8 +1137,10 @@ function lay(
                 lines: laid.rows,
                 lineHeight: laid.lh,
                 space,
+                columnStart: headingColumnStart(laid, laid.stacked.base, ctx),
                 penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
                 at,
+                atPrefix: glue ? undefined : prefix?.at,
                 changed,
                 built: laid.settled.changed ? builtOf(laid.parts, ctx) : undefined,
                 // Its footnotes, set at the foot of the page their marks are on (P15c).
@@ -1054,7 +1207,9 @@ function drawn(
     if (rough < 0 && roughOf(laid)) rough = b;
     // On TeX's lines from a build; not where they are too wide for the face drawn (G1-F18).
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}|${laid.whole ?? ''}`;
+    const prefix =
+      p.shown && laid.settled.prefix?.items.map(({ shift, width }) => `${shift}:${width}`);
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}|${laid.whole ?? ''}|${prefix?.join(';') ?? ''}`;
     const lines = laid.parts.map((part) => part.lines);
     // A node that stands twice in the document is drawn once for each place.
     const was = only
@@ -1201,7 +1356,7 @@ function decorate(
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
-  const whole = p.jumps?.every((j, row) => row === 0 || j !== undefined);
+  const whole = !laid.settled.prefix && p.jumps?.every((j, row) => row === 0 || j !== undefined);
   // Not for a block split across columns whose lines may wrap (rows the build did not set, before
   // the ones it did): its box is the text block's, from the first column, and a line in the second
   // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
@@ -1239,13 +1394,25 @@ function decorate(
     // where it is; one that starts in a later column has it drawn beside its first row there.
     const rightItem = splitList && column(0) > 0;
     const goesOn = rightItem || (splitList && part.lines.some((_, li) => column(li) > 0));
-    if (jump !== null || goesOn)
+    const kept = p.shown ? laid.settled.prefix?.items[i] : undefined;
+    if (jump !== null || goesOn || kept) {
+      const style = [
+        jump === null ? '' : `margin-top:${jump}px`,
+        kept ? `--pg-item-left:${kept.shift}px;--pg-item-width:${kept.width}px` : '',
+      ]
+        .filter(Boolean)
+        .join(';');
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
-          ...(jump === null ? {} : { style: `margin-top:${jump}px` }),
-          ...(goesOn ? { class: rightItem ? 'pg-list-right pg-set' : 'pg-set' } : {}),
+          ...(style ? { style } : {}),
+          ...(kept
+            ? { class: 'pg-list-measured pg-set' }
+            : goesOn
+              ? { class: rightItem ? 'pg-list-right pg-set' : 'pg-set' }
+              : {}),
         }),
       );
+    }
     out.push(
       ...lineDecorations(
         part.pos,
@@ -1253,7 +1420,7 @@ function decorate(
         {
           soft: true,
           split,
-          width: part.width,
+          width: kept?.width ?? part.width,
           jumpBefore: (li) => jumpAt(p, part.row + li),
           column,
         },
@@ -1587,7 +1754,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   const transparent: ReadonlySet<string> = source.prose?.length
     ? new Set([...DEFAULT_TRANSPARENT, ...source.prose])
     : DEFAULT_TRANSPARENT;
-  const bridge = new Bridge(source.ytext, schema, { transparent, ligatures: true });
+  const bridge = new Bridge(source.ytext, schema, {
+    transparent,
+    ligatures: true,
+    preserveSplitSeparator: true,
+  });
   undo.addTrackedOrigin(bridge);
   bridge.onReject = () =>
     source.say?.('That edit spans LaTeX structure. Make it in the source editor.');
@@ -1809,8 +1980,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           // Broken again near the screen; elsewhere on the lines they had until a step comes.
           return lay(state.doc, before, before.decos, ctx, near(), null);
         }
+        const original = tr.docChanged ? bridge.restoredParagraph(tr) : undefined;
         const change = tr.docChanged
-          ? { mapping: tr.mapping, composing: tr.getMeta('composition') !== undefined }
+          ? {
+              mapping: tr.mapping,
+              composing: tr.getMeta('composition') !== undefined,
+              restored: original && { original, current: state.selection.$head.parent },
+            }
           : null;
         let next = before;
         if (told && 'rebreak' in told) {
@@ -1925,7 +2101,9 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         view.focus();
         const anchor = event.shiftKey ? view.state.selection.anchor : want.pos;
         view.dispatch(
-          view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, want.pos)),
+          view.state.tr
+            .setSelection(TextSelection.create(view.state.doc, anchor, want.pos))
+            .setMeta(caretClick, { y: event.clientY }),
         );
       };
       // After a composition its text blocks are broken again, once the editor has read what the
@@ -2326,6 +2504,17 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     } catch {
       return false;
     }
+  };
+  ctx.openCommandPart = () => {
+    // A co-author can replace the command while this field is still focused. The projected
+    // replacement maps its NodeSelection to text before the field asks to be measured again.
+    const active = view.dom.ownerDocument.activeElement?.closest('.pw-c.pw-open');
+    if (active && view.dom.contains(active))
+      return view.state.doc.resolve(view.posAtDOM(active, 0, -1)).start();
+    const { selection } = view.state;
+    if (!(selection instanceof NodeSelection) || !selection.node.isInline) return;
+    const dom = view.nodeDOM(selection.from);
+    if (dom instanceof HTMLElement && dom.matches('.pw-c.pw-open')) return selection.$from.start();
   };
   // A selection the browser dropped by itself is never read as the person's (`keepBlock`).
   keepsBlocks(view);
