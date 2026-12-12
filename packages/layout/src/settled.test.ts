@@ -1083,59 +1083,34 @@ describe('paginateSettled', () => {
     expect(withNote.places[2].fixed).toBeUndefined();
   });
 
-  test('a measured list break uses the baseline grid at the full column foot', () => {
-    const rules: Rules = { ...RULES, leading: 15.9375 };
-    const shape = { ...SHAPE, cols: 2, rest: { ...SHAPE.rest, height: 195.234375 } };
-    const lead = text('lead', 1, { at: rows(0, 0.953125, 1) });
-    const list = text('list', 9, {
-      changed: true,
-      atPrefix: [24.359375, 76.34375, 128.3125, 180.28125].map((top) => ({ slice: 0, top })),
-      prefixBreak: -0.953125,
-    });
-
-    const kept = paginateSettled([lead, list], rules, shape);
-    expect(where(kept, [lead, list])).toEqual(['lead@0/0.953125', 'list@0/24.359375']);
-    expect(kept.places[1]).toEqual({ slice: 0, splits: [4], fixed: 0 });
-    expect(kept.columns[1]).toMatchObject({ block: 1, line: 4 });
-    expect(kept.slices[0].bottom).toBe(196.21875);
-
-    const room = { ...shape, first: [{ ...shape.rest, height: shape.rest.height - 1 }] };
-    expect(paginateSettled([lead, list], rules, room).places[1].fixed).toBeUndefined();
-
-    const noteRules: Rules = {
-      ...rules,
+  test.each([
+    { height: 0, note: false, fixed: 0 },
+    { height: 1, note: false, fixed: undefined },
+    { height: 0, note: true, fixed: undefined },
+  ])('a box of height $height and note=$note before a measured negative column origin', (c) => {
+    const rules: Rules = {
+      ...RULES,
+      leading: 15.9375,
       notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
     };
-    const withNote = { ...lead, notes: [{ row: 0, lines: 1 }] };
-    expect(paginateSettled([withNote, list], noteRules, shape).places[1].fixed).toBeUndefined();
-
-    const figure: Block = {
-      id: 'figure',
-      kind: 'box',
-      height: 2,
-      float: true,
-      at: rows(0, 187, 1),
-    };
-    const byFigure = paginateSettled([figure, lead, list], rules, shape);
-    expect(byFigure.places[0].apart).toBe(true);
-    expect(byFigure.places[2].fixed).toBeUndefined();
-  });
-
-  test('a measured list cut stays on the same sheet even with spare room on the left', () => {
-    const shape = { ...SHAPE, cols: 2 };
-    const lead = text('lead', 1, { at: rows(0, 0, 1) });
-    const list = text('list', 4, { changed: true, atPrefix: rows(0, 20, 1), prefixBreak: 0 });
-    const kept = paginateSettled([lead, list], RULES, shape);
-    expect(kept.places[1]).toEqual({ slice: 0, splits: [1], fixed: 0 });
-    expect(kept.columns[1]).toMatchObject({ block: 1, line: 1 });
-
-    const illegal = paginateSettled([lead, list], { ...RULES, club: INF_PENALTY }, shape);
-    expect(illegal.places[1].fixed).toBeUndefined();
-    const onRight = [
-      { ...lead, at: rows(1, 0, 1) },
-      { ...list, atPrefix: rows(1, 20, 1) },
+    const shape = { ...SHAPE, cols: 2, rest: { ...SHAPE.rest, height: 195.234375 } };
+    const blocks: Block[] = [
+      { id: 'before', kind: 'box', height: c.height, notes: c.note ? [{ row: 0, lines: 1 }] : [] },
+      text('lead', 1, { at: rows(0, -1.046875, 1) }),
+      text('list', 9, {
+        changed: true,
+        atPrefix: [22.359375, 74.34375, 126.3125, 178.28125].map((top) => ({ slice: 0, top })),
+      }),
     ];
-    expect(paginateSettled(onRight, RULES, shape).places[1].fixed).toBeUndefined();
+
+    const page = paginateSettled(blocks, rules, shape);
+    expect(page.places[1].fixed).toBe(c.fixed);
+    expect(page.places[2].fixed).toBe(c.fixed);
+    if (c.fixed === 0) {
+      expect(where(page, blocks)).toEqual(['before@0/0', 'lead@0/-1.046875', 'list@0/22.359375']);
+      expect(page.places[2].splits).toEqual([4]);
+      expect(page.columns[1]).toMatchObject({ block: 2, line: 4 });
+    }
   });
 
   test('a full-width title keeps its room when text must flow before the first known line', () => {

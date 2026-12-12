@@ -1195,7 +1195,8 @@ export function paginateSettled(
    * picture, a place-holder) can need more room than the build gave it (G1-F8).
    */
   const over = (rows: Rows, b: number, a: Anchor, from: number, exact: boolean) => {
-    if (empty && !rows.length) return false;
+    // Unprinted blocks at the column head leave the first measured row its baseline.
+    if (empty && rows.every(([w]) => outOfFlow(w) && !blocks[w].notes?.length)) return false;
     const bottom = from + tall(rows, empty);
     const last = rows.at(-1);
     const h = exact ? lastVisibleHeight(rows) : last ? rowHeight(blocks[last[0]], rules) : lastH;
@@ -1370,23 +1371,8 @@ export function paginateSettled(
       return null;
     if (block.notes?.some((note) => note.row < at.length)) return null;
     if (penaltyAt(blocks, b, at.length, rules) >= INF_PENALTY) return null;
-    const measuredBreak = block.prefixBreak;
-    if (
-      measuredBreak !== undefined &&
-      (!Number.isFinite(measuredBreak) ||
-        shape.cols !== 2 ||
-        k % shape.cols !== 0 ||
-        emptyColumn(blocks, shape, k + 1, b, at.length))
-    )
-      return null;
     const bottom = at[at.length - 1].top + rowHeight(block, rules);
-    const goal = foot.goal + foot.shrink;
-    const cap = height(k);
-    // The measured line already fit on the PDF's baseline grid. Pictures and inserted notes
-    // still take room from the actual row box.
-    const fullColumn = cap === shape.rest.height && goal >= cap;
-    const end = fullColumn ? bottom + Math.min(measuredBreak ?? 0, 0) : bottom;
-    if (end > Math.min(cap, goal) + FIT) return null;
+    if (bottom > Math.min(height(k), foot.goal + foot.shrink) + FIT) return null;
     if (overlapsRoom(reservationsFor(b), k, first.top, bottom)) return null;
     return !over([], b, first, empty ? 0 : y, originRowHeight !== undefined) ? at : null;
   };
@@ -1564,7 +1550,6 @@ export function paginateSettled(
       if (prefix) {
         fix(b, 0, prefix);
         line = prefix.length;
-        if (blocks[b].prefixBreak !== undefined) open(k + 1, b, line);
       }
       // Out of step: from the first block waiting (they are as the build saw them, but where
       // they go now is the page builder's), or this one.

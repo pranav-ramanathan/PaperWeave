@@ -758,7 +758,6 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.penalty === want.penalty &&
     had.at === want.at &&
     had.atPrefix === want.atPrefix &&
-    had.prefixBreak === want.prefixBreak &&
     had.changed === want.changed &&
     had.built === want.built &&
     had.whole === want.whole &&
@@ -1096,7 +1095,6 @@ function lay(
                 penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
                 at,
                 atPrefix: glue ? undefined : prefix?.at,
-                prefixBreak: glue ? undefined : prefix?.baselineShift,
                 changed,
                 built: laid.settled.changed ? builtOf(laid.parts, ctx) : undefined,
                 // Its footnotes, set at the foot of the page their marks are on (P15c).

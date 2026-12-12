@@ -63,22 +63,31 @@ declare module '../view' {
 /** Headings have no line map entries. Remember their nodes when the build is of this text. */
 export function headingProof(built: WeakSet<PMNode>) {
   let proof: { build: string; nodes: Set<PMNode> } | null = null;
-  let mapped: string | null = null;
+  let mapped: { build: string; held: boolean } | null = null;
   let shown = new Set<PMNode>();
-  const show = (nodes: Set<PMNode>) => {
+  const show = (nodes: Set<PMNode>, held = false) => {
     if (shown === nodes) return false;
+    const kept = held ? new Set<PMNode>() : nodes;
     let changed = false;
     for (const node of shown) {
-      if (!nodes.has(node) && built.delete(node)) changed = true;
+      if (nodes.has(node)) {
+        if (held) kept.add(node);
+      } else if (built.delete(node)) changed = true;
     }
-    for (const node of nodes) {
-      if (built.has(node)) continue;
-      built.add(node);
-      changed = true;
-    }
-    shown = nodes;
+    if (!held)
+      for (const node of nodes) {
+        if (built.has(node)) continue;
+        built.add(node);
+        changed = true;
+      }
+    shown = kept;
     return changed;
   };
+  const promote = () =>
+    proof !== null &&
+    mapped !== null &&
+    proof.build === mapped.build &&
+    show(proof.nodes, mapped.held);
   return {
     heard(doc: PMNode) {
       const latest = builds()?.latest;
@@ -91,15 +100,12 @@ export function headingProof(built: WeakSet<PMNode>) {
       proof = { build: latest.id, nodes };
     },
     map(build: string, held = false) {
-      // The heading's baseline and the body's pin belong to the same layout.
-      const ready = held ? null : build;
-      if (mapped === ready) return false;
-      mapped = ready;
-      return show(proof?.build === ready ? proof.nodes : new Set());
+      if (mapped?.build === build && mapped.held === held) return promote();
+      mapped = { build, held };
+      // A held body pin can keep a heading both builds proved. A new heading waits for the pin.
+      return proof?.build === build ? promote() : show(new Set());
     },
-    promote() {
-      return proof !== null && proof.build === mapped && show(proof.nodes);
-    },
+    promote,
   };
 }
 

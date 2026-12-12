@@ -540,6 +540,66 @@ describe('the headings a build saw', () => {
     expect(built.has(next)).toBe(true);
   });
 
+  test.each([false, true])(
+    'a held body pin keeps the heading both builds proved (another heading replaced: %s)',
+    (replaced) => {
+      resetPdf();
+      const built = new WeakSet<PMNode>();
+      const proof = headingProof(built);
+      const existing = heading('Existing heading');
+      const previous = heading('Other heading');
+      const next = heading('Other heading');
+      heardBuilds(heard(build('b1')));
+      proof.heard(replaced ? doc(existing, previous) : doc(existing));
+      expect(proof.map('b1')).toBe(true);
+
+      textChanged();
+      heardBuilds(heard(build('b2')));
+      heardBuilds(heard(build('b2')));
+      proof.heard(doc(existing, next));
+      expect(proof.map('b2', true)).toBe(replaced);
+      expect(built.has(existing)).toBe(true);
+      expect(built.has(previous)).toBe(false);
+      expect(built.has(next)).toBe(false);
+      expect(proof.promote()).toBe(false);
+      expect(proof.map('b2', true)).toBe(false);
+
+      expect(proof.map('b2')).toBe(true);
+      expect(built.has(existing)).toBe(true);
+      expect(built.has(next)).toBe(true);
+    },
+  );
+
+  test('a held map received before confirmation cannot reuse or add heading proof', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const existing = heading('Existing heading');
+    const inserted = heading('Inserted heading');
+    const edited = doc(existing, inserted);
+    heardBuilds(heard(build('b1')));
+    proof.heard(doc(existing));
+    expect(proof.map('b1')).toBe(true);
+
+    textChanged();
+    heardBuilds(heard(build('b2', { stale: true })));
+    proof.heard(edited);
+    expect(proof.map('b2', true)).toBe(true);
+    expect(proof.promote()).toBe(false);
+    expect(built.has(existing)).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+
+    heardBuilds(heard(build('b2')));
+    proof.heard(edited);
+    expect(proof.promote()).toBe(false);
+    expect(proof.map('b2', true)).toBe(false);
+    expect(built.has(existing)).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+    expect(proof.map('b2')).toBe(true);
+    expect(built.has(existing)).toBe(true);
+    expect(built.has(inserted)).toBe(true);
+  });
+
   test('a current poll waits for the held body pin before confirming its heading', () => {
     resetPdf();
     const built = new WeakSet<PMNode>();
