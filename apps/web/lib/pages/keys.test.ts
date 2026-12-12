@@ -8,6 +8,7 @@ import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test, vi } from 'vitest';
 import { type KeyLayout, pagesKeys, type Row } from './keys';
+import { BOX, check, doc, name, P0, P2, P3 } from './keys.fixture';
 import type { Line } from './lines';
 import { caretClick, keepSide } from './selection';
 import { ARTICLE, type Frame } from './sheets';
@@ -17,7 +18,6 @@ const f: Frame = { ...ARTICLE, cols: 2, colW: 100, colGap: 20, x: 50, y: 40, pag
 const W = 10;
 
 // Three lines of ten places: "aaaaaaaaa " "bbbbbbbbb " "ccccccccc".
-const TEXT = 'aaaaaaaaa bbbbbbbbb ccccccccc';
 const LINES: Line[] = [0, 10, 20].map((from, i) => ({
   from,
   to: i < 2 ? from + 10 : 29,
@@ -26,16 +26,7 @@ const LINES: Line[] = [0, 10, 20].map((from, i) => ({
   space: 0,
   natural: 90,
 }));
-const para = () => schema.node('paragraph', null, [schema.text(TEXT)]);
-// Paragraph, box, paragraph, paragraph: their content at P0, P2 and P3; the box at BOX.
-const doc = schema.node('doc', null, [
-  para(),
-  schema.node('raw_block', { src: '\\begin{tikzpicture}' }),
-  para(),
-  para(),
-]);
 const STARTS = [0, 31, 32, 63];
-const [P0, BOX, P2, P3] = [1, 31, 33, 64];
 
 // Where each row is shown: [slice, y]. Slice k is page k >> 1, column k & 1.
 //   page 1:  column 1: b0 r0-r2        column 2: the box, b2 r0-r1
@@ -135,68 +126,7 @@ const sel = (view: EditorView) => {
   return { anchor, head };
 };
 
-test('a fallback click switches the visual sides of the same wrapped caret', () => {
-  const plugin = keepSide();
-  const wrap = P0 + 10;
-  const atWrap = TextSelection.create(doc, wrap);
-  let state = EditorState.create({ doc, selection: atWrap, plugins: [plugin] });
-  const document = {
-    addEventListener() {},
-    removeEventListener() {},
-    getSelection: () => selection,
-    createRange() {
-      let top = 0;
-      return {
-        setStart: (node: Node) => (top = node === before ? 40 : 50),
-        getClientRects: () => [{ top, bottom: top + 10 }],
-      };
-    },
-  };
-  const before = { nodeType: 3, ownerDocument: document } as unknown as Node;
-  const after = { nodeType: 3, ownerDocument: document } as unknown as Node;
-  const selection = {
-    isCollapsed: true,
-    focusNode: before,
-    focusOffset: 1,
-    collapse(node: Node, offset: number) {
-      this.focusNode = node;
-      this.focusOffset = offset;
-    },
-  };
-  const view = {
-    get state() {
-      return state;
-    },
-    hasFocus: () => true,
-    composing: false,
-    dom: {
-      ownerDocument: document,
-      contains: (node: Node) => node === before || node === after,
-      addEventListener() {},
-      removeEventListener() {},
-    },
-    domAtPos: (_pos: number, side: number) =>
-      side > 0 ? { node: after, offset: 0 } : { node: before, offset: 1 },
-    domObserver: { disconnectSelection() {}, setCurSelection() {}, connectSelection() {} },
-  } as unknown as EditorView;
-  const pluginView = plugin.spec.view!(view);
-  const apply = (tr: Parameters<EditorView['dispatch']>[0]) => {
-    const previous = state;
-    state = state.apply(tr);
-    expect(state.selection.eq(previous.selection)).toBe(true);
-    pluginView.update!(view, previous);
-  };
-
-  apply(state.tr.setSelection(atWrap));
-  expect(selection.focusNode).toBe(before);
-  apply(state.tr.setSelection(atWrap).setMeta(caretClick, { y: 55 }));
-  expect(selection.focusNode).toBe(after);
-  expect(selection.focusOffset).toBe(0);
-  apply(state.tr.setSelection(atWrap).setMeta(caretClick, { y: 45 }));
-  expect(selection.focusNode).toBe(before);
-  expect(selection.focusOffset).toBe(1);
-  pluginView.destroy?.();
-});
+test(name, () => check({ keepSide, caretClick }));
 
 test('Down from the foot of a column lands on the head of the next at the nearest place; Up comes back', () => {
   const keys = pagesKeys(L);
