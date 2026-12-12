@@ -4,7 +4,78 @@ Read [the round brief](FEEL-ROUND.md). Fetch main and check open PRs first.
 Main at this checkpoint is `ccca63e4`. #580 and #581 landed, required checks
 passed and the paper showed no regression. The overlap notice was sent.
 
-## First task · fast feedback
+## How to continue
+
+Fetch current refs and check open PRs before acting. The local integration commit
+`a8b8c8e5` and [published batch](https://github.com/pranav-ramanathan/PaperWeave/commit/1be3a6b6)
+have identical trees and different parents. Measure the published head.
+
+```bash
+git fetch origin main pages/speed-batch pages/test-ledger
+git worktree list
+git diff --stat origin/main...origin/pages/speed-batch
+git diff --check origin/main...origin/pages/speed-batch
+```
+
+### Work that can run in parallel
+
+1. **Trace the required Pages failure.** [The failed job](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406/job/150772216327)
+   reported an aborted request in the `adenkf` acceptance case. Capture the request and
+   stack during navigation and teardown. The locator error followed test termination.
+   Preserve the web error assertion. The cause is still open.
+2. **Verify the combined branch.** On `pages/speed-batch` use
+   `pnpm test bridge.test.ts scripts/pages/feel --retry=0` for service-free checks.
+   The short selector includes all three bridge files. Check for an existing run first.
+   Use slot B for the live paper comparison. Preserve both breakers and every seed.
+3. **Reduce repeated navigation.** Review [`pages/trim-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/9dff6b4c) (local `ba504ae3`).
+   It includes the earlier setup change. Compare cookie setup, ZIP upload, redirect,
+   overview heading, file selection and builds. The diff removes three navigations per setup.
+   Four mocked setup checks passed. Verify elapsed time in a real browser.
+4. **Run pure checks without the app.** Review [`pages/native-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/f331f6d9) (local `959053a6`).
+   Its T1 helper overlaps the batch. Integrate the build-response check once, in Vitest,
+   preserving the ten original browser cases. The old extra read failed the focused
+   control and the new unit case passed. Playwright listed all ten cases. Keep the fidelity gate with the browser
+   measurements it consumes.
+5. **Balance the Pages jobs.** Evaluate `pages/balance-current` with the batch's invariant
+   scheduling change. Compare the union of both shards by test ID before and after.
+   Check full, ordinary PR and artificial CPU load modes for omissions and duplicates.
+   Compare the slower job's elapsed time. Keep the current workflow and required checks.
+
+The [latest measured full run](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406)
+failed after 28m 01s. The Pages jobs took 27m 53s and 16m 06s. The unit check finished in
+2m 51s. Shortening the unit check alone cannot shorten the slower Pages job. No combined
+CI timing is available yet.
+
+### If the cloud restarts
+
+1. Check the private `/workspace/scratch/pages-feel/state.json`, processes, slot locks,
+   boot ID and supervisor receipts together. A saved allocation can outlive the process.
+2. The interrupted `score-current-1212` reservation stopped before import. Its
+   `reboot-recovery.json` records the changed boot and verified services, mounts,
+   volumes, containers, database catalog and image. The reservation was closed.
+   It produced no score. Never resume an old process by PID alone.
+3. Check existing services before rebuilding. Revalidate the serial Docker launcher
+   lost from shared memory and service start times changed by the reboot. Check storage
+   and grammar from inside the containers and from the host. Both responded directly
+   after restart, but Docker health probes timed out. Keep disk and memory guards intact. Run heavy local tests separately from the live paper.
+4. Use the verified private archive from Part 0. On the existing machine validate the
+   private `score-batch-1212` launcher against the current boot before use. The reboot
+   erased `original.docker.tar`, `flat.inventory` and the serial wrapper from shared
+   memory. Recover verified copies or regenerate and qualify those inputs from the
+   matching toolchain. The installed TeX image alone does not restore this launcher.
+   On a fresh machine follow Part 7 with the same native scorecard. Keep the kit and logs private.
+   If the machine is unavailable, continue reviewing diffs and running service-free
+   checks elsewhere. Replay cannot replace the live comparison.
+
+### Release decision
+
+Open one ready PR for the combined head after verification. Enable squash auto-merge,
+show both paper rows, and check all required jobs on that head. Record optional performance
+misses separately. If main advances, merge it in and remeasure. Check the squash on main.
+Keep changes to the CI workflow and required checks separate until the owner authorizes
+them. Return to the four product branches in Part 0 after the speed work.
+
+## Fast feedback without services
 
 [PR #586](https://github.com/pranav-ramanathan/PaperWeave/pull/586) landed as `ccca63e4`.
 Independent review cleared all five files. Run from that tree with Node 24.
@@ -41,12 +112,6 @@ Do not publish a post-merge score from that run.
   took 6,229 ms on main and 294 ms on this branch in one comparison. All
   496 typing frames across 10 scored edits produced identical diagnostics.
   Undo coverage matched. Criterion 10 stayed at 86. This measures scoring only.
-- Before starting any more work, check the exclusive slot B allocation under
-  `score-current-1212/owner-branch/run.score-speed.b.6c4e6b46.reserve` in
-  private scratch. The cloud connection dropped after launch. Inspect the
-  supervisor, collection and cleanup records before allocating another slot.
-  The earlier preflight stopped before the test for insufficient disk reserve.
-  Two verified temporary checkouts were removed to free 120 MB.
 - [T1 build polling](https://github.com/pranav-ramanathan/PaperWeave/commit/709214ef)
   uses one snapshot for the build ID and status. The focused control extracted
   from main exhausted the supplied responses. The new helper returned the
