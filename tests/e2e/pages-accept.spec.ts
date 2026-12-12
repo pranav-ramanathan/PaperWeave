@@ -23,7 +23,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest, keysArrive, person, run, signIn, typingSaved } from './helpers';
+import { atRest, keysArrive, person, run, typingSaved } from './helpers';
 import {
   difference,
   type File,
@@ -33,7 +33,7 @@ import {
   split,
   type Spot,
 } from './pages-accept';
-import { importZip, zipOf } from './review-kit';
+import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -328,14 +328,11 @@ test.describe('Pages acceptance: any paper', () => {
       try {
         const { page, email } = await person(browser, `accept-${paper.name}`);
         await page.setViewportSize({ width: 1280, height: 900 });
-        await page.goto('/sign-in');
-        await signIn(page, email);
-        await importZip(
+        await signInWithPaper(
           page,
-          await zipOf(
-            `Accept ${paper.name} ${run}`,
-            files.map((f) => ({ path: f.path, text: f.bytes })),
-          ),
+          email,
+          `Accept ${paper.name} ${run}`,
+          files.map((f) => ({ path: f.path, text: f.bytes })),
         );
         await expect(page.getByRole('region', { name: /^Editor for/ })).toHaveAccessibleName(
           `Editor for ${paper.root}`,
