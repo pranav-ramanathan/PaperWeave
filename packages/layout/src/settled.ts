@@ -583,6 +583,72 @@ export function paginateSettled(
     const keepHeadSpace = next?.kind === 'text' && !!next.changed && (next.space ?? 0) > FIT;
     return { index: k, carried, keepHeadSpace };
   };
+  const hasColumnGrid = (start: number) => {
+    const { block, line } = columns[k];
+    if (line === 0) return true;
+    const fixed = places[block].fixed;
+    if (fixed === undefined || fixed > line || !inStep(block, line, k)) return false;
+    for (let b = block + 1; b < start; b++)
+      if (
+        blocks[b].kind === 'text' &&
+        places[b].fixed === 0 &&
+        anchors[b]?.every((row) => row?.slice === k)
+      )
+        return true;
+    return false;
+  };
+  type ShiftedCrop = { block: number; before: number };
+  /** Use the measured gaps around a crop when a deletion leaves room above the pinned foot. */
+  const cropBeforeFoot = (b: number, moved?: ShiftedCrop) => {
+    if (!moved || moved.block !== b - 1) return;
+    const c = moved.block;
+    const crop = blocks[c];
+    const placed = places[c];
+    const old = anchors[c]?.[0];
+    const terminalTop = anchors[b]![0]!.top;
+    const leading = rules.leading;
+    const h = crop.height!;
+    if (
+      old?.slice !== k ||
+      placed.slice !== k ||
+      placed.set === undefined ||
+      Math.abs(placed.set + leading - old.top) > FIT ||
+      crop.notes?.length
+    )
+      return;
+    const below = terminalTop - old.top - h;
+    if (below <= (blocks[b].space ?? 0) + FIT) return;
+
+    const prior = blocks[c - 1];
+    if (prior?.kind !== 'text') return;
+    const live = places[c - 1];
+    if (live.slice !== k || live.splits.length || rowHeight(prior, rules) !== leading) return;
+    if (prior.changed) return prior.built === rowsOf(prior) + 1 ? placed.set : undefined;
+
+    const at = anchors[c - 1];
+    const first = at?.[0];
+    const last = at?.at(-1);
+    if (
+      live.fixed !== undefined ||
+      !at ||
+      !first ||
+      !last ||
+      !at.every((row, r) => row?.slice === k && Math.abs(row.top - first.top - r * leading) <= FIT)
+    )
+      return;
+    const builtBottom = last.top + leading;
+    if (Math.abs(moved.before + leading - builtBottom) > FIT) return;
+    const above = old.top - builtBottom;
+    if (above <= (crop.space ?? 0) + FIT) return;
+    const low = moved.before + above;
+    const high = terminalTop - below - h;
+    if (low > high) return;
+    const top = (low + high) / 2;
+    const overlaps = (f: Room) =>
+      f.slice === k && Math.min(f.bottom, top + h) - Math.max(f.top, top) > FIT;
+    if (done.some(overlaps) || floats.some((f) => f.b > b && !held[f.b] && overlaps(f))) return;
+    return top;
+  };
   /**
    * Lay blocks out by the page builder from row `line` of block `b`, below what is in the slice
    * being filled: up to the end (null), or to a slice that starts in step with the build, its
@@ -610,6 +676,7 @@ export function paginateSettled(
     done = done.filter((f) => held[f.b] || f.b < b);
     const start = b;
     let slice = { index: -1, carried: false, keepHeadSpace: false };
+    let movedCrop: ShiftedCrop | undefined;
     const atHead = () =>
       inStep(b, line, k) && feetAsBuilt() && fixedFits(b, line, anchors[b]![line]!, { rows: [] });
     for (;;) {
@@ -664,6 +731,28 @@ export function paginateSettled(
             w === back.b && r === 0 ? back : back.fitted?.offsets?.[i];
           const trial = goalWith(rows, empty ? 0 : y, position);
           if (trial.foot.inserts < INF_PENALTY && withinBudget(trial, k, { bottom })) {
+            if (back.canKeepFoot) {
+              const top = cropBeforeFoot(back.b, movedCrop);
+              if (
+                top !== undefined &&
+                sameFootBreak(back.b, end, trial, bottom) &&
+                between([], back.b, 0, anchors[back.b]![0]!, { bottom, whole: true })
+              ) {
+                places[back.b - 1].set = top;
+                y = top + rowHeight(blocks[back.b - 1], rules);
+                return [back.b, 0, false];
+              }
+            }
+            const snapped = blocks[back.b];
+            if (
+              rules.flushBottom === true &&
+              rows.length === 1 &&
+              isBox(snapped) &&
+              snapped.preserveHeight &&
+              !snapped.blank &&
+              (snapped.height ?? 0) > 0
+            )
+              movedCrop = { block: back.b, before: y };
             rows.forEach(([block, row], i) => {
               const at = position(block, row, i);
               stack(block, row, at?.top, at?.room);
@@ -686,6 +775,46 @@ export function paginateSettled(
       [b, line] = [next.block, next.line];
       if (atHead()) return [b, line, false];
     }
+  };
+  /** Check the live cut from the bottom the shifted rows reach at their first legal break. */
+  const sameFootBreak = (
+    b: number,
+    resume: [number, number],
+    trial: { end: number; foot: Foot },
+    bottom: number,
+  ) => {
+    const block = blocks[b];
+    if (block.kind !== 'text' || resume[0] !== b || bottom !== height(k)) return false;
+    const at = anchors[b]!;
+    const h = rowHeight(block, rules);
+    const cut = at.findIndex((row) => row?.slice === k + 1);
+    const last = at[cut - 1];
+    if (
+      cut < resume[1] ||
+      last?.slice !== k ||
+      Math.abs(last.top + h - bottom) > FIT ||
+      penaltyAt(flowing, b, cut, rules) >= INF_PENALTY ||
+      emptyColumn(blocks, shape, k + 1, b, cut) ||
+      trial.foot.feet.length ||
+      trial.foot.wait.length ||
+      block.notes?.some((note) => note.row < cut) ||
+      trial.end + (cut - resume[1]) * h > bottom
+    )
+      return false;
+    if (
+      at.some((row, i) => {
+        const previous = at[i - 1];
+        return (
+          !row ||
+          row.top < -FIT ||
+          row.top + h > height(row.slice) + FIT ||
+          (previous?.slice === row.slice && previous.top + h > row.top + FIT)
+        );
+      })
+    )
+      return false;
+    const next = buildColumn(flowing, ...resume, bottom, rules, trial.end, [], trial.foot);
+    return next.block === b && next.line === cut;
   };
   /** The rows of the blocks waiting, in order: [block, row]. */
   type Rows = [number, number][];
@@ -1006,7 +1135,7 @@ export function paginateSettled(
    * A block the build proved, set out of step a whole number of lines from where the build set
    * its first row (`rejoins`): there, its row's top on the slice being filled.
    */
-  type Snap = { b: number; top: number; fitted?: PendingRows };
+  type Snap = { b: number; top: number; fitted?: PendingRows; canKeepFoot?: boolean };
   /**
    * Where the walk, out of step, is in step again from block `i` on (`flow`): at the first block
    * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
@@ -1116,7 +1245,19 @@ export function paginateSettled(
         return feetAsBuilt() && between(wait, j, 0, a, { bottom, whole: true }) ? j : -1;
       const top = a.top + by;
       if (Math.abs(top - under) <= FIT) return -1;
-      return { b: j, top };
+      // Live flush-bottom placement may keep the terminal rows if the edited column still
+      // breaks there. The preceding text still moves by whole lines.
+      const canKeepFoot =
+        rules.flushBottom === true &&
+        blocks[j].kind === 'text' &&
+        local.delta === -1 &&
+        by === -lh &&
+        i === j &&
+        !slice.carried &&
+        !earlier.seen &&
+        !mixedLocal &&
+        hasColumnGrid(start);
+      return { b: j, top, canKeepFoot };
     }
     if (!feetAsBuilt()) return -1;
     if (countedHere) return between(wait, j, 0, a, { bottom }) ? j : -1;

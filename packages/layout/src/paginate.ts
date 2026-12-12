@@ -131,6 +131,8 @@ export type Rules = {
   club: number;
   /** `\widowpenalty`: a page starting with a paragraph's last line. */
   widow: number;
+  /** Keep a fully measured column foot when an edit leaves the live break there. */
+  flushBottom?: boolean;
   /** How footnotes are set; the blocks' notes are not placed without it. */
   notes?: NoteRules;
 };

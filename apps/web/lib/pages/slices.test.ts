@@ -124,6 +124,47 @@ test('a shifted paragraph keeps its starting position when its continuation rejo
   expect(rowBox(placed[1], 6, step, frame)).toMatchObject({ slice: 1, y: target(1, frame).y });
 });
 
+test.each([true, false, null])(
+  'the measured column foot follows the frame flush-bottom policy (%s)',
+  (flushBottom) => {
+    const step = 10;
+    const frame = { ...ARTICLE, cols: 2, colH: 100, lineH: step, flushBottom };
+    const blocks: Block[] = [
+      { id: 'before', kind: 'text', lines: 1, at: [{ slice: 0, top: 0 }] },
+      { id: 'edited', kind: 'text', lines: 4, built: 5, changed: true },
+      {
+        id: 'verbatim',
+        kind: 'box',
+        height: 10,
+        preserveHeight: true,
+        at: [{ slice: 0, top: 61.25 }],
+      },
+      {
+        id: 'continued',
+        kind: 'text',
+        lines: 4,
+        space: 5,
+        at: [
+          { slice: 0, top: 80.125 },
+          { slice: 0, top: 90.125 },
+          { slice: 1, top: 0 },
+          { slice: 1, top: 10 },
+        ],
+      },
+    ];
+    const { blocks: placed } = place(blocks, { ...rules, leading: step }, frame);
+    expect(rowBox(placed[2], 0, step, frame)).toMatchObject({
+      slice: 0,
+      y: target(0, frame).y + 51.25,
+    });
+    expect(rowBox(placed[3], 0, step, frame)).toMatchObject({
+      slice: 0,
+      y: target(0, frame).y + (flushBottom ? 80.125 : 70.125),
+    });
+    expect(rowBox(placed[3], 2, step, frame)).toMatchObject({ slice: 1, y: target(1, frame).y });
+  },
+);
+
 test('a paragraph split into the second column starts below the spanning title', () => {
   const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
   const room = 4 * f.lineH;

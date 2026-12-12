@@ -139,7 +139,12 @@ export function place(
   const shape = shapeOf(f, room);
   // A paginator's run is reused only with the shape it was made with.
   const same = !!prev && sameShape(prev.pag.shape, shape);
-  const pag = paginateSettled(blocks, rules, shape, same ? prev.pag : undefined);
+  const pag = paginateSettled(
+    blocks,
+    { ...rules, flushBottom: f.flushBottom === true },
+    shape,
+    same ? prev.pag : undefined,
+  );
   const H = f.colH;
   const out: Placed[] = new Array(blocks.length);
   let g = 0; // the galley's bottom so far

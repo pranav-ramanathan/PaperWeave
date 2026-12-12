@@ -9,6 +9,7 @@ import {
   sliceOfLine,
 } from './paginate.ts';
 import { anchorsOf, floatsOf, paginateSettled } from './settled.ts';
+import { INF_PENALTY } from './types.ts';
 
 const RULES: Rules = { leading: 10, club: 150, widow: 150 };
 const SHAPE: Shape = { first: [], rest: { x: 72, y: 72, height: 100 } };
@@ -2112,6 +2113,175 @@ describe('line counts across pitches and column starts', () => {
       'right tail@1/76',
     ]);
     expect(page.places.map((p) => p.splits)).toEqual([[], [], [], [], [], []]);
+  });
+});
+
+describe('keeping the measured foot of a flush-bottom column', () => {
+  const flush = { ...RULES, flushBottom: true };
+  const crop: Block = {
+    id: 'verbatim',
+    kind: 'box',
+    height: 10,
+    preserveHeight: true,
+    at: rows(0, 61.25, 1),
+  };
+  const before = [
+    text('before', 1, { at: rows(0, 0, 1) }),
+    text('edited', 4, { changed: true, built: 5 }),
+    crop,
+  ];
+  const continued = text('continued', 4, {
+    space: 5,
+    at: [...rows(0, 80.125, 2), ...rows(1, 0, 2)],
+  });
+
+  test('pins the terminal rows when the live split is unchanged after shifting the crop', () => {
+    const blocks = [...before, continued];
+    const ragged = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(ragged, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/10',
+      'verbatim@0/51.25',
+      'continued@0/70.125',
+    ]);
+    expect(ragged.places[3]).toMatchObject({ fixed: 2, splits: [2] });
+
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/10',
+      'verbatim@0/51.25',
+      'continued@0/80.125',
+    ]);
+    expect(page.places[3]).toMatchObject({ fixed: 0, splits: [2] });
+    expect(page.columns[1]).toMatchObject({ block: 3, line: 2 });
+  });
+
+  test('accepts a different break when the live flow fits another line', () => {
+    const at = [...rows(0, 82.125, 2, 9), ...rows(1, 0, 2, 9)];
+    const blocks = [...before, { ...continued, lineHeight: 9, at }];
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(page.places[3]).toMatchObject({ set: 72.125, splits: [3] });
+    expect(page.places[3].fixed).toBeUndefined();
+    expect(page.columns[1]).toMatchObject({ block: 3, line: 3 });
+  });
+
+  test.each([
+    {
+      name: 'unproved continuation',
+      at: [...rows(0, 80.125, 2), ...rows(1, 0, 1), null],
+      top: 70.125,
+    },
+    { name: 'foot below the column', at: [...rows(0, 80.75, 2), ...rows(1, 0, 2)], top: 70.75 },
+  ])('keeps flowing with $name', ({ at, top }) => {
+    const blocks = [...before, { ...continued, at }];
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(page.places[3]).toMatchObject({ set: top, fixed: 2, splits: [2] });
+  });
+
+  test('keeps the reflow when the old column break is forbidden', () => {
+    const at = [...rows(0, 90, 1), ...rows(1, 0, 3)];
+    const blocks = [...before, { ...continued, at }];
+    const rules = { ...flush, club: INF_PENALTY };
+    const page = paginateSettled(blocks, rules, SHAPE);
+    expect(page.places[3]).toMatchObject({ set: 80 });
+    expect(page.places[3].splits[0]).toBeGreaterThan(1);
+  });
+
+  test('leaves the reserved room for a note marked on the terminal paragraph', () => {
+    const blocks = [...before, { ...continued, notes: [{ row: 0, lines: 1 }] }];
+    const rules = {
+      ...RULES,
+      notes: { skip: 10, sep: 7, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+    };
+    const ragged = paginateSettled(blocks, rules, SHAPE);
+    const page = paginateSettled(blocks, { ...rules, flushBottom: true }, SHAPE);
+    expect(page.places[3]).toMatchObject({ set: 70.125, splits: [1] });
+    expect(page.columns[0].feet).toEqual([{ block: 3, note: 0, from: 0, to: 1 }]);
+    expect(page.places).toEqual(ragged.places);
+    expect(page.columns).toEqual(ragged.columns);
+  });
+
+  test('leaves a column that opened with carried rows on its live grid', () => {
+    const blocks = [
+      text('before', 4, { at: [...rows(0, 80, 2), ...rows(1, 0, 2)] }),
+      text('edited', 2, { changed: true, built: 3 }),
+      { ...crop, at: rows(1, 51.25, 1) },
+      { ...continued, space: 15, at: [...rows(1, 80.125, 2), ...rows(2, 0, 2)] },
+    ];
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(page.columns[1]).toMatchObject({ block: 0, line: 2 });
+    expect(where(page, blocks)).toEqual([
+      'before@0/80',
+      'edited@1/20',
+      'verbatim@1/41.25',
+      'continued@1/70.125',
+    ]);
+    expect(page.places[3]).toMatchObject({ fixed: 2, splits: [2] });
+  });
+
+  test('centers the crop between measured gaps after an existing continuation and a fixed paragraph', () => {
+    const blocks = [
+      text('opening', 4, { at: [...rows(0, 80, 2), ...rows(1, 0, 2)] }),
+      text('pinned', 1, { at: rows(1, 20, 1) }),
+      text('edited', 1, { changed: true, built: 2 }),
+      text('following', 1, { at: rows(1, 51.25, 1) }),
+      { ...crop, space: 2, at: rows(1, 66.25, 1) },
+      { ...continued, space: 2.5, at: [...rows(1, 80.125, 2), ...rows(2, 0, 2)] },
+    ];
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(page.columns[1]).toMatchObject({ block: 0, line: 2 });
+    expect(page.places[1].fixed).toBe(0);
+    expect(where(page, blocks)).toEqual([
+      'opening@0/80',
+      'pinned@1/20',
+      'edited@1/30',
+      'following@1/41.25',
+      'verbatim@1/61.25',
+      'continued@1/80.125',
+    ]);
+    expect(page.places[5]).toMatchObject({ fixed: 0, splits: [2] });
+    expect(page.columns[2]).toMatchObject({ block: 5, line: 2 });
+
+    const noExtraGap = [...blocks.slice(0, 4), { ...blocks[4], space: 5 }, blocks[5]];
+    const flowing = paginateSettled(noExtraGap, flush, SHAPE);
+    expect(where(flowing, noExtraGap).slice(3)).toEqual([
+      'following@1/41.25',
+      'verbatim@1/56.25',
+      'continued@1/70.125',
+    ]);
+    expect(flowing.places[5]).toMatchObject({ fixed: 2, splits: [2] });
+
+    const beside = [
+      ...blocks,
+      { id: 'aside', kind: 'box', height: 2, at: rows(1, 68, 1) } satisfies Block,
+    ];
+    const avoided = paginateSettled(beside, flush, SHAPE);
+    expect(where(avoided, beside).slice(4)).toEqual([
+      'verbatim@1/56.25',
+      'continued@1/70.125',
+      'aside@1/68',
+    ]);
+    expect(avoided.places[5]).toMatchObject({ fixed: 2, splits: [2] });
+    expect(avoided.places[6]?.apart).toBe(true);
+  });
+
+  test('moves directly adjacent text by whole lines even when the live cut is unchanged', () => {
+    const blocks = [
+      before[0],
+      text('edited', 5, { changed: true, built: 6 }),
+      { ...continued, space: 0 },
+    ];
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(where(page, blocks)).toEqual(['before@0/0', 'edited@0/10', 'continued@0/70.125']);
+    expect(page.places[2]).toMatchObject({ fixed: 2, splits: [2] });
+  });
+
+  test('keeps normal whole-line flow when an edit removes more than one row', () => {
+    const blocks = [before[0], { ...before[1], built: 6 }, crop, continued];
+    const page = paginateSettled(blocks, flush, SHAPE);
+    expect(where(page, blocks).slice(2)).toEqual(['verbatim@0/51.25', 'continued@0/70.125']);
+    expect(page.places[3]).toMatchObject({ fixed: 2, splits: [2] });
   });
 });
 
