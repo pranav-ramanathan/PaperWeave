@@ -1,23 +1,34 @@
 # Pages restart ledger · 12 December 2026
 
 Read [the round brief](FEEL-ROUND.md). Fetch main and check open PRs first.
-Main at this checkpoint is `df48fc08`. #580 and #581 landed, required checks
+Main at this checkpoint is `6aef53b7`. #580 and #581 landed, required checks
 passed and the paper showed no regression. The overlap notice was sent. The
-combined speed batch, six Pages runners and headless-only CI setup have since merged.
+combined speed batch, eight Pages runners and overlapping CI setup have since merged.
 
 ## How to continue
 
 ### Main CI measurements
 
-| Main revision                     | Workflow elapsed | `check` job | Result                                                                                                                                            |
-| --------------------------------- | ---------------: | ----------: | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `98f4612b` before the speed batch |          21m 48s |      4m 59s | Required checks passed. Optional `pages-perf` failed. [Run 49023274743](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49023274743) |
-| `3a0f2d8c` (#588)                 |          23m 03s |      3m 45s | All jobs passed. [Run 49027392588](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49027392588)                                      |
-| `a7a6edf9` (#589)                 |           9m 49s |      3m 14s | All jobs passed. [Run 49031403862](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031403862)                                      |
+Elapsed time starts when GitHub creates the run.
+
+| Main revision                     | To last required check | `check` job | Result                                                                                                                                                                  |
+| --------------------------------- | ---------------------: | ----------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `98f4612b` before the speed batch |                21m 48s |      4m 59s | Required checks passed. Optional `pages-perf` failed. [Run 49023274743](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49023274743)                       |
+| `3a0f2d8c` (#588)                 |                23m 03s |      3m 45s | All jobs passed. [Run 49027392588](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49027392588)                                                            |
+| `a7a6edf9` (#589)                 |                 9m 49s |      3m 14s | All jobs passed. [Run 49031403862](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031403862)                                                            |
+| `df48fc08` (#590)                 |                10m 07s |      2m 36s | Required `pages` failed after an aborted request in `amortized-evidence`. [Run 49032541458](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49032541458)   |
+| `ac7207f3` (#591)                 |                10m 42s |      2m 34s | All jobs passed. [Run 49033523794](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49033523794)                                                            |
+| `4e2dfb99` (#592)                 |                 8m 52s |      4m 08s | All jobs passed. [Run 49036699980](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49036699980)                                                            |
+| `6aef53b7` (#593)                 |                 8m 10s |      3m 47s | Required checks passed. Optional `pages-perf` P17 took 80 ms against 50 ms. [Run 49037551478](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49037551478) |
 
 Both #588 and #589 passed 282 Pages tests and retained the existing skip for the private kit.
 #589's six full-run shards listed 20/45/42/56/78/42 cases. Its ordinary PR shards listed
 45/45/45/45/45/44. Discovery matched each mode's original test IDs exactly once.
+
+#592's eight shards listed 28/36/28/30/54/57/28/22 cases in a full run and
+38/24/34/22/46/44/27/34 on an ordinary PR. Discovery matched all 283 full and 269 ordinary
+test IDs exactly once. The slowest Pages test step went from 8m 21s in #591 to 6m 46s in #592.
+#592 redistributed the tests and added two runners, each paying its own setup cost.
 
 #588 had a one-time owner waiver for the live paper after Docker container creation hit its
 deadline. The incomplete attempt produced no new scores. Keep the last complete comparison
@@ -27,14 +38,17 @@ The owner approved CI scheduling and setup changes. The required checks stayed i
 #590 (`df48fc08`) installs Chromium Headless Shell in CI and skips Chromium setup in sandbox
 group 1. Its PR passed all required checks. Optional `pages-perf` reported 64 ms for P17 against
 50 ms and 534 ms for P16 against 500 ms.
-[PR run 49031509189](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031509189) ·
-[Post-merge run 49032541458](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49032541458)
+[PR run 49031509189](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031509189)
+
+#593 overlaps Compose, Chromium Headless Shell installation and TeX image loading. Across the
+eight Pages shards, the median elapsed time for that setup fell from 86.5 s in #592 to 66 s in #593.
 
 ### Work that can run in parallel
 
-1. **Trace the `adenkf` abort.** Capture the aborted acceptance request and stack during
-   navigation and teardown. The locator error followed test termination. Preserve the
-   web error assertion. The cause is still open.
+1. **Trace the acceptance aborts.** Capture the aborted request and stack during navigation and
+   teardown. On #586 the `adenkf` locator error followed test termination. #590 reported a request
+   abort in `amortized-evidence`. `origin/pages/web-error-stack` at `df607e89` preserves the original
+   error stack and the web error assertion. The diagnostic remains on its branch pending a PR.
    [Failed Pages job](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406/job/150772216327)
 2. **Verify the separate acceptance setup.** `origin/pages/accept-setup` at `9734bb7e`
    opens acceptance papers directly after sign-in. Offline checks passed. Before opening
@@ -74,18 +88,19 @@ group 1. Its PR passed all required checks. Optional `pages-perf` reported 64 ms
 4. Use the verified private archive from Part 0. On the existing machine validate the
    private `score-batch-1212` launcher against the current boot before use. The reboot
    erased `original.docker.tar`, `flat.inventory` and the serial wrapper from shared
-   memory. Recover verified copies or regenerate and qualify those inputs from the
-   matching toolchain. The installed TeX image alone does not restore this launcher.
+   memory. The exact `flat.inventory` was recovered from the installed flat image.
+   The original multilayer archive is still missing. Qualify a single-layer save before
+   using it with the launcher. The recovery has produced no private-kit results.
    On a fresh machine follow Part 7 with the same native scorecard. Keep the kit and logs private.
    If the machine is unavailable, continue reviewing diffs and running service-free
    checks elsewhere. Replay cannot replace the live comparison.
 
 ### Choose a recovery path
 
-- **Existing workspace with original inputs.** Read the private
-  `score-batch-1212/boot-readiness.md`. Verify the boot ID, service receipts, both original
-  file hashes and at least 7,550,000,000 free disk bytes before admission. The private
-  serial wrapper alone cannot restore the two missing files.
+- **Existing workspace.** Read the private `score-batch-1212/boot-readiness.md`.
+  Verify the boot ID, service receipts, inventory hash and at least 7,550,000,000 free disk
+  bytes before admission. Verify the hash of a recovered original archive or qualify a
+  single-layer save before using it in its place.
 - **Fresh machine if those inputs are lost.** Use the normal build from `infra/tex` and
   Part 7 on a machine with enough space. Verify the toolchain and owner archive, then
   measure the current main and published candidate in the same environment. Retain

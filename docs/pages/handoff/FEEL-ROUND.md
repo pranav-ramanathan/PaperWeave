@@ -19,7 +19,7 @@ under a minute from push through all required checks. Keep the existing assertio
 recording and recovery after a cloud restart. [The audit](CI-AUDIT.md) lists individual
 test costs. Use this checkpoint over conflicting historical launch instructions.
 
-**Merged on `main` through `df48fc08`**
+**Merged on `main` through `6aef53b7`**
 
 | PR                       | What the owner gets                                                                                                                                                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,6 +60,11 @@ test costs. Use this checkpoint over conflicting historical launch instructions.
   passed in 9m 49s. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031403862)
 - #590 landed as `df48fc08` and narrowed CI browser setup to Chromium Headless Shell where
   Chromium is needed. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49032541458)
+- #592 landed as `4e2dfb99` and moved Pages to eight runners. All required checks passed in
+  8m 52s. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49036699980)
+- #593 landed as `6aef53b7` and overlapped Compose, Chromium and TeX setup. Median Pages setup
+  fell from 86.5 s to 66 s, and all required checks passed in 8m 10s.
+  [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49037551478)
 
 **Published product branches awaiting verification**
 
@@ -88,7 +93,7 @@ Part 4 retains the original work-at-pause evidence and identifies the historical
      rows. Measure each base and candidate under the same conditions.
 2. **Continue the CI work** using [the restart ledger](TEST-LEDGER.md#how-to-continue).
    Verify the separate acceptance-setup branch live before opening a PR and keep tracing
-   the `adenkf` abort. The combined speed batch and six-runner Pages matrix are already on `main`.
+   the acceptance aborts. The eight-runner Pages matrix and overlapping setup are on `main`.
 3. **Finish the four remaining branches**, one workflow each. Part 4 has each branch's next steps
    and Part 6 has the merge order. Merge current `main` into each candidate and compare with
    `tests/e2e/pages-feel.baseline.json`. Measure feel-check-review's base with the new check and
@@ -265,10 +270,11 @@ replay scripts the builders left are in [`feel-round/probes.md`](feel-round/prob
 ### Test speed and the failed acceptance check
 
 The published speed batch `1be3a6b6` was a precursor to #588, which merged scoring, bridge,
-build-wait, setup and invariant changes. #589 changed Pages scheduling with owner approval.
-#590 reduced the browser install with owner approval. Required checks stayed in place.
+build-wait, setup and invariant changes. #589 and #592 changed Pages scheduling. #590 and #593
+changed browser setup. The owner approved the CI work, and required checks stayed in place.
 The [restart ledger](TEST-LEDGER.md#how-to-continue) records the CI runs, the one-time live-paper
-waiver for #588, and the separate acceptance-setup branch. The `adenkf` abort remains unresolved.
+waiver for #588, and the separate acceptance and diagnostics branches. The `adenkf` and
+`amortized-evidence` aborts remain unresolved.
 
 The last complete owner run on the tree of #586 was on PR head `30ba8bed`. Its 17 scores,
 in criterion order, were `26 20 37 28 1907 36 320 444 8 86 0 1 0 580 43 13 10`.
@@ -466,7 +472,7 @@ A follow-up to the merged #573, fixing the advisor's review of it. It changes th
 5. **The PR draft has placeholders:** `TESTS_TABLE`, `RECORDER_RESULT`, `FEEL_TABLE`, `WHY_ROSE`,
    `SPECS_RUN`, `NOT_CHECKED`, `LEFT_OPEN`.
 6. **CI time.** Before the six-runner schedule, `pages-part (1)` took 24m 46s on `main`
-   against a 30-minute timeout. Check the six-runner schedule with "parts" and the recorder
+   against a 30-minute timeout. Check the current eight-runner schedule with "parts" and the recorder
    spec. Use Part 1's standing approval to adjust the scheduling if needed. Keep the existing
    required checks and test assertions intact.
 
