@@ -301,6 +301,10 @@ type Ctx = {
   sizes: number;
   /** What `settledOf` last said of each block, and from what (`settledFor`). */
   settled: WeakMap<PMNode, SettledFrom>;
+  /** The line counts proved by the current build, independent of the pins in force. */
+  provedLines: WeakMap<PMNode, number>;
+  /** Counts handed on through edits (`Typing.from`) since the current build. */
+  carried: WeakMap<PMNode, number> | null;
   /** A box set where the build put it (`boxSettled`): what it was made from, and the answer. */
   boxAt: WeakMap<
     PMNode,
@@ -335,8 +339,40 @@ function charWidth(ctx: Ctx, font: FontKey) {
 /**
  * The text block the caret is in after a change, where in it, and its lines before the change:
  * the lines above the caret's line whose text the change left alone are kept as they were.
+ * `from`: the text block it was before the change, when both block edges survived. What the
+ * build knew of that one is known of this one (`Ctx.carried`).
  */
-type Typing = { node: PMNode; offset: number; was: Cached };
+type Typing = { node: PMNode; offset: number; was: Cached; from?: PMNode };
+
+/** The caret's text block after a change, and its lines before it (see `Typing`). */
+export function typingOf(
+  old: EditorState,
+  state: EditorState,
+  texts: Ctx['texts'],
+  mapping: Mapping,
+): Typing | null {
+  const $head = state.selection.$head;
+  if (!$head.parent.inlineContent) return null;
+  // Its lines before: those of the block that started where it starts, if one did (a block
+  // joined to the one before it by Backspace goes on from that one's lines), else of the block
+  // the caret was in. Only lines whose text the change left alone are kept (`frozenOf`).
+  const at = $head.start();
+  const $at = at <= old.doc.content.size ? old.doc.resolve(at) : null;
+  const $was = old.selection.$head;
+  const startedHere = $at?.parent.inlineContent && $at.start() === at ? $at.parent : null;
+  const was = texts.get(startedHere ?? $was.parent);
+  // A forward Delete can keep the start but consume the boundary at the end of the block.
+  const start = mapping.mapResult($was.start(), -1);
+  const end = mapping.mapResult($was.end(), 1);
+  const sameBlock =
+    $was.start() === at &&
+    start.pos === at &&
+    end.pos === $head.end() &&
+    !start.deleted &&
+    !end.deleted;
+  const from = sameBlock ? $was.parent : undefined;
+  return was ? { node: $head.parent, offset: $head.parentOffset, was, from } : null;
+}
 
 /** Where two versions of a text block first differ, in text or in font. */
 function sameUpTo(a: Para, b: Para): number {
@@ -523,6 +559,9 @@ const listIndent = (f: Frame) => q(2.5 * f.size);
 /** The old lines of the text block now at `pos`, kept through a composition, or null. */
 type Hold = (pos: number, para: Para, set: Setting) => Line[] | null;
 
+const builtLinesOf = (node: PMNode, ctx: Ctx) =>
+  ctx.provedLines.get(node) ?? ctx.carried?.get(node);
+
 /** The lines of a text block: from the cache, or held through a composition, or broken now. */
 function partOf(
   node: PMNode,
@@ -551,6 +590,11 @@ function partOf(
       over: had.over,
     };
   const caret = typing !== null && typing.node === node;
+  // A plain edit keeps the line count of the block it was typed from.
+  if (caret && !pin && typing.from) {
+    const lines = builtLinesOf(typing.from, ctx);
+    if (lines !== undefined) (ctx.carried ??= new WeakMap()).set(node, lines);
+  }
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
   if (!caret && !hold && !exact()) {
@@ -664,6 +708,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.penalty === want.penalty &&
     had.at === want.at &&
     had.changed === want.changed &&
+    had.built === want.built &&
     had.whole === want.whole &&
     sameNotes(had.notes, want.notes)
   )
@@ -673,6 +718,20 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
   const unit: Block = { id, ...want };
   ctx.units.set(node, unit);
   return unit;
+}
+
+/**
+ * How many lines the build set a block's text blocks in (`Block.built`), counting edits that
+ * carried the build's count. Undefined if that count is missing for any text block.
+ */
+function builtOf(parts: readonly Part[], ctx: Ctx): number | undefined {
+  let lines = 0;
+  for (const part of parts) {
+    const n = builtLinesOf(part.node, ctx);
+    if (n === undefined) return undefined;
+    lines += n;
+  }
+  return parts.length ? lines : undefined;
 }
 
 /**
@@ -930,6 +989,7 @@ function lay(
                 penalty: laid.kind === 'heading' && node.attrs.level === 1 ? -300 : 0,
                 at,
                 changed,
+                built: laid.settled.changed ? builtOf(laid.parts, ctx) : undefined,
                 // Its footnotes, set at the foot of the page their marks are on (P15c).
                 notes: notesOf(ctx.parts, laid.parts),
                 whole,
@@ -1536,6 +1596,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // for; they tell it when a size or a pin changes.
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
+  let lineBuild: string | null = null;
   const now = () => layoutKey.getState(view.state)!;
   /**
    * Lay the view out again: a transaction that changes nothing but what is drawn. Every
@@ -1591,6 +1652,16 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     lastKey: () => lastKey,
     pins,
     built,
+    setBuiltLines(build, proved) {
+      const expired = lineBuild !== build && ctx.carried !== null;
+      if (lineBuild !== build) {
+        lineBuild = build;
+        ctx.carried = null;
+      }
+      ctx.provedLines = new WeakMap();
+      for (const { node, lines } of proved) if (node !== null) ctx.provedLines.set(node, lines);
+      return expired;
+    },
     layout: {
       count: () => now().blocks.length,
       rows: (b) => now().blocks[b].rows,
@@ -1714,6 +1785,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     boxH: new WeakMap(),
     sizes: 0,
     settled: new WeakMap(),
+    provedLines: new WeakMap(),
+    carried: null,
     boxAt: new WeakMap(),
   };
   root.dataset.breaker = ctx.policy;
@@ -1742,7 +1815,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         let next = before;
         if (told && 'rebreak' in told) {
           ctx.sizes++;
-          const typing = typingOf(old, state);
+          const typing = typingOf(old, state, ctx.texts, tr.mapping);
           for (const node of ctx.held) ctx.texts.delete(node);
           ctx.held.clear();
           next = lay(state.doc, before, before.decos, ctx, near(), null, typing);
@@ -1754,11 +1827,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
             ctx,
             near(),
             change,
-            typingOf(old, state),
+            typingOf(old, state, ctx.texts, tr.mapping),
           );
-        } else if (told && 'settle' in told)
+        } else if (told && 'settle' in told) {
           next = lay(state.doc, before, before.decos, ctx, near(), null);
-        else if (told)
+        } else if (told)
           next = lay(
             state.doc,
             before,
@@ -1933,20 +2006,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       };
     },
   });
-
-  /** The caret's text block after a change, and its lines before it (see `Typing`). */
-  const typingOf = (old: EditorState, state: EditorState): Typing | null => {
-    const $head = state.selection.$head;
-    if (!$head.parent.inlineContent) return null;
-    // Its lines before: those of the block that started where it starts, if one did (a block
-    // joined to the one before it by Backspace goes on from that one's lines), else of the block
-    // the caret was in. Only lines whose text the change left alone are kept (`frozenOf`).
-    const at = $head.start();
-    const $at = at <= old.doc.content.size ? old.doc.resolve(at) : null;
-    const from = $at?.parent.inlineContent && $at.start() === at ? $at.parent : null;
-    const was = ctx.texts.get(from ?? old.selection.$head.parent);
-    return was ? { node: $head.parent, offset: $head.parentOffset, was } : null;
-  };
 
   /** Mod+Alt+Shift+B: the other line breaker, until gate G1 keeps one (policy.ts). */
   const switchPolicy = () => (setBreakPolicy(otherPolicy(ctx.policy)), true);

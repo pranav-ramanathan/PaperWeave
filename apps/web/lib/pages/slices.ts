@@ -139,7 +139,12 @@ export function place(
   const shape = shapeOf(f, room);
   // A paginator's run is reused only with the shape it was made with.
   const same = !!prev && sameShape(prev.pag.shape, shape);
-  const pag = paginateSettled(blocks, rules, shape, same ? prev.pag : undefined);
+  const pag = paginateSettled(
+    blocks,
+    { ...rules, flushBottom: f.flushBottom === true },
+    shape,
+    same ? prev.pag : undefined,
+  );
   const H = f.colH;
   const out: Placed[] = new Array(blocks.length);
   let g = 0; // the galley's bottom so far
@@ -214,7 +219,7 @@ export function place(
  * The rows before `fixed` (a block the pages come back in step with partway) flow as any other's.
  */
 function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Rules, f: Frame) {
-  const { slice: k, splits, fixed } = pag.places[b];
+  const { slice: k, splits, fixed, set } = pag.places[b];
   const box = block.kind === 'box';
   const rows = box ? 1 : block.lines!;
   const step = box ? block.height! : (block.lineHeight ?? rules.leading);
@@ -224,9 +229,10 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
   const starts = col.block === b && col.line === 0;
   const top = g;
   const shownTop = top + offset(k, f).y;
+  const firstTop = fixed === 0 ? at[0]!.top : set;
   const first =
-    fixed === 0
-      ? target(k, f).y + at[0]!.top
+    firstTop !== undefined
+      ? target(k, f).y + firstTop
       : shownTop +
         (starts ? Math.max(0, k * H + (pag.columnHeads?.[k] ?? 0) - g) : (block.space ?? 0));
   const shown = [first];

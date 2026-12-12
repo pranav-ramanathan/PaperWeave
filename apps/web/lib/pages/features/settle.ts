@@ -87,9 +87,9 @@ export const settle: PagesFeature = {
           lastKey: env.lastKey,
           pins: env.pins,
           // What the build saw as it is now: the text blocks its map has, and every other block
-          // of the document (headings, displays, pictures), which a map does not have. Says
-          // whether any of them is new to the layout, which is then made again (`apply`).
-          built(blocks) {
+          // of the document (headings, displays, pictures), which a map does not have. Lay out
+          // again when it recognizes more blocks or an old line count expires.
+          built(blocks, build, proved) {
             let grew = false;
             const add = (node: PMNode) => {
               if (env.built.has(node)) return;
@@ -100,7 +100,8 @@ export const settle: PagesFeature = {
             view.state.doc.forEach((node) => {
               if (node.type.name !== 'paragraph' && node.type.name !== 'list') add(node);
             });
-            return grew;
+            const expired = env.setBuiltLines(build, proved);
+            return grew || expired;
           },
           apply(changes) {
             for (const [node, pin] of changes) {
