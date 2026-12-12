@@ -484,6 +484,28 @@ describe('preserving the separator on an immediate backward join', () => {
     r.check();
   });
 
+  test.each([
+    ['before', ' '],
+    ['after', ' '],
+    ['before', '\n'],
+    ['after', '\n'],
+  ])('Enter then Backspace keeps typing %s the separator %j', (side, separator) => {
+    const source = `Alpha${separator}beta.\n`;
+    const r = replica(source, undefined, { preserveSplitSeparator: true });
+    const offset = side === 'before' ? 'Alpha'.length : 'Alpha'.length + separator.length;
+    const caret = textblocks(r)[0].start + offset;
+    r.select(caret);
+    expect(splitBlock(r.state, r.dispatch)).toBe(true);
+    expect(r.state.selection.from).toBe(textblocks(r)[1].start);
+    expect(joinBackward(r.state, r.dispatch)).toBe(true);
+    expect(r.src).toBe(source);
+    const restoredCaret = r.state.selection.from;
+    expect(r.dispatch(r.state.tr.insertText('!'))).toBe(true);
+    expect(r.src).toBe(source.slice(0, offset) + '!' + source.slice(offset));
+    expect(restoredCaret).toBe(caret);
+    r.check();
+  });
+
   test('an existing paragraph break and the default bridge still use the ordinary join', () => {
     const existing = replica(left + '\n\n\n' + right, undefined, { preserveSplitSeparator: true });
     existing.select(textblocks(existing)[1].start);

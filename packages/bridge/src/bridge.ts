@@ -69,7 +69,10 @@ export type CommandResult = 'applied' | 'duplicate' | 'conflict';
  */
 export type Note = { doc: PMNode; model: Model; part?: Part };
 
-const splitInsertion = Symbol('split insertion');
+type Split = { at: number; paragraph: PMNode; index: number; offset: number };
+type SplitChange = { kind: 'insert' | 'remove'; split: Split };
+type Pending = Translation & { splitChange?: SplitChange };
+const splitChange = Symbol('paragraph split');
 
 export class Bridge {
   /**
@@ -89,11 +92,12 @@ export class Bridge {
   /** Called when an edit is refused because the visual editor cannot express it. */
   onReject: () => void = () => {};
   private host: Host | null = null;
-  private pending = new WeakMap<Transaction, Translation>();
+  private pending = new WeakMap<Transaction, Pending>();
   private seen = new Set<string>();
   private readonly preserveSplitSeparator: boolean;
-  /** Source offset of the two LFs written by Enter, valid until the next edit or caret move. */
-  private splitAt: number | undefined;
+  /** The two LFs written by Enter, and the paragraph as it was before the split. */
+  private split: Split | undefined;
+  private restored = new WeakMap<Transaction, PMNode>();
   /** Set while a change that leaves a list is drawn: the caret goes to the phantom paragraph. */
   private leaving = false;
   /** How long the shared text was when this bridge last heard of it. */
@@ -107,20 +111,23 @@ export class Bridge {
   /** The shared text changed (here or anyone's): what its event says of where narrows the reparse. */
   private observer = (event: Y.YTextEvent) => {
     const delta = event.delta;
-    this.splitAt = undefined;
-    if (this.preserveSplitSeparator && event.transaction.origin === this) {
-      const at = event.transaction.meta.get(splitInsertion);
-      if (
-        typeof at === 'number' &&
-        (delta[0]?.retain ?? 0) === at &&
-        delta.length === (at ? 2 : 1) &&
-        delta.at(-1)?.insert === '\n\n'
-      )
-        this.splitAt = at;
+    this.split = undefined;
+    let restored: Split | undefined;
+    const change: SplitChange | undefined =
+      this.preserveSplitSeparator && event.transaction.origin === this
+        ? event.transaction.meta.get(splitChange)
+        : undefined;
+    if (change) {
+      const { at } = change.split;
+      const op = delta.at(-1);
+      if ((delta[0]?.retain ?? 0) === at && delta.length === (at ? 2 : 1)) {
+        if (change.kind === 'insert' && op?.insert === '\n\n') this.split = change.split;
+        if (change.kind === 'remove' && op?.delete === 2) restored = change.split;
+      }
     }
     const known = unchangedOf(delta, this.length, this.ytext.length);
     this.length = this.ytext.length;
-    if (!this.later) return this.sync(known ?? undefined);
+    if (!this.later) return this.sync(known ?? undefined, restored);
     // At rest: the change is only noted. Two changes leave alone what both left alone.
     const had = this.behind;
     this.behind = {
@@ -243,14 +250,15 @@ export class Bridge {
       sel instanceof TextSelection &&
       sel.empty &&
       sel.from === hint.to;
-    const t = translate(
+    const inverse = backspace ? this.split : undefined;
+    const t: Pending | null = translate(
       this.model,
       state.doc,
       tr.doc,
       hint,
       across,
       split,
-      backspace ? this.splitAt : undefined,
+      inverse?.at,
     );
     if (!t) {
       // Backspace or Delete at an edge that cannot be joined, with nothing selected: nothing to say.
@@ -264,6 +272,10 @@ export class Bridge {
     if (t.edits.some((e) => inPair(src, e.from) || inPair(src, e.to) || HALF.test(e.insert))) {
       this.onReject();
       return false;
+    }
+    if (inverse && t.restoresSplit) {
+      t.splitChange = { kind: 'remove', split: inverse };
+      this.restored.set(tr, inverse.paragraph);
     }
     const [edit] = t.edits;
     if (
@@ -282,16 +294,29 @@ export class Bridge {
       edit.from === edit.to &&
       edit.insert === '\n\n'
     )
-      t.splitAt = edit.from;
+      t.splitChange = {
+        kind: 'insert',
+        split: {
+          at: edit.from,
+          paragraph: sel.$from.parent,
+          index: sel.$from.index(0),
+          offset: sel.$from.parentOffset,
+        },
+      };
     this.pending.set(tr, t);
     return true;
   };
+
+  /** The original paragraph of a proven inverse join, also passed to its source projection. */
+  restoredParagraph(tr: Transaction): PMNode | undefined {
+    return this.restored.get(tr);
+  }
 
   /** Write an accepted transaction's edits to the shared text. Call after it is applied. */
   applied = (tr: Transaction) => {
     if (tr.getMeta('projection')) return;
     const t = this.pending.get(tr);
-    if (t || tr.selectionSet) this.splitAt = undefined;
+    if (t || tr.selectionSet) this.split = undefined;
     // A just-opened empty paragraph lasts only while the caret is in it.
     let phantom = t ? t.phantom : this.model.phantom;
     const $head = tr.doc.resolve(tr.selection.head);
@@ -303,7 +328,7 @@ export class Bridge {
     // the change puts it in the paragraph after the list (see sync).
     this.leaving = !!t?.leave;
     try {
-      if (t?.edits.length) this.splice(t.edits, t.splitAt);
+      if (t?.edits.length) this.splice(t.edits, t.splitChange);
       else if (t || dropped) this.sync();
     } finally {
       this.leaving = false;
@@ -408,9 +433,9 @@ export class Bridge {
     if (t?.edits.length) this.splice(t.edits);
   }
 
-  private splice(edits: Edit[], splitAt?: number) {
+  private splice(edits: Edit[], change?: SplitChange) {
     this.ytext.doc!.transact((transaction) => {
-      if (splitAt !== undefined) transaction.meta.set(splitInsertion, splitAt);
+      if (change) transaction.meta.set(splitChange, change);
       for (const e of [...edits].reverse()) {
         if (e.to > e.from) this.ytext.delete(e.from, e.to - e.from);
         if (e.insert) this.ytext.insert(e.from, e.insert);
@@ -422,7 +447,7 @@ export class Bridge {
    * Bring the visual document in line with the shared text, touching only what differs. `known`:
    * how far from each end the text is the same as the model's (its change event says).
    */
-  sync(known?: Unchanged) {
+  sync(known?: Unchanged, restored?: Split) {
     // Whatever was noted at rest is in the text read here.
     if (this.behind) {
       known = undefined;
@@ -489,6 +514,22 @@ export class Bridge {
       for (let i = 0; i < phantom.index; i++) at += tr.doc.child(i).nodeSize;
       if (tr.doc.child(phantom.index).type.name === 'paragraph')
         tr.setSelection(TextSelection.create(tr.doc, at + 1));
+    }
+    if (restored) {
+      const { selection } = tr;
+      const { $head } = selection;
+      if (
+        selection instanceof TextSelection &&
+        selection.empty &&
+        $head.depth === 1 &&
+        $head.index(0) === restored.index &&
+        $head.parent.eq(restored.paragraph)
+      ) {
+        // Mapping a reinserted space puts the caret after it, even if Enter was before it.
+        const at = $head.start() + restored.offset;
+        if (selection.head !== at) tr.setSelection(TextSelection.create(tr.doc, at));
+        this.restored.set(tr, restored.paragraph);
+      }
     }
     this.host.dispatch(tr.setMeta('projection', true).setMeta('addToHistory', false));
   }

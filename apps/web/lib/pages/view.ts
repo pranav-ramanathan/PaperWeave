@@ -98,7 +98,7 @@ import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf } from './indent';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
-import { readScreen } from './selection';
+import { caretClick, readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
@@ -396,6 +396,41 @@ function sameUpTo(a: Para, b: Para): number {
   return same;
 }
 
+/** The exact measurement of a paragraph a proven inverse join has restored. */
+export function restoredLines(
+  original: PMNode,
+  current: PMNode,
+  key: string,
+  para: Para,
+  texts: Ctx['texts'],
+): Line[] | undefined {
+  const was = texts.get(original);
+  if (
+    !was ||
+    was.rough ||
+    was.pin ||
+    was.pinned ||
+    was.key !== key ||
+    !original.eq(current) ||
+    was.para.text !== para.text ||
+    was.para.runs.length !== para.runs.length
+  )
+    return;
+  if (
+    para.runs.every((run, i) => {
+      const old = was.para.runs[i];
+      return (
+        run.from === old.from &&
+        run.to === old.to &&
+        run.font === old.font &&
+        run.atom === old.atom &&
+        run.italic === old.italic
+      );
+    })
+  )
+    return was.lines;
+}
+
 /** The lines to keep frozen: before the caret's line, and before the first change. */
 function frozenOf(typing: Typing, para: Para): Line[] {
   const upTo = Math.min(sameUpTo(typing.was.para, para), typing.offset);
@@ -615,8 +650,10 @@ function partOf(
   tag = tagOf(node),
   /** Whether it is broken now if it has to be broken (asked only then). */
   exact: () => boolean = () => true,
+  restored?: PMNode,
 ): Omit<Part, 'row'> {
-  const key = `${set.width}|${set.indent}|${set.justify}|${set.space?.width}|${set.space?.shrink}|${ctx.policy}|${ctx.version}|${tag}`;
+  const { space } = set;
+  const key = `${set.width}|${set.indent}|${set.justify}|${space?.width}|${space?.stretch}|${space?.shrink}|${space?.extra}|${ctx.policy}|${ctx.version}|${tag}`;
   const width = set.width;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
@@ -640,7 +677,7 @@ function partOf(
   }
   // Far from the screen and not broken for this setting: the lines it had stand for now, or an
   // estimate (far.ts). It is broken in a later step, or once it comes near.
-  if (!caret && !hold && !exact()) {
+  if (!caret && !hold && !restored && !exact()) {
     if (had)
       return {
         node,
@@ -674,7 +711,11 @@ function partOf(
   );
   const kept = hold?.({ node, pos, key, para }, set) ?? null;
   if (kept) ctx.held.add(node);
-  let lines = kept;
+  const resumed =
+    restored && !pin && !ctx.held.has(restored)
+      ? restoredLines(restored, node, key, para, ctx.texts)
+      : undefined;
+  let lines = kept ?? resumed ?? null;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   let wide = false;
@@ -801,7 +842,11 @@ function lay(
   mapped: DecorationSet,
   ctx: Ctx,
   upTo: number,
-  change: { mapping: Mapping; composing: boolean } | null,
+  change: {
+    mapping: Mapping;
+    composing: boolean;
+    restored?: { original: PMNode; current: PMNode };
+  } | null,
   typing: Typing | null = null,
   budget = 0,
   /** A step between keys (far.ts): nothing changed but how far the decorations are to reach. */
@@ -929,6 +974,7 @@ function lay(
           typing,
           style?.tag,
           exact,
+          node === change?.restored?.current ? change.restored.original : undefined,
         );
         const lh = style
           ? style.lineH
@@ -1934,8 +1980,13 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           // Broken again near the screen; elsewhere on the lines they had until a step comes.
           return lay(state.doc, before, before.decos, ctx, near(), null);
         }
+        const original = tr.docChanged ? bridge.restoredParagraph(tr) : undefined;
         const change = tr.docChanged
-          ? { mapping: tr.mapping, composing: tr.getMeta('composition') !== undefined }
+          ? {
+              mapping: tr.mapping,
+              composing: tr.getMeta('composition') !== undefined,
+              restored: original && { original, current: state.selection.$head.parent },
+            }
           : null;
         let next = before;
         if (told && 'rebreak' in told) {
@@ -2050,7 +2101,9 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         view.focus();
         const anchor = event.shiftKey ? view.state.selection.anchor : want.pos;
         view.dispatch(
-          view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, want.pos)),
+          view.state.tr
+            .setSelection(TextSelection.create(view.state.doc, anchor, want.pos))
+            .setMeta(caretClick, { y: event.clientY }),
         );
       };
       // After a composition its text blocks are broken again, once the editor has read what the
