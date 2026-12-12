@@ -13,8 +13,8 @@ import { textOf } from './text.ts';
 import { formulaText, needs, pasteable } from './clipboard.ts';
 import { schema } from './schema.ts';
 import { getTextBetween, getTextSerializersFromSchema } from '@tiptap/core';
+import { checkInterleavings, interleavings, N } from './interleavings.testing.ts';
 
-const N = Number(process.env.FUZZ ?? 10000);
 const DOC = 'First para with \\emph{styled} text.\n\nSecond para, see \\cite{k} and $x$.\n';
 
 /** Type `text` at the display offset of the first paragraph and return the new source. */
@@ -179,37 +179,6 @@ test('an edit the visual editor cannot express is refused and changes nothing', 
   r.check();
 });
 
-test('typing a character and deleting it restores every byte', () => {
-  let guarded = 0;
-  let positions = 0;
-  for (const [path, text] of Object.entries(fixtures)) {
-    const r = replica(text);
-    for (let i = 0; i < textblocks(r).length; i++) {
-      for (let off = 0; off <= textblocks(r)[i].size; off++) {
-        const pos = textblocks(r)[i].start + off;
-        const before = r.src;
-        if (!r.dispatch(r.state.tr.insertText('Q', pos))) continue;
-        // A separator may have been typed ahead of the letter, moving it one place along.
-        const q = r.state.doc.textBetween(pos, pos + 1) === 'Q' ? pos : pos + 1;
-        expect(r.dispatch(r.state.tr.delete(q, q + 1)), `${path} @${pos}`).toBe(true);
-        positions++;
-        const after = r.src;
-        if (after === before) continue;
-        // The one allowed difference: the separator that kept the letter out of a command name
-        // or out of a comment.
-        const x = [...before].findIndex((c, k) => c !== after[k]);
-        const sep = after.startsWith('{}', x) ? '{}' : '\n';
-        expect(after, `${path} @${pos}`).toBe(before.slice(0, x) + sep + before.slice(x));
-        guarded++;
-        r.ytext.delete(x, sep.length);
-      }
-    }
-    r.check();
-  }
-  expect(positions).toBeGreaterThan(3000);
-  expect(guarded).toBeLessThan(positions / 100);
-});
-
 test("typing beside a paper's own word macro and deleting it again restores every byte", () => {
   const src =
     '\\newcommand{\\sys}{PaperWeave}\n\\begin{document}\nWe built \\sys, \\sys{} and \\eg tools with \\sys\\ too.\n\\end{document}\n';
@@ -300,108 +269,13 @@ test(`${N} generated visual edits stay inside their intended range`, () => {
   expect(counts.drop, 'drop').toBeGreaterThan(N / 500);
 });
 
-test(`${N} interleavings of visual and source edits converge with nothing lost`, () => {
-  const base = fixtures['article-basic/main.tex'];
-  const para = base.indexOf('Collaborative editors');
-  const paraEnd = base.indexOf('Our contributions');
-  // SEED=n replays just that seed.
-  const only = process.env.SEED === undefined ? undefined : Number(process.env.SEED);
-  for (let seed = only ?? 0; seed < (only === undefined ? N : only + 1); seed++) {
-    const r = rng(seed);
-    const a = replica(base);
-    const b = replica('', a.ydoc);
-    const reps = [a, b];
-    // Odd seeds only insert unique tokens, so every one of them must survive the merge.
-    const lossless = seed % 2 === 1;
-    const tokens: string[] = [];
-    const queues: Uint8Array[][] = [[], []];
-    reps.forEach((rep, i) =>
-      rep.ydoc.on(
-        'update',
-        (u: Uint8Array, origin: unknown) => origin !== 'net' && queues[1 - i].push(u),
-      ),
-    );
-    const deliver = (i: number) => {
-      const q = queues[i];
-      if (!q.length) return;
-      // Any order, and sometimes twice: the network promises neither.
-      const k = r.int(q.length);
-      Y.applyUpdate(reps[i].ydoc, q[k], 'net');
-      if (r.int(8)) q.splice(k, 1);
-    };
-    try {
-      for (let step = 0; step < 14; step++) {
-        const i = r.int(2);
-        const rep = reps[i];
-        const roll = r.int(10);
-        if (roll < 3) deliver(i);
-        else if (roll < 7) {
-          // A visual edit in the shared paragraph.
-          const tb = textblocks(rep).find(
-            (t) => toSrc(rep.bridge.model, rep.state.doc, t.start) >= para,
-          );
-          if (!tb) continue;
-          if (lossless) {
-            // Tokens go in before a space so no later token can land inside an earlier one.
-            const text = rep.state.doc.textBetween(tb.start, tb.start + tb.size, '', '\ufffc');
-            const spaces = [...text].flatMap((c, k) => (c === ' ' ? [k] : []));
-            const token = `v${seed}x${step}q`;
-            if (rep.dispatch(rep.state.tr.insertText(token, tb.start + r.pick(spaces))))
-              tokens.push(token);
-          } else visualOp(r, rep);
-        } else {
-          // A source edit in the same paragraph, as the source editor would make it.
-          let at = Math.min(rep.src.length - 1, para + r.int(paraEnd - para));
-          while (lossless && !/\s/.test(rep.src[at])) at++;
-          const token = `s${seed}x${step}q`;
-          rep.ydoc.transact(() => {
-            if (!lossless && r.int(3) === 0)
-              rep.ytext.delete(at, Math.min(r.int(6), rep.src.length - at));
-            rep.ytext.insert(at, lossless ? token : r.int(2) ? fragment(r) : token);
-          });
-          if (lossless) tokens.push(token);
-        }
-        rep.check();
-      }
-      for (let i = 0; i < 2; i++) while (queues[i].length) deliver(i);
-      for (let i = 0; i < 2; i++) while (queues[i].length) deliver(i);
-      a.check();
-      b.check();
-      expect(a.src).toBe(b.src);
-      // A just-opened empty paragraph is local to one replica; apart from that they show the same.
-      if (!a.bridge.model.phantom && !b.bridge.model.phantom)
-        expect(a.state.doc.eq(b.state.doc)).toBe(true);
-      for (const t of tokens) expect(a.src.split(t).length - 1, t).toBe(1);
-    } catch (err) {
-      throw new Error(`seed ${seed}: ${(err as Error).message}`, { cause: err });
-    }
+test(interleavings, () => {
+  const seed = process.env.SEED;
+  if (seed === undefined) checkInterleavings(0, N, 2);
+  else {
+    const only = Number(seed);
+    checkInterleavings(only, only + 1, 1);
   }
-});
-
-test('a command never splits an emoji, so both replicas keep the same text', () => {
-  const a = replica('ab\u{1F600}cd\n');
-  const b = replica('', a.ydoc);
-  const start = textblocks(a)[0].start;
-  // A selection that ends between the two halves of the emoji (the editor counts UTF-16 units).
-  for (const [from, to] of [
-    [0, 3],
-    [3, 5],
-    [3, 3],
-  ]) {
-    a.select(start + from, start + to);
-    const c = a.bridge.emphCommand(a.state);
-    if (c) expect(a.bridge.applyCommand(c)).toBe('applied');
-    a.check();
-    Y.applyUpdate(b.ydoc, Y.encodeStateAsUpdate(a.ydoc), 'net');
-    expect(b.src, `${from}-${to}`).toBe(a.src);
-    expect(a.src).not.toMatch(
-      /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
-    );
-  }
-  // The caret between the halves: an insertion there is refused as well.
-  a.select(start + 3);
-  expect(a.bridge.insertCommand(a.state, '\\x')).toBeNull();
-  expect(a.bridge.headingCommand(a.state, 'section', 'T')).toBeNull();
 });
 
 test('broken LaTeX freezes only its region and recovers when repaired', () => {

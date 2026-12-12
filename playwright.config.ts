@@ -100,6 +100,12 @@ function shardSpecs(shard: string): RegExp[] {
 
 const HINTED = ['--font-render-hinting=full'];
 
+// Full Pages CI puts long acceptance and fidelity cases on shard 1. Weight the case counts so
+// Playwright can move part of the invariant suite to shard 2. Ordinary PRs omit @extended cases.
+if (process.env.GITHUB_JOB === 'pages-part' && process.env.ORDINARY_PR !== 'true') {
+  process.env.PWTEST_SHARD_WEIGHTS ??= '3:4';
+}
+
 export default defineConfig({
   testDir: 'tests/e2e',
   // Tests, not files, are what the workers share out. A spec whose tests must run in order, in

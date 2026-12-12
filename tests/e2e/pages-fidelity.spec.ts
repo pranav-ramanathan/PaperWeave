@@ -43,8 +43,7 @@ import {
   type Session,
   TOLERANCE_PT,
 } from '../../scripts/pages/fidelity';
-import { person, run, signIn } from './helpers';
-import { importZip } from './start';
+import { importPaper, OVERVIEW, person, run, signInWithCookie } from './helpers';
 import * as prettier from 'prettier';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -499,11 +498,12 @@ async function openPaper(browser: Browser, who: string, files: { path: string; b
   // Tall enough for a whole sheet under the app bar, for the screenshots.
   await page.setViewportSize({ width: 1280, height: 1400 });
   await gateLines(page);
-  await page.goto('/sign-in');
-  await signIn(page, email);
+  await signInWithCookie(page, email);
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Fidelity ${run}.zip`);
   writeFileSync(zip, await writeZip(files));
-  await importZip(page, zip);
+  await importPaper(page, zip, 'overview');
+  await page.waitForURL(OVERVIEW, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(page.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible();
   return { page, editor: page.url().split('?')[0] };
