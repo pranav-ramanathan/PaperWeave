@@ -25,10 +25,7 @@ All 16 focused tests, type checks, lint and formatting passed. A save and undo
 during an async check reproduced a stale result on the earlier watcher.
 Keep real browser checks for selection, hit testing and page geometry.
 
-The exact-head paper run for `30ba8bed` started on slot B. Check its status. Collect it if complete.
-Otherwise run it once when free. Compare all 17 scores with main. Open the
-speed PR ready with squash auto-merge, check required jobs, then verify and
-measure the merged main. Leave CI unchanged. Keep paper and logs private.
+The exact-head paper run for `30ba8bed` passed on slot B. All 17 scores matched main and all 11 edit checkpoints matched. [PR #586](https://github.com/pranav-ramanathan/PaperWeave/pull/586) opened ready with squash auto-merge. Check its current state before proceeding and verify the squash after merge. Leave CI unchanged. Keep paper and logs private.
 
 ## Next local checkpoints
 
@@ -80,3 +77,8 @@ The two-column feel test took 2.3 minutes. The extended typing test took
 in a single evolving document. Preserving that sequence requires over three
 minutes even with no setup. Splitting the runner queue alone cannot meet
 60 seconds. Keep the extended test and every required check intact.
+
+See the [CI audit](CI-AUDIT.md) for the complete file inventory. The
+`pages/invariants-speed` candidate at `db05261d` preserves the full and ordinary
+shard lists. Normal CI can schedule 31 independent checks. Busy mode keeps
+both original groups. Browser timing remains unmeasured for that change.
