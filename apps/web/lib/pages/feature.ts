@@ -31,7 +31,7 @@ import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
 import type { AtomSaid } from './erase';
 import type { KeyLayout } from './keys';
 import type { Line } from './lines';
-import type { Pin } from './settle';
+import type { Pin, Proved } from './settle';
 import type { Frame } from './sheets';
 import type { PagesOptions, PagesSource } from './view';
 
@@ -72,6 +72,8 @@ export type FeatureEnv = {
    * build's did (DESIGN 4.2, "Vertical glue"; packages/layout/src/settled.ts).
    */
   built: WeakSet<PMNode>;
+  /** Record the lines proved by this build. True when carried counts in the layout expired. */
+  setBuiltLines(build: string, proved: readonly Proved<PMNode>[]): boolean;
   /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */
   layout: Omit<KeyLayout, 'frame'> & {
     /** How block `b` is placed, for the status (honest.ts). */
@@ -216,11 +218,11 @@ export type FeatureLayout = {
   footRoom?(): ReadonlyMap<number, number>;
   /**
    * A footnote's note set at the foot of the page by the paginator (P15c), for an inline atom that
-   * is the mark of one: how many lines its text has, and on which slice the build set each, where
-   * it proved them. Null for an atom that is no such mark (its note is then drawn otherwise).
+   * is the mark of one: how many lines its text has, and where the build set each, where it proved
+   * them. Null for an atom that is no such mark (its note is then drawn otherwise).
    * Asked of every inline atom of every text block at every layout: answered from a cache.
    */
-  note?(atom: PMNode): { lines: number; slices?: readonly number[] } | null;
+  note?(atom: PMNode): Omit<Note, 'row'> | null;
   /** How the notes are set at the foot (`Rules.notes`): the first feature that says. */
   noteRules?(): NoteRules | undefined;
   /**
@@ -326,7 +328,7 @@ export type Parts = {
   role: ((node: PMNode) => BlockRole | undefined)[];
   lead: ((node: PMNode) => number)[];
   footRoom: (() => ReadonlyMap<number, number>)[];
-  note: ((atom: PMNode) => { lines: number; slices?: readonly number[] } | null)[];
+  note: ((atom: PMNode) => Omit<Note, 'row'> | null)[];
   noteRules: (() => NoteRules | undefined)[];
   glueAfter: ((node: PMNode) => number)[];
   newParagraph: ((node: PMNode) => boolean)[];
@@ -477,16 +479,12 @@ export function notesOf(
     if (part.node.childCount < 2 && !part.node.firstChild?.isAtom) continue;
     part.node.forEach((child, offset) => {
       if (!child.isInline || !child.isAtom) return;
-      let said: { lines: number; slices?: readonly number[] } | null = null;
+      let said: Omit<Note, 'row'> | null = null;
       for (const note of parts.note) if ((said = note(child))) break;
       if (!said) return;
       let li = part.lines.findIndex((l) => offset < l.to);
       if (li < 0) li = part.lines.length - 1;
-      (out ??= []).push({
-        row: part.row + Math.max(0, li),
-        lines: said.lines,
-        ...(said.slices && { slices: said.slices }),
-      });
+      (out ??= []).push({ ...said, row: part.row + Math.max(0, li) });
     });
   }
   return out;
@@ -502,7 +500,8 @@ export const sameNotes = (a: readonly Note[] | undefined, b: readonly Note[] | u
       (n, i) =>
         n.row === b[i].row &&
         n.lines === b[i].lines &&
-        (n.slices ?? []).join() === (b[i].slices ?? []).join(),
+        (n.slices ?? []).join() === (b[i].slices ?? []).join() &&
+        (n.baselines ?? []).join() === (b[i].baselines ?? []).join(),
     ));
 
 /** Room a heading's first line gives to what is drawn before its text: the features' sum. */

@@ -19,6 +19,7 @@ const text = (id: string, lines: number, more: Partial<Block> = {}): Block => ({
   lines,
   ...more,
 });
+
 const heading = (id: string, more: Partial<Block> = {}): Block => ({
   id,
   kind: 'heading',
@@ -37,6 +38,316 @@ const where = (pag: Pagination, blocks: readonly Block[]) =>
     const s = pag.places[i].slice;
     return `${b.id}@${s}/${+(pag.tops[i] - pag.slices[s].top).toFixed(6)}`;
   });
+
+describe('rejoining around a held figure', () => {
+  const figure: Block = {
+    id: 'figure',
+    kind: 'box',
+    height: 30,
+    float: true,
+    at: rows(0, 50, 1),
+  };
+  const edited = { changed: true, built: 3 };
+  const noteRules: Rules = {
+    ...RULES,
+    notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+  };
+  const blocksAroundFigure = (edit: Partial<Block>) => [
+    figure,
+    text('before', 1, { at: rows(0, 0, 1) }),
+    text('edited', 3, { space: 10, ...edit }),
+    text('waiting', 1),
+    text('following', 1, { at: rows(0, 80, 1) }),
+  ];
+  const waitingOnNextSlice = [
+    'figure@0/50',
+    'before@0/0',
+    'edited@0/20',
+    'waiting@1/0',
+    'following@1/10',
+  ];
+
+  test('the build placed the waiting row above the figure and the proved row below it', () => {
+    const blocks = blocksAroundFigure({ at: rows(0, 10, 3) });
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/10',
+      'waiting@0/40',
+      'following@0/80',
+    ]);
+    expect(page.places[4].fixed).toBe(0);
+  });
+
+  test('an edit that keeps its lines cannot rejoin through the figure even without notes', () => {
+    const blocks = blocksAroundFigure(edited);
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual(waitingOnNextSlice);
+    expect(page.places[4].fixed).toBeUndefined();
+  });
+
+  test('a note on a later slice does not let a waiting row enter the figure', () => {
+    const blocks = [
+      ...blocksAroundFigure(edited),
+      text('later', 1, { at: rows(1, 20, 1), notes: [{ row: 0, lines: 1, slices: [1] }] }),
+    ];
+    const page = paginateSettled(blocks, noteRules, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual([...waitingOnNextSlice, 'later@1/20']);
+    expect(page.columns[0].feet).toBeUndefined();
+    expect(page.columns[1].feet).toEqual([{ block: 5, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('without a build count the builder keeps the same break before the figure', () => {
+    const blocks = blocksAroundFigure({ changed: true });
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(waitingOnNextSlice);
+  });
+
+  test('without the figure the waiting row can stay on the same slice', () => {
+    const blocks = blocksAroundFigure(edited).slice(1);
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/50',
+      'following@0/80',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+  });
+
+  test('a proved row below the figure can rejoin with nothing waiting above it', () => {
+    const blocks = blocksAroundFigure(edited).filter((b) => b.id !== 'waiting');
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/20',
+      'following@0/80',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+  });
+
+  test('a proved row and its note can fit below the figure', () => {
+    const blocks = [
+      ...blocksAroundFigure(edited).slice(0, 3),
+      text('following', 1, { at: rows(0, 80, 1), notes: [{ row: 0, lines: 1, slices: [0] }] }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 110 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/20',
+      'following@0/80',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+    expect(page.columns[0].feet).toEqual([{ block: 3, note: 0, from: 0, to: 1 }]);
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(90);
+  });
+
+  test('a waiting row may end at the figure when the proved row is below it', () => {
+    const blocks = blocksAroundFigure({ ...edited, space: 0 });
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/50',
+      'before@0/0',
+      'edited@0/10',
+      'waiting@0/40',
+      'following@0/80',
+    ]);
+    expect(page.places[4].fixed).toBe(0);
+  });
+
+  test('a fitted waiting box can rejoin above the figure', () => {
+    const edited = { changed: true, built: 2 };
+    const blocks = [
+      { ...figure, at: rows(0, 55, 1) },
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 2, edited),
+      { id: 'waiting', kind: 'box', height: 13, space: 14 } satisfies Block,
+      text('following', 1, { at: rows(0, 40, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/55',
+      'before@0/0',
+      'edited@0/10',
+      'waiting@0/30',
+      'following@0/40',
+    ]);
+    expect(page.places[3].room).toBe(10);
+    expect(page.places[4].fixed).toBe(0);
+  });
+});
+
+describe('rejoining at an exact pin after a line count changes', () => {
+  const figure: Block = {
+    id: 'figure',
+    kind: 'box',
+    height: 8,
+    float: true,
+    at: rows(0, 52, 1),
+  };
+  const before = text('before', 1, { at: rows(0, 0, 1) });
+  const edit = { changed: true, built: 4, space: 10 };
+  const edited = text('edited', 3, edit);
+  const following = text('following', 1, { space: 10, at: rows(0, 62, 1) });
+  const noteRules: Rules = {
+    ...RULES,
+    notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+  };
+
+  test('deleting one line can keep the original pin below the figure', () => {
+    const built = [figure, before, text('edited', 4, { space: 10, at: rows(0, 10, 4) }), following];
+    const settled = paginateSettled(built, RULES, SHAPE);
+    expect(where(settled, built)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/10',
+      'following@0/62',
+    ]);
+    expect(settled.places[3].fixed).toBe(0);
+
+    const blocks = [figure, before, edited, following];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/20',
+      'following@0/62',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+  });
+
+  test.each([
+    { glue: 10, waitingAt: 'waiting@0/50', followingAt: 'following@0/80', fixed: 0 },
+    { glue: 12, waitingAt: 'waiting@1/0', followingAt: 'following@1/28', fixed: undefined },
+  ])('keeps the builder’s boundary for waiting rows with $glue px of glue', (c) => {
+    const blocks = [
+      { ...figure, height: 20, at: rows(0, 60, 1) },
+      before,
+      text('edited', 3, { ...edit, space: c.glue }),
+      text('waiting', 1),
+      text('following', 1, { space: 30 - c.glue, at: rows(0, 80, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/60',
+      'before@0/0',
+      `edited@0/${10 + c.glue}`,
+      c.waitingAt,
+      c.followingAt,
+    ]);
+    expect(page.places[4].fixed).toBe(c.fixed);
+  });
+
+  test('rejects a pin that starts inside the figure', () => {
+    const blocks = [{ ...figure, height: 14 }, before, edited, following];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/20',
+      'following@1/0',
+    ]);
+    expect(page.places[3].fixed).toBeUndefined();
+  });
+
+  test.each([
+    { slice: 0, top: 76 },
+    { slice: 1, top: 30 },
+  ])('checks the later fixed row against a second figure on slice $slice', ({ slice, top }) => {
+    const blocks = [
+      figure,
+      { ...figure, id: 'second figure', at: rows(slice, top, 1) },
+      before,
+      edited,
+      text('following', 2, {
+        space: 10,
+        at: [
+          { slice: 0, top: 62 },
+          { slice, top: top - 1 },
+        ],
+      }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places.slice(0, 2).map((p) => p.apart)).toEqual([true, true]);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      `second figure@${slice}/${top}`,
+      'before@0/0',
+      'edited@0/20',
+      'following@1/0',
+    ]);
+    expect(page.places[4].fixed).toBeUndefined();
+  });
+
+  test.each([
+    { height: 90, headingAt: 'heading@0/60', linesAt: 'lines@0/70', fixed: 0 },
+    { height: 75, headingAt: 'heading@1/0', linesAt: 'lines@1/10', fixed: undefined },
+  ])('a heading at the figure’s edge keeps both lines with it in $height px', (c) => {
+    const blocks = [
+      figure,
+      before,
+      edited,
+      heading('heading', { space: 10, at: rows(0, 60, 1) }),
+      text('lines', 2),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: c.height } };
+    const page = paginateSettled(blocks, RULES, shape);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/52',
+      'before@0/0',
+      'edited@0/20',
+      c.headingAt,
+      c.linesAt,
+    ]);
+    expect(page.places[3].fixed).toBe(c.fixed);
+    expect(page.places[4].splits).toEqual([]);
+  });
+
+  test.each([
+    { height: 110, at: 'following@0/80', slice: 0, fixed: 0 },
+    { height: 100, at: 'following@1/0', slice: 1, fixed: undefined },
+  ])('checks the note marked below a figure against the $height px column', (c) => {
+    const blocks = [
+      { ...figure, height: 30, at: rows(0, 50, 1) },
+      before,
+      edited,
+      text('following', 1, { space: 30, at: rows(0, 80, 1), notes: [{ row: 0, lines: 1 }] }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: c.height } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual(['figure@0/50', 'before@0/0', 'edited@0/20', c.at]);
+    expect(page.places[3].fixed).toBe(c.fixed);
+    expect(page.columns[c.slice].feet).toEqual([{ block: 3, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('does not squeeze away the waiting box’s space to keep an exact pin', () => {
+    const blocks = [
+      { ...figure, height: 20, at: rows(0, 60, 1) },
+      before,
+      edited,
+      { id: 'waiting', kind: 'box', height: 10, space: 5 } satisfies Block,
+      text('following', 1, { space: 20, at: rows(0, 80, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual([
+      'figure@0/60',
+      'before@0/0',
+      'edited@0/20',
+      'waiting@1/0',
+      'following@1/30',
+    ]);
+    expect(page.places[3].room).toBeUndefined();
+    expect(page.places[4].fixed).toBeUndefined();
+  });
+});
 
 describe('paginateSettled', () => {
   test('without a block a build set, it is the paginator', () => {
@@ -1193,5 +1504,738 @@ describe('a settled paper is where the build set it, at rest (ICML)', () => {
       0,
       0,
     ]);
+  });
+});
+
+// A paragraph typed in since the build: the page knows how many lines the build set it in
+// (`Block.built`, from its pin before the first key). Out of step from it, the walk decides from
+// that alone whether what follows goes back to the build's places, not from the room left above
+// the next block the build proved (a heading's, a display's or a picture's room is TeX's, which
+// the page only guesses at). Each case is in rows of 10, in a column of 200.
+describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, after review)', () => {
+  const TALL: Shape = { first: [], rest: { x: 72, y: 72, height: 200 } };
+  const display = (id: string, height: number): Block => ({ id, kind: 'box', height, space: 5 });
+  /** The blocks whose rows are drawn into each other's on a slice. */
+  const overlaps = (pag: Pagination, blocks: readonly Block[]) => {
+    const rooms = blocks.map((b, i) => {
+      const s = pag.places[i].slice;
+      const top = pag.tops[i] - pag.slices[s].top;
+      const h = pag.places[i].room ?? (b.kind === 'box' ? b.height! : b.lines! * RULES.leading);
+      return { id: b.id, s, top, bottom: top + h };
+    });
+    return rooms.flatMap((a, i) =>
+      rooms
+        .slice(i + 1)
+        .filter((b) => a.s === b.s && a.top < b.bottom && b.top < a.bottom)
+        .map((b) => `${a.id} and ${b.id}`),
+    );
+  };
+
+  describe('a sentence deleted: what follows closes up at once, whatever is around it', () => {
+    test('the first paragraph under a heading', () => {
+      // TeX set "p" in 4 lines; 2 are left. "q" and "r" go up under it, as TeX will set them,
+      // and leave no hole of two lines between "p" and "q" until the build lands.
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        heading('h'),
+        text('p', 2, { space: 4, changed: true, built: 4 }),
+        text('q', 2, { at: rows(0, 86, 2) }),
+        text('r', 2, { at: rows(0, 106, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'h@0/32', 'p@0/46', 'q@0/66', 'r@0/86']);
+    });
+
+    test('the paragraph above a heading: the heading and its paragraph go up together', () => {
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        text('p', 2, { changed: true, built: 4 }),
+        heading('h'),
+        text('q', 2, { space: 4, at: rows(0, 86, 2) }),
+        text('r', 2, { at: rows(0, 106, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'h@0/52', 'q@0/66', 'r@0/86']);
+    });
+
+    test('the paragraph above a display: the display and the text under it go up together', () => {
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        text('p', 2, { changed: true, built: 4 }),
+        display('disp', 30),
+        text('q', 2, { space: 5, at: rows(0, 100, 2) }),
+        text('r', 2, { at: rows(0, 120, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'disp@0/45', 'q@0/80', 'r@0/100']);
+    });
+
+    test('the first paragraph under a picture', () => {
+      const blocks: Block[] = [
+        { id: 'pic', kind: 'box', height: 30, at: rows(0, 0, 1) },
+        text('p', 2, { space: 5, changed: true, built: 4 }),
+        text('q', 2, { space: 10, at: rows(0, 85, 2) }),
+        text('r', 2, { at: rows(0, 105, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['pic@0/0', 'p@0/35', 'q@0/65', 'r@0/85']);
+    });
+
+    test('on a paper with 6 between paragraphs that the page does not draw, under a heading', () => {
+      // TeX: "q", "r" and "s" are 6 under the paragraph before each (its \parskip); the page's
+      // glue between them is none. "p" lost one of its 3 lines: what follows goes up by that
+      // line, each where the build set it less a line (before, the build's places were kept;
+      // laid out with the page's glue they went up 16, 22 and 28, by no whole number of lines).
+      const blocks: Block[] = [
+        heading('h'),
+        text('p', 2, { space: 4, changed: true, built: 3 }),
+        text('q', 2, { at: rows(0, 50, 2) }),
+        text('r', 2, { at: rows(0, 76, 2) }),
+        text('s', 2, { at: rows(0, 102, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['h@0/0', 'p@0/14', 'q@0/40', 'r@0/66', 's@0/92']);
+    });
+  });
+
+  test('a sentence deleted from a paragraph the page sets lower than TeX did: what follows stays a whole number of lines from its place', () => {
+    // TeX set the heading 7 under "p0" and "p" 4 under the heading; the page's glue above the
+    // heading is 12, so "p", laid out by the page builder, starts 5 lower than TeX set it. It
+    // lost one of its 3 lines. One line up, "q" would be set over the last row of "p"; where the
+    // page builder sets it, under "p", it would be 5 up, by no whole number of lines. It stays
+    // where the build set it, and so does "r": no line below moves until the build lands.
+    const blocks: Block[] = [
+      text('p0', 2, { at: rows(0, 0, 2) }),
+      heading('h'),
+      text('p', 2, { space: 4, changed: true, built: 3 }),
+      text('q', 2, { space: 6, at: rows(0, 77, 2) }),
+      text('r', 2, { at: rows(0, 97, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, TALL);
+    expect(where(pag, blocks)).toEqual(['p0@0/0', 'h@0/32', 'p@0/46', 'q@0/77', 'r@0/97']);
+    expect(overlaps(pag, blocks)).toEqual([]);
+  });
+
+  test('an edit that keeps its lines goes back to the build’s places, whatever room is left', () => {
+    // TeX set "p" 8 below "p0" and "q" 8 below "p"; the page's glue is none, and the build shows
+    // that gap only once ("q" to "r"), so the page cannot tell it is the paper's. Two lines then,
+    // two lines now: "q" and "r" are where the build set them, not closed up into the 8.
+    const blocks: Block[] = [
+      text('p0', 2, { at: rows(0, 0, 2) }),
+      text('p', 2, { changed: true, built: 2 }),
+      text('q', 2, { at: rows(0, 56, 2) }),
+      text('r', 2, { at: rows(0, 84, 2) }),
+    ];
+    const pag = paginateSettled(blocks, RULES, TALL);
+    expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/56', 'r@0/84']);
+  });
+
+  describe('a line typed: what follows is pushed down, never fitted into TeX’s old room', () => {
+    test('a display under it keeps its glue: it goes down with the text after it', () => {
+      // "p" was 3 lines, it is 4. Fitted into TeX's room, the display lost the glue on both
+      // sides (it touched the text above and below) and "q" did not move.
+      const blocks: Block[] = [
+        text('p', 4, { changed: true, built: 3 }),
+        display('disp', 30),
+        text('q', 2, { space: 5, at: rows(0, 70, 2) }),
+        text('r', 2, { at: rows(0, 90, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p@0/0', 'disp@0/45', 'q@0/80', 'r@0/100']);
+      expect(pag.places[1].room).toBeUndefined();
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+
+    test('a display under it is drawn whole, never in less room than its height', () => {
+      // "p" was 3 lines, it is 5: in TeX's room the 40 of the display was drawn in 30.
+      const blocks: Block[] = [
+        text('p', 5, { changed: true, built: 3 }),
+        display('disp', 40),
+        text('q', 2, { space: 5, at: rows(0, 80, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p@0/0', 'disp@0/55', 'q@0/100']);
+      expect(pag.places[1].room).toBeUndefined();
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+
+    test('on a paper with 6 between paragraphs that the page does not draw, what follows goes down by the lines typed', () => {
+      // "p" was 2 lines, it is 4. "r" went back to the build's place 2 into the last row of "q",
+      // which the page builder had set below it. Then (REST-IN-STEP, after review) "q" and "r"
+      // were laid out with the page's glue, 8 and 2 below their places, and "s" was where the
+      // build set it: no row over another, but none of them two lines down. Each is now two lines
+      // below the build's place, as TeX will set it.
+      const blocks: Block[] = [
+        text('p0', 2, { at: rows(0, 0, 2) }),
+        text('p', 4, { changed: true, built: 2 }),
+        text('q', 2, { at: rows(0, 52, 2) }),
+        text('r', 2, { at: rows(0, 78, 2) }),
+        text('s', 2, { at: rows(0, 104, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(overlaps(pag, blocks)).toEqual([]);
+      expect(where(pag, blocks)).toEqual(['p0@0/0', 'p@0/20', 'q@0/72', 'r@0/98', 's@0/124']);
+    });
+
+    test('lines typed past the foot of the slice: on the next slice, what follows is whole lines from its place', () => {
+      // Two slices of 100. "p" was 6 lines, it is 9: the last line of "q" goes on into the next
+      // slice, above "r". TeX set the heading 7 under "r" and "s" 4 under the heading; the page's
+      // glue above the heading is 12. Laid out by the page builder, "s" and "t" went down 15, by
+      // no whole number of lines. "r" goes down the line of "q" above it, "s" and "t" two lines
+      // (one, and one more for the heading's glue), and nothing is set over anything.
+      const TWO: Shape = { first: [], rest: { x: 72, y: 72, height: 100 } };
+      const blocks: Block[] = [
+        text('p', 9, { changed: true, built: 6 }),
+        text('q', 2, { at: rows(0, 66, 2) }),
+        text('r', 2, { at: rows(1, 0, 2) }),
+        heading('h'),
+        text('s', 2, { space: 4, at: rows(1, 41, 2) }),
+        text('t', 2, { at: rows(1, 61, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TWO);
+      expect(where(pag, blocks).slice(2)).toEqual(['r@1/10', 'h@1/42', 's@1/61', 't@1/81']);
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+
+    test('a heading under it whose glue is more than TeX’s: what follows goes down by whole lines', () => {
+      // TeX set the heading 7 under "p" and "q" 4 under the heading; the page's glue above the
+      // heading is 12. "p" was 2 lines, it is 3. Fitted into TeX's old room, the heading's glue
+      // was taken and "q" did not move; laid out by the page builder, "q" went down 15, by no
+      // whole number of lines. It goes down 20: the line typed, and the one more the heading's
+      // glue needs. Nothing is set in less room than it takes.
+      const blocks: Block[] = [
+        text('p', 3, { changed: true, built: 2 }),
+        heading('h'),
+        text('q', 2, { space: 4, at: rows(0, 41, 2) }),
+        text('r', 2, { at: rows(0, 61, 2) }),
+      ];
+      const pag = paginateSettled(blocks, RULES, TALL);
+      expect(where(pag, blocks)).toEqual(['p@0/0', 'h@0/42', 'q@0/61', 'r@0/81']);
+      expect(pag.places.map((p) => p.room)).toEqual([undefined, undefined, undefined, undefined]);
+      expect(overlaps(pag, blocks)).toEqual([]);
+    });
+  });
+});
+
+describe('line counts across pitches and column starts', () => {
+  const two: Shape = { ...SHAPE, cols: 2 };
+
+  test('shortening a smaller-pitch paragraph keeps the following body on its grid', () => {
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 200 } };
+    const blocks = [
+      text('abstract heading', 1, { at: rows(0, 0, 1) }),
+      text('abstract', 2, { lineHeight: 9, space: 4, changed: true, built: 3 }),
+      heading('introduction', { space: 5 }),
+      text('body', 3, { space: 4, at: rows(0, 63, 3) }),
+      text('following', 2, { space: 6, at: rows(0, 99, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, shape);
+    expect(where(page, blocks)).toEqual([
+      'abstract heading@0/0',
+      'abstract@0/14',
+      'introduction@0/37',
+      'body@0/63',
+      'following@0/99',
+    ]);
+    expect(page.places.slice(3).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test('an abstract edit that keeps its line count keeps the following pins', () => {
+    const rules = { ...RULES, leading: 15.9375 };
+    const shape = { ...two, rest: { ...two.rest, height: 200 } };
+    const lineHeight = 14.34375;
+    const blocks = [
+      text('abstract opening', 2, { lineHeight, at: rows(0, 20, 2, rules.leading) }),
+      text('edited abstract', 2, { lineHeight, space: 10.40625, changed: true, built: 2 }),
+      text('abstract following', 2, { lineHeight, at: rows(0, 101.375, 2, rules.leading) }),
+      text('abstract tail', 1, { lineHeight, space: 7.1875, at: rows(0, 137.25, 1) }),
+    ];
+    const page = paginateSettled(blocks, rules, shape);
+    expect(where(page, blocks)).toEqual([
+      'abstract opening@0/20',
+      'edited abstract@0/60.6875',
+      'abstract following@0/101.375',
+      'abstract tail@0/137.25',
+    ]);
+    expect(page.places.slice(2).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test('a list that grows within the left column keeps the proved rows on the right', () => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 50, 1) }),
+      text('list', 3, { changed: true, built: 2 }),
+      heading('right heading', { space: 5 }),
+      text('right paragraph', 6, { space: 4, at: rows(1, 11, 6) }),
+      text('right tail', 2, { space: 4, at: rows(1, 75, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(where(page, blocks).slice(2)).toEqual([
+      'right heading@1/0',
+      'right paragraph@1/11',
+      'right tail@1/75',
+    ]);
+    expect(page.places.slice(3).map((p) => p.splits)).toEqual([[], []]);
+    expect(page.places.slice(3).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test.each([
+    { proof: 'proved', opening: { slice: 1, top: 0 } },
+    { proof: 'unproved', opening: null },
+  ])('an existing continuation with a $proof opening keeps its rejoin', ({ opening }) => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 30, 1) }),
+      text('prior edit', 4, { changed: true, built: 3 }),
+      text('existing split', 4, {
+        at: [{ slice: 0, top: 70 }, null, opening, { slice: 1, top: 10 }],
+      }),
+      heading('right heading', { space: 5 }),
+      text('right paragraph', 4, { space: 4, at: rows(1, 36, 4) }),
+      text('right tail', 2, { space: 4, at: rows(1, 82, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(page.places[2].splits).toEqual([2]);
+    expect(where(page, blocks).slice(3)).toEqual([
+      'right heading@1/25',
+      'right paragraph@1/36',
+      'right tail@1/82',
+    ]);
+    expect(page.places.slice(4).map((p) => p.fixed)).toEqual([0, 0]);
+  });
+
+  test('a newly carried row restores the old column head paragraph’s glue', () => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 30, 1) }),
+      text('longer', 7, { changed: true, built: 6 }),
+      text('old head', 4, { space: 6, at: rows(1, 0, 4) }),
+      text('following', 2, { space: 6, at: rows(1, 67, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(page.places[1].splits).toEqual([6]);
+    expect(where(page, blocks).slice(2)).toEqual(['old head@1/16', 'following@1/62']);
+  });
+
+  test.each([0, 1, -1])(
+    'editing the displaced column head keeps its glue with a %i-row change',
+    (delta) => {
+      const before = [
+        text('left', 1, { at: rows(0, 30, 1) }),
+        text('longer', 7, { changed: true, built: 6 }),
+        text('old head', 4, { space: 6, at: rows(1, 0, 4) }),
+        text('following', 2, { space: 6, at: rows(1, 67, 2) }),
+      ];
+      const edited = [
+        ...before.slice(0, 2),
+        text('old head', 4 + delta, { space: 6, changed: true, built: 4 }),
+        before[3],
+      ];
+      const control = paginateSettled(before, RULES, two);
+      const page = paginateSettled(edited, RULES, two);
+      expect(page.places[1].splits).toEqual(control.places[1].splits);
+      expect(where(control, before).slice(2)).toEqual(['old head@1/16', 'following@1/62']);
+      expect(where(page, edited).slice(2)).toEqual([
+        'old head@1/16',
+        `following@1/${62 + delta * RULES.leading}`,
+      ]);
+    },
+  );
+
+  test('an edit after a proved column-head continuation keeps the following rows in place', () => {
+    const before = [
+      text('earlier edit', 9, { changed: true, built: 6 }),
+      text('continuation', 3, { at: [...rows(0, 66, 2), ...rows(1, 0, 1)] }),
+      text('local paragraph', 4, { space: 6, at: rows(1, 16, 4) }),
+      text('following', 2, { space: 6, at: rows(1, 67, 2) }),
+    ];
+    const edited = [
+      ...before.slice(0, 2),
+      text('local paragraph', 4, { space: 6, changed: true, built: 4 }),
+      before[3],
+    ];
+    const control = paginateSettled(before, RULES, two);
+    const page = paginateSettled(edited, RULES, two);
+    expect(control.places[1].splits).toEqual([1]);
+    expect(page.places[1].splits).toEqual([1]);
+    expect(where(control, before).slice(2)).toEqual(['local paragraph@1/26', 'following@1/77']);
+    expect(where(page, edited)).toEqual(where(control, before));
+  });
+
+  test.each([
+    { count: 'known', built: 6, box: false, first: [30, 40, 20] },
+    { count: 'unknown', built: undefined, box: false, first: [30, 40, 20] },
+    { count: 'known', built: 6, box: true, first: [40, 50, 30] },
+    { count: 'unknown', built: undefined, box: true, first: [50, 50, 50] },
+  ])('a local edit after a $count carry places its followers with box=$box', (example) => {
+    const blocksWith = (delta?: number) => [
+      text('earlier edit', 9, { changed: true, built: example.built }),
+      text('carried paragraph', 2, { at: rows(0, 66, 2) }),
+      text(
+        'local paragraph',
+        delta === undefined ? 2 : 2 + delta,
+        delta === undefined ? { at: rows(1, 0, 2) } : { changed: true, built: 2 },
+      ),
+      ...(example.box ? [{ id: 'display', kind: 'box' as const, height: 4 }] : []),
+      ...rows(1, 50, 5).map((at, i) => text(`follower ${i + 1}`, 1, { at: [at] })),
+    ];
+    const followers = (delta?: number) => {
+      const blocks = blocksWith(delta);
+      const page = paginateSettled(blocks, RULES, two);
+      expect(page.places[1].splits).toEqual([1]);
+      const placed = where(page, blocks);
+      expect(placed.slice(0, 3)).toEqual([
+        'earlier edit@0/0',
+        'carried paragraph@0/90',
+        'local paragraph@1/10',
+      ]);
+      if (example.box) expect(placed[3]).toBe(`display@1/${30 + (delta ?? 0) * RULES.leading}`);
+      return placed.slice(example.box ? 4 : 3);
+    };
+    const expected = (top: number) =>
+      Array.from({ length: 5 }, (_, i) => `follower ${i + 1}@1/${top + i * RULES.leading}`);
+    const unchanged = followers();
+    expect(unchanged).toEqual(expected(example.first[0]));
+    expect(followers(0)).toEqual(unchanged);
+    expect(followers(1)).toEqual(expected(example.first[1]));
+    expect(followers(-1)).toEqual(expected(example.first[2]));
+  });
+
+  test('a later edit can use whole-line shifts after the column rejoins', () => {
+    const shape = { ...two, first: [SHAPE.rest], rest: { ...SHAPE.rest, height: 200 } };
+    const blocks = [
+      text('left', 1, { at: rows(0, 30, 1) }),
+      text('longer', 7, { changed: true, built: 6 }),
+      text('old head', 2, { space: 6, at: rows(1, 0, 2) }),
+      heading('heading', { space: 5 }),
+      text('rejoin', 1, { space: 4, at: rows(1, 58, 1) }),
+      text('later edit', 3, { space: 4, changed: true, built: 2 }),
+      text('following', 2, { space: 4, at: rows(1, 104, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, shape);
+    expect(page.places[1].splits).toEqual([6]);
+    expect(page.places[4].fixed).toBe(0);
+    expect(where(page, blocks).slice(2)).toEqual([
+      'old head@1/16',
+      'heading@1/41',
+      'rejoin@1/58',
+      'later edit@1/72',
+      'following@1/114',
+    ]);
+  });
+
+  test.each([
+    { built: 3, change: 'keeps its count' },
+    { built: 2, change: 'grows' },
+    { built: 4, change: 'shrinks' },
+  ])('a right-column edit uses its own count when the left edit $change', ({ built }) => {
+    const blocks = [
+      text('left proof', 1, { at: rows(0, 50, 1) }),
+      text('left edit', 3, { changed: true, built }),
+      heading('right heading', { space: 5 }),
+      text('right edit', 3, { space: 4, changed: true, built: 2 }),
+      text('right following', 1, { at: rows(1, 40, 1) }),
+      text('right tail', 1, { space: 8, at: rows(1, 66, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(where(page, blocks)).toEqual([
+      'left proof@0/50',
+      'left edit@0/60',
+      'right heading@1/0',
+      'right edit@1/14',
+      'right following@1/50',
+      'right tail@1/76',
+    ]);
+    expect(page.places.map((p) => p.splits)).toEqual([[], [], [], [], [], []]);
+  });
+});
+
+describe('a paragraph moved by whole lines still fits its column', () => {
+  const noteRules: Rules = {
+    ...RULES,
+    notes: { skip: 10, sep: 8, leading: 10, depth: 2, split: 100, stretch: 0, shrink: 0 },
+  };
+
+  const waitingNote = (
+    height: number,
+    built: number,
+    following: number,
+    note: 'none' | 'unmapped' | number,
+    tail = false,
+  ) => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built, space: 10 }),
+      text('waiting', 2, {
+        notes:
+          note === 'none'
+            ? []
+            : [{ row: 1, lines: 1, slices: note === 'unmapped' ? undefined : [note] }],
+      }),
+      text('following', 1, { at: rows(0, following, 1) }),
+    ];
+    if (tail) blocks.push(text('tail', 1, { at: rows(0, 116, 1) }));
+    const page = paginateSettled(blocks, noteRules, { ...SHAPE, rest: { ...SHAPE.rest, height } });
+    return { page, positions: where(page, blocks) };
+  };
+
+  test('the following paragraph stays clear of a held figure', () => {
+    const blocks = [
+      { id: 'figure', kind: 'box', height: 30, float: true, at: rows(0, 50, 1) } satisfies Block,
+      text('edited', 5, { changed: true, built: 2 }),
+      text('following', 1, { at: rows(0, 26, 1) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(page.places[0].apart).toBe(true);
+    expect(where(page, blocks)).toEqual(['figure@0/50', 'edited@0/0', 'following@1/0']);
+  });
+
+  test('the following paragraph leaves the room already reserved for its column’s footnote', () => {
+    const blocks = [
+      text('edited', 5, {
+        changed: true,
+        built: 2,
+        notes: [{ row: 0, lines: 4, slices: [0, 0, 0, 0] }],
+      }),
+      text('following', 1, { at: rows(0, 26, 1) }),
+    ];
+    const page = paginateSettled(blocks, noteRules, SHAPE);
+    expect(page.columns[0].feet).toEqual([{ block: 0, note: 0, from: 0, to: 4 }]);
+    expect(where(page, blocks)).toEqual(['edited@0/0', 'following@1/0']);
+  });
+
+  test('the row being moved leaves room for the note it marks', () => {
+    const blocks = [
+      text('edited', 5, { changed: true, built: 2 }),
+      text('following', 1, { at: rows(0, 26, 1), notes: [{ row: 0, lines: 1 }] }),
+    ];
+    const short = { ...SHAPE, rest: { ...SHAPE.rest, height: 80 } };
+    const page = paginateSettled(blocks, noteRules, short);
+    expect(where(page, blocks)).toEqual(['edited@0/0', 'following@0/50']);
+    expect(page.columns[0].feet).toEqual([{ block: 1, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('the blocks waiting above the moved row also reserve footnote room', () => {
+    const blocks = [
+      text('edited', 5, { changed: true, built: 2 }),
+      text('waiting', 1, { notes: [{ row: 0, lines: 1 }] }),
+      text('following', 1, { at: rows(0, 36, 1) }),
+    ];
+    const short = { ...SHAPE, rest: { ...SHAPE.rest, height: 90 } };
+    const page = paginateSettled(blocks, noteRules, short);
+    expect(where(page, blocks)).toEqual(['edited@0/0', 'waiting@0/50', 'following@0/60']);
+    expect(page.columns[0].feet).toEqual([{ block: 1, note: 0, from: 0, to: 1 }]);
+  });
+
+  test.each([120, 136])('a zero-shift rejoin leaves room for waiting notes in %i px', (height) => {
+    const { page, positions } = waitingNote(height, 7, 106, 1);
+    expect(positions).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      height === 120 ? 'following@1/0' : 'following@0/106',
+    ]);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    const textBottom = height === 120 ? page.tops[2] + 20 : page.tops[3] + 10;
+    expect(textBottom - page.slices[0].top + 20).toBe(height);
+  });
+
+  test('an unchanged line count still leaves room for a note on the waiting rows', () => {
+    const { page, positions } = waitingNote(120, 6, 106, 1);
+    expect(positions).toEqual(['before@0/0', 'edited@0/20', 'waiting@0/80', 'following@1/0']);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(100);
+  });
+
+  test('an unchanged line count can keep the pin when the fitted rows and note fit exactly', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 6, space: 10 }),
+      text('waiting', 2, { space: 10, notes: [{ row: 1, lines: 1, slices: [0] }] }),
+      text('following', 1, { at: rows(0, 102, 1) }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 132 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/82',
+      'following@0/102',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+  });
+
+  test('a later pin still leaves room for the note reserved during a zero-shift rejoin', () => {
+    const { page, positions } = waitingNote(136, 7, 106, 1, true);
+    expect(positions).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'following@0/106',
+      'tail@1/0',
+    ]);
+    expect(page.places[3].fixed).toBe(0);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 1 }]);
+    expect(page.slices[0].bottom - page.slices[0].top).toBe(116);
+  });
+
+  test.each([
+    { height: 136, built: 6, following: 106, note: 'none', tail: 'tail@0/116' },
+    { height: 146, built: 6, following: 106, note: 0, tail: 'tail@0/116' },
+    { height: 136, built: 6, following: 106, note: 'unmapped', tail: 'tail@1/0' },
+    { height: 136, built: 5, following: 96, note: 1, tail: 'tail@1/0' },
+    { height: 136, built: 8, following: 116, note: 1, tail: 'tail@1/0' },
+  ] as const)('budgets a pinned continuation with $built built lines and note $note', (c) => {
+    const { page, positions } = waitingNote(c.height, c.built, c.following, c.note, true);
+    expect(positions.slice(3)).toEqual(['following@0/106', c.tail]);
+    expect(page.columns[0].feet ?? []).toEqual(
+      c.note === 'none' ? [] : [{ block: 2, note: 0, from: 0, to: 1 }],
+    );
+    for (const s of page.slices) {
+      const noteRoom = page.columns[s.page].feet?.length ? 20 : 0;
+      expect(s.bottom - s.top + noteRoom).toBeLessThanOrEqual(c.height);
+    }
+  });
+
+  test('a fixed paragraph leaves room for note parts carried into its later slice', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2, { notes: [{ row: 1, lines: 4, slices: [0, 1, 1, 1] }] }),
+      text('following', 2, {
+        at: [
+          { slice: 0, top: 106 },
+          { slice: 1, top: 96 },
+        ],
+      }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 136 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'following@1/0',
+    ]);
+    expect(page.columns.map((c) => c.feet)).toEqual([
+      [{ block: 2, note: 0, from: 0, to: 1 }],
+      [{ block: 2, note: 0, from: 1, to: 4 }],
+    ]);
+    expect(page.slices[1].bottom - page.slices[1].top).toBe(20);
+  });
+
+  test('a zero-shift rejoin budgets all fixed rows and the notes the build proved for them', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2),
+      text('following', 2, {
+        at: rows(0, 106, 2),
+        notes: [{ row: 1, lines: 3, slices: [0, 0, 0] }],
+      }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 152 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'following@0/100',
+    ]);
+    expect(page.places[3].fixed).toBeUndefined();
+    expect(page.columns[0].feet).toEqual([{ block: 3, note: 0, from: 0, to: 2 }]);
+    expect(page.columns[1].feet).toEqual([{ block: 3, note: 0, from: 2, to: 3 }]);
+  });
+
+  test('a zero-shift rejoin budgets the notes on both rows kept with a heading', () => {
+    const blocks = [
+      text('before', 1, { at: rows(0, 0, 1) }),
+      text('edited', 6, { changed: true, built: 7, space: 10 }),
+      text('waiting', 2),
+      heading('heading', { space: 0, at: rows(0, 106, 1) }),
+      text('following', 2, { notes: [{ row: 1, lines: 1 }] }),
+    ];
+    const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 150 } };
+    const page = paginateSettled(blocks, noteRules, shape);
+    expect(where(page, blocks)).toEqual([
+      'before@0/0',
+      'edited@0/20',
+      'waiting@0/80',
+      'heading@0/100',
+      'following@0/110',
+    ]);
+    expect(page.columns[0].feet).toEqual([{ block: 4, note: 0, from: 0, to: 1 }]);
+  });
+
+  const underNotice = (
+    baselines?: readonly number[],
+    { tail = 88, moved = false, repeated = false } = {},
+  ) => {
+    const note = { row: 1, lines: 2, slices: moved ? [1, 1] : [0, 0], baselines };
+    const blocks = [
+      text('notice', 1, { changed: true }),
+      text('begin', 1, { at: rows(0, 10, 1) }),
+      text('mark', 2, {
+        space: 38,
+        at: rows(0, 58, 2),
+        notes: repeated ? [note, note] : [note],
+        changed: moved,
+      }),
+      text('tail', 1, { space: 10, at: rows(0, tail, 1) }),
+      text('next column', 1, { at: rows(1, 0, 1) }),
+    ];
+    // The pictured notice reserves everything below 100 on the first slice. Its unproved
+    // source at the start makes the walk flow before it resumes on the PDF's rows.
+    const shape = { first: [SHAPE.rest], rest: { ...SHAPE.rest, height: 150 }, cols: 2 };
+    return { blocks, page: paginateSettled(blocks, noteRules, shape) };
+  };
+
+  test('a note printed below a pictured notice shares its reserved room', () => {
+    const { blocks, page } = underNotice([118, 128], { tail: 90 });
+    expect(where(page, blocks)).toEqual([
+      'notice@0/0',
+      'begin@0/10',
+      'mark@0/58',
+      'tail@0/90',
+      'next column@1/0',
+    ]);
+    expect(page.places.slice(1).map((place) => place.fixed)).toEqual([0, 0, 0, 0]);
+    expect(page.columns.map((column) => column.feet ?? [])).toEqual([
+      [{ block: 2, note: 0, from: 0, to: 2 }],
+      [],
+    ]);
+  });
+
+  test.each([
+    { baselines: [106, 116], tail: 88, boundary: 'printed note' },
+    { baselines: [128, 138], tail: 100, boundary: 'pictured notice' },
+  ])('exact rows stay above the $boundary', ({ baselines, tail }) => {
+    const { page } = underNotice(baselines, { tail });
+    expect(page.places[2].fixed).toBe(0);
+    expect(page.places[3].fixed).toBeUndefined();
+    expect(page.places[3].slice).toBe(1);
+    expect(page.columns[0].feet).toEqual([{ block: 2, note: 0, from: 0, to: 2 }]);
+  });
+
+  test.each([
+    { baselines: undefined, name: 'unknown' },
+    { baselines: [89, 99], name: 'outside the pictured region' },
+    { baselines: [119, 129], moved: true, name: 'moved' },
+    { baselines: [119, 129], repeated: true, name: 'duplicated' },
+  ])('a note with $name positions cannot release the pictured room', (fixture) => {
+    const { page } = underNotice(fixture.baselines, fixture);
+    expect(page.places[2].fixed).toBeUndefined();
+    expect(page.places[3].slice).toBe(1);
+  });
+
+  test.each([100, 106])('both lines kept with a heading fit in a %i px column', (height) => {
+    const blocks = [
+      text('edited', 7, { changed: true, built: 4 }),
+      heading('heading', { space: 0 }),
+      text('following', 3, { at: rows(0, 56, 3) }),
+    ];
+    const page = paginateSettled(blocks, RULES, { ...SHAPE, rest: { ...SHAPE.rest, height } });
+    const top = height === 100 ? 80 : 86;
+    expect(where(page, blocks)).toEqual(['edited@0/0', 'heading@0/70', `following@0/${top}`]);
+    expect(page.places[2].splits).toEqual([2]);
+    expect(page.slices[0].bottom).toBe(page.slices[1].top);
   });
 });

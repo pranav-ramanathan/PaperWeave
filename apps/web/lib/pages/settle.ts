@@ -150,12 +150,11 @@ export type SettleHost<T> = {
    */
   apply(changes: Map<T, Pin | undefined>, build: string): void;
   /**
-   * The text blocks the build saw as they are now, proven or not: told before `apply`, at every
-   * settle on a map. True when that changes what the layout reads (a block is now known to be as
-   * the build saw it, so it is set where the build set it): the page is then laid out again, even
-   * if the map pins nothing new.
+   * The text blocks the build saw as they are now and the lines it proves: told before `apply`,
+   * at every settle on a map. True when that changes what the layout reads, so the page is laid
+   * out again even if the map pins nothing new.
    */
-  built?(blocks: Set<T>): boolean | void;
+  built?(blocks: Set<T>, build: string, proved: readonly Proved<T>[]): boolean | void;
   /** The page is settled on this build now (whether or not anything changed). */
   settledOn?(build: string): void;
 };
@@ -300,7 +299,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
       const caret = host.caret();
       const holding =
         caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
-      told = host.built?.(asBuilt(m.blocks, blocks, host.path())) === true;
+      told = host.built?.(asBuilt(m.blocks, blocks, host.path()), build, proves) === true;
       const want = new Map<T, { ends: End[]; lines: BuiltLine[] }>();
       for (const c of carried)
         want.set(c.node, {
@@ -324,8 +323,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
         } else if (had) changes.set(node, undefined);
       }
     }
-    // What the build saw is read by the layout as the pins are (a picture is set where the build
-    // put it once it is known to be as the build saw it): the page is laid out again for it too.
+    // The layout reads what the build saw and how many lines it set, as well as the pins.
     // Laid out only for new pins, a map that pinned nothing new left the page as the layout before
     // it had it: its pictures where the build put them if their rectangles came after the map,
     // and where the galley's flow put them if they came before (a line on another page, then).

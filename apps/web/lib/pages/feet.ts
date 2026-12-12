@@ -19,6 +19,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import type { End } from './carry';
 import { documentClass } from './classlooks';
+import type { Rect } from './crops';
 import { type Frame, PX } from './sheets';
 import { nominal } from './styles';
 
@@ -209,7 +210,33 @@ export function noteEnds(text: string, lines: readonly string[]): End[] | null {
 /** A note as the build printed it: each piece (a page's part of it), its lines top to bottom. */
 export type PrintedNote = {
   pieces: { page: number; x: number; lines: { y: number; text: string }[] }[];
+  /** The text can be read, but its source does not identify one printed occurrence. */
+  sharedSource?: true;
 };
+
+type NoteOccurrences = {
+  file: string;
+  marks: readonly { source: string; hash: string }[];
+  rects: readonly Rect[];
+};
+
+/** Sources repeated in the editor or the build. Two pieces of one note share their `n`. */
+function sharedSources({ file, marks, rects }: NoteOccurrences) {
+  const crop = new Map<string, number | null>();
+  for (const r of rects) {
+    if (r.file !== file || r.env !== 'footnote') continue;
+    const first = crop.get(r.hash);
+    if (first === undefined) crop.set(r.hash, r.n);
+    else if (first !== r.n) crop.set(r.hash, null);
+  }
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { source, hash } of marks) {
+    if (seen.has(source) || crop.get(hash) === null) shared.add(source);
+    seen.add(source);
+  }
+  return shared;
+}
 
 /** The notes a build printed, as it read the text now, by their LaTeX; and which build that is. */
 type Printed = { build: string; notes: ReadonlyMap<string, PrintedNote> };
@@ -227,9 +254,23 @@ export const printedBuild = (bridge: Bridge): string => (printedBy.get(bridge) ?
 
 /**
  * What `build` printed of the notes was read (hardview.ts). The notes are set again only when what
- * it printed differs; a build that printed them as the one before is only said to be theirs now.
+ * it printed or what can be located changes. An identical map is only said to be of the new build.
  */
-export function setPrinted(bridge: Bridge, build: string, next: ReadonlyMap<string, PrintedNote>) {
+export function setPrinted(
+  bridge: Bridge,
+  build: string,
+  next: ReadonlyMap<string, PrintedNote>,
+  occurrences?: NoteOccurrences,
+) {
+  const shared = next.size && occurrences ? sharedSources(occurrences) : undefined;
+  if (shared?.size) {
+    const marked = new Map(next);
+    for (const source of shared) {
+      const note = marked.get(source);
+      if (note) marked.set(source, { ...note, sharedSource: true });
+    }
+    next = marked;
+  }
   const had = printedBy.get(bridge) ?? NONE;
   if (
     had.notes.size === next.size &&
