@@ -1,12 +1,12 @@
 # Pages restart ledger · 12 December 2026
 
 Read [the round brief](FEEL-ROUND.md). Fetch main and check open PRs first.
-Main at this checkpoint is `579fec6b`. #580 and #581 landed, required checks
+Main at this checkpoint is `ccca63e4`. #580 and #581 landed, required checks
 passed and the paper showed no regression. The overlap notice was sent.
 
 ## First task · fast feedback
 
-Fetch `pages/fast-native` at `30ba8bed` (same tree as local `94596447`).
+[PR #586](https://github.com/pranav-ramanathan/PaperWeave/pull/586) landed as `ccca63e4`.
 Independent review cleared all five files. Run from that tree with Node 24.
 These commands need no browser, app server, database or TeX.
 
@@ -25,7 +25,21 @@ All 16 focused tests, type checks, lint and formatting passed. A save and undo
 during an async check reproduced a stale result on the earlier watcher.
 Keep real browser checks for selection, hit testing and page geometry.
 
-The exact-head paper run for `30ba8bed` passed on slot B. All 17 scores matched main and all 11 edit checkpoints matched. [PR #586](https://github.com/pranav-ramanathan/PaperWeave/pull/586) opened ready with squash auto-merge. Check its current state before proceeding and verify the squash after merge. Leave CI unchanged. Keep paper and logs private.
+The paper run on `30ba8bed` matched main on all 17 scores and 11 edit
+checkpoints. Required PR checks finished in 18m 46s. Optional performance
+checks measured 56 ms against 50 ms and 546 ms against 500 ms. Check the
+post-merge paper run on slot B before launching the next live measurement.
+
+## Current speed work
+
+- `pages/score-speed` merged main at `6c4e6b46`. Independent review found
+  no blockers. Verify the two-file change against the new main recording,
+  then run the live scorecard on that head.
+- The two T1 click tests took 96 s and 90 s in the audited full run.
+  Measure the cost of repeated build queries while preserving every real edit
+  and build. Keep Chromium for these checks. The standalone Obscura 0.2.9
+  probe did not insert the typed character. No suite speedup was measured
+  with that engine.
 
 ## Next local checkpoints
 
