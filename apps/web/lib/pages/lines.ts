@@ -815,10 +815,10 @@ function finish(
 }
 
 /**
- * A text block's lines after a change made while an input method is composing: the same line
- * ends, moved with the text (`map`), and only the word spaces worked out again. Breaking afresh
- * could move a line end past the text being composed; the editor would then redraw that text,
- * which ends the composition (spike finding 8). Null if the old ends no longer fit the text.
+ * Hold line ends so they do not redraw text an input method is composing, or an open field.
+ * Composition maps the ends with the text. A field changes only atom widths: with the same node
+ * and setting (`sameNode`), keep the exact fit of the lines whose widths did not change.
+ * Null if the old ends no longer fit the text.
  */
 export function keepLines(
   para: Para,
@@ -826,17 +826,30 @@ export function keepLines(
   map: (offset: number) => number,
   set: Setting,
   measure: Measure,
+  sameNode?: Para,
 ): Line[] | null {
   const { text } = para;
+  const changedAtoms = sameNode?.runs.filter((run, i) => run.atom !== para.runs[i].atom);
   const lines: Line[] = [];
   let from = 0;
   for (let li = 0; li < old.length; li++) {
+    const line = old[li];
     const last = li === old.length - 1;
-    const to = last ? text.length : map(old[li].to);
+    const to = last ? text.length : map(line.to);
     if (to < from || to > text.length) return null;
+    if (
+      changedAtoms &&
+      from === line.from &&
+      to === line.to &&
+      !changedAtoms.some((run) => run.from >= from && run.from < to)
+    ) {
+      lines.push(line);
+      from = to;
+      continue;
+    }
     let trail = 0;
     while (!last && to - trail > from && text[to - trail - 1] === ' ') trail++;
-    const hyphen = !last && old[li].hyphen;
+    const hyphen = !last && line.hyphen;
     const natural =
       widthOf(para, from, to - trail, measure) + (hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
@@ -1026,27 +1039,35 @@ function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said
  * Widths measured with a canvas in the fonts the page draws with, cached per font for short
  * strings: a paragraph being typed in asks for the same words again at every key.
  */
-export function canvasMeasure(): Measure & { clear(): void } {
+export function canvasMeasure(): Measure & {
+  ascent(text: string, font: FontKey): number;
+  clear(): void;
+} {
   const ctx = document.createElement('canvas').getContext('2d')!;
   const cache = new Map<FontKey, Map<string, number>>();
   // The canvas writes `font` back in its own spelling, so what was set is remembered here.
   let set = '';
-  const measure = ((text: string, font: FontKey) => {
+  const metrics = (text: string, font: FontKey) => {
+    if (set !== font) ctx.font = set = font;
+    ctx.fontKerning = 'normal';
+    // As the page draws its text (pages-view.css): each glyph at its design width, not rounded
+    // to a whole pixel, as TeX's metrics have it.
+    ctx.textRendering = 'geometricPrecision';
+    return ctx.measureText(text);
+  };
+  const measure: Measure = (text, font) => {
     let words = cache.get(font);
     if (!words) cache.set(font, (words = new Map()));
     let w = words.get(text);
     if (w === undefined) {
-      if (set !== font) ctx.font = set = font;
-      ctx.fontKerning = 'normal';
-      // As the page draws its text (pages-view.css): each glyph at its design width, not rounded
-      // to a whole pixel, as TeX's metrics have it.
-      ctx.textRendering = 'geometricPrecision';
-      w = ctx.measureText(text).width;
+      w = metrics(text, font).width;
       // Words come back again and again; a whole line seldom does, and would only fill the cache.
       if (text.length <= 24) words.set(text, w);
     }
     return w;
-  }) as Measure & { clear(): void };
-  measure.clear = () => cache.clear();
-  return measure;
+  };
+  return Object.assign(measure, {
+    ascent: (text: string, font: FontKey) => metrics(text, font).actualBoundingBoxAscent,
+    clear: () => cache.clear(),
+  });
 }

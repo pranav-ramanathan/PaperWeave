@@ -7,6 +7,7 @@ import {
   breakText,
   drawnWidth,
   FIT,
+  keepLines,
   type Line,
   lineDecorations,
   type LineSetting,
@@ -15,6 +16,7 @@ import {
   readPara,
   type Setting,
   slackOf,
+  texLine,
   widthOf,
   wordEnd,
 } from './lines';
@@ -149,6 +151,42 @@ test('tex: repairing a wide raw atom preserves the fitting lines above it', () =
     expect(repaired.lines).toHaveLength(6);
     expect(repaired.lines.every((line) => drawnWidth(p, line) <= s.width)).toBe(true);
     expect(repaired.lines.map(({ from, to }) => text.slice(from, to)).join('')).toBe(text);
+  }
+});
+
+test('holding a command keeps the exact fit above it as the field widens', () => {
+  const head = `${'a'.repeat(24)} ${'b'.repeat(23)} `;
+  const width = 330;
+  const setting = { width, indent: 0, justify: true };
+  const measured: Measure = (text, font) =>
+    measure(text, font) + 2 * [...text].filter((c) => c === ' ').length;
+  const withCommand = (atom: number): Para => ({
+    text: `${head}${ATOM} ends.`,
+    runs: [
+      { from: 0, to: head.length, font: 'f' },
+      { from: head.length, to: head.length + 1, font: '', atom },
+      { from: head.length + 1, to: head.length + 7, font: 'f' },
+    ],
+  });
+  let paragraph = withCommand(20);
+  let lines = [
+    texLine(paragraph, 0, head.length, 1, false, width, true, measured, 5),
+    texLine(paragraph, head.length, paragraph.text.length, 0, false, width, false, measured, 5),
+  ];
+  const first = lines[0];
+  expect(first.natural).toBe(334);
+  expect(first.fit).toBeLessThan(1);
+  expect(first.space).toBeLessThan(0);
+  expect(drawnWidth(paragraph, first)).toBeCloseTo(329.98, 6);
+
+  for (const fieldWidth of [75, 160]) {
+    const draft = withCommand(fieldWidth);
+    lines = keepLines(draft, lines, (offset) => offset, setting, measured, paragraph)!;
+    expect(ends(lines)).toEqual([`${head.length}`, `${draft.text.length}`]);
+    expect(drawnWidth(draft, lines[0])).toBeCloseTo(329.98, 6);
+    expect(lines[0]).toEqual(first);
+    expect(drawnWidth(draft, lines[1])).toBe(fieldWidth + 40);
+    paragraph = draft;
   }
 });
 

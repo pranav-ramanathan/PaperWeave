@@ -2,12 +2,15 @@
 // lines a pinned block is drawn with, and the settler under every order in which builds, maps,
 // keys and edits can arrive, with what the status then says (honest.ts; its own cases are in
 // honest.test.ts).
+import { schema } from '@paperweave/bridge';
 import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { carry, contentOffset, type Here, printedSpan } from './carry';
+import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
 import {
   ATOM,
@@ -89,6 +92,13 @@ const LINES: TLine[] = [
   },
 ];
 const MAP = built(SRC, LINES);
+const LOWER_MAP: LineMap = {
+  ...MAP,
+  blocks: MAP.blocks.map((block) => ({
+    ...block,
+    lines: block.lines.map((line) => ({ ...line, y: line.y + 12 })),
+  })),
+};
 
 /** The text blocks of a source as the view gives them, named by their first word. */
 function here(src: string): Here<string>[] {
@@ -467,6 +477,90 @@ const heard = (latest: Build | null, lastGood: Build | null = latest): Heard => 
   lastGood: lastGood?.status === 'succeeded' ? lastGood : null,
 });
 
+describe('the headings a build saw', () => {
+  const heading = (text: string) => schema.nodes.heading!.create({ level: 1 }, schema.text(text));
+  const doc = (...nodes: PMNode[]) => schema.nodes.doc!.create(null, nodes);
+
+  test('a late map keeps its original heading and leaves a newly inserted heading live', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const existing = heading('Existing heading');
+    const inserted = heading('Inserted heading');
+    const label = schema.nodes.raw_block!.create({ src: '\\label{sec:inserted}' });
+    const edited = doc(existing, inserted, label);
+
+    heardBuilds(heard(build('b1')));
+    proof.heard(doc(existing));
+    textChanged();
+    proof.heard(edited);
+    expect(proof.map('b1')).toBe(true);
+    expect(built.has(existing)).toBe(true);
+    expect(built.has(inserted)).toBe(false);
+
+    heardBuilds(heard(build('b2', { stale: true })));
+    heardBuilds(heard(build('b2', { stale: true })));
+    proof.heard(edited);
+    expect(proof.map('b2')).toBe(true);
+    expect(built.has(existing)).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+  });
+
+  test('a current poll confirms headings for the matching map even after it settled', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const inserted = heading('Heading read by the build');
+    const live = doc(inserted);
+
+    textChanged();
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.map('b1')).toBe(false);
+    expect(proof.promote()).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.promote()).toBe(true);
+    expect(built.has(inserted)).toBe(true);
+    expect(proof.promote()).toBe(false);
+
+    const next = heading('Heading from the next build');
+    textChanged();
+    heardBuilds(heard(build('b2')));
+    proof.heard(doc(next));
+    heardBuilds(heard(build('b2')));
+    proof.heard(doc(next));
+    expect(proof.promote()).toBe(false);
+    expect(built.has(inserted)).toBe(true);
+    expect(built.has(next)).toBe(false);
+    expect(proof.map('b2')).toBe(true);
+    expect(built.has(inserted)).toBe(false);
+    expect(built.has(next)).toBe(true);
+  });
+
+  test('a current poll waits for the held body pin before confirming its heading', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const inserted = heading('Heading with a held paragraph');
+    const live = doc(inserted);
+    textChanged();
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.map('b1', true)).toBe(false);
+
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.promote()).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+    expect(proof.map('b1', true)).toBe(false);
+    expect(proof.map('b1', false)).toBe(true);
+    expect(built.has(inserted)).toBe(true);
+  });
+});
+
 // ---------------------------------------------------------------- The settler
 
 /** A view, a network and a clock, all moved by hand. */
@@ -479,6 +573,7 @@ function rig(src0 = SRC) {
   const pins = new Map<string, Pin>();
   const applied: { build: string; pinned: string[]; unpinned: string[] }[] = [];
   const builts: string[][] = [];
+  const heldPins: { build: string; held: boolean }[] = [];
   /** The blocks the view knows the build saw, as its layout reads them (features/settle.ts). */
   const known = new Set<string>();
   /** Blocks of the view a map does not have (a heading, a picture): the build saw them too. */
@@ -529,8 +624,9 @@ function rig(src0 = SRC) {
         }
         applied.push({ build: b, pinned, unpinned });
       },
-      built(blocks) {
+      built(blocks, build, held) {
         builts.push([...blocks]);
+        heldPins.push({ build, held });
         const had = known.size;
         for (const node of [...blocks, ...boxes]) known.add(node);
         return known.size > had;
@@ -538,34 +634,47 @@ function rig(src0 = SRC) {
     },
     deps,
   );
+  const flushFrames = () => {
+    const f = frames;
+    frames = [];
+    for (const fn of f) fn();
+  };
+  const network = () => new Promise<void>((r) => setTimeout(r, 0));
   /** Let the network answer and the frames run, the clock moved on by `ms`, timer by timer. */
   const settleDown = async () => {
     for (let i = 0; i < 10; i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      const f = frames;
-      frames = [];
-      for (const fn of f) fn();
+      await network();
+      flushFrames();
     }
+  };
+  const runTimer = (end: number) => {
+    const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) return false;
+    timers = timers.filter((x) => x !== next);
+    t = Math.max(t, next.at);
+    next.fn();
+    return true;
   };
   const run = async (ms = 0) => {
     const end = t + ms;
     await settleDown();
-    for (;;) {
-      const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0];
-      if (!next) break;
-      timers = timers.filter((x) => x !== next);
-      t = Math.max(t, next.at);
-      next.fn();
-      await settleDown();
-    }
+    while (runTimer(end)) await settleDown();
     t = end;
     await settleDown();
+  };
+  const advance = (ms: number) => {
+    const end = t + ms;
+    while (runTimer(end)) {
+      // Frames wait until the test flushes them.
+    }
+    t = end;
   };
   return {
     s,
     pins,
     applied,
     builts,
+    heldPins,
     asked,
     askedAt,
     /** Timers still set. */
@@ -584,6 +693,9 @@ function rig(src0 = SRC) {
     /** The view has a block no map has (a picture, say). */
     box: (name: string) => void boxes.push(name),
     run,
+    advance,
+    network,
+    flushFrames,
     /** What the status says, for a page with nothing else unlike the PDF (honest.ts). */
     status: () =>
       pageStatus({
@@ -729,6 +841,75 @@ describe('the settler', () => {
     expect(r.s.settled()).toBe('b2');
     r.s.stop();
   });
+
+  describe.each(['quiet', 'hold'] as const)('a queued %s retry', (wait) => {
+    test.each(['before', 'after'] as const)(
+      'the older timer runs %s the newer response reaches the frame queue',
+      async (order) => {
+        const r = rig();
+        r.key('Alpha');
+        r.answer('b1', 200, MAP);
+        heardBuilds(heard(build('b1')));
+        await r.run(wait === 'quiet' ? 0 : QUIET_MS);
+        const applied = r.applied.length;
+        const told = r.heldPins.length;
+
+        if (order === 'before') r.advance(HOLD_MS);
+        r.answer('b2', 200, LOWER_MAP);
+        heardBuilds(heard(build('b2')));
+        await r.network();
+        if (order === 'after') r.advance(HOLD_MS);
+        r.flushFrames();
+
+        expect(r.applied.slice(applied)).toEqual([
+          { build: 'b2', pinned: ['Alpha', 'Next'], unpinned: [] },
+        ]);
+        expect(r.heldPins.slice(told)).toEqual([{ build: 'b2', held: false }]);
+        expect(r.s.settled()).toBe('b2');
+        expect(r.pins.get('Alpha')?.lines?.map((line) => line.y)).toEqual(
+          LOWER_MAP.blocks[0].lines.map((line) => line.y),
+        );
+        r.s.stop();
+      },
+    );
+  });
+
+  test.each(['moves', 'disappears', 'stays the same'] as const)(
+    'a focused pin that %s tells the view whether it is held',
+    async (change) => {
+      const r = rig();
+      r.answer('b1', 200, MAP);
+      heardBuilds(heard(build('b1')));
+      await r.run();
+      const first = r.pins.get('Alpha');
+      const equal = change === 'stays the same';
+      const removed = change === 'disappears';
+      const nextMap: LineMap = removed
+        ? {
+            ...MAP,
+            blocks: [{ ...MAP.blocks[0], confidence: 'partial', lines: [] }, MAP.blocks[1]],
+          }
+        : equal
+          ? MAP
+          : LOWER_MAP;
+
+      r.key('Alpha');
+      r.answer('b2', 200, nextMap);
+      heardBuilds(heard(build('b2')));
+      await r.run(QUIET_MS);
+      expect(r.heldPins.at(-1)).toEqual({ build: 'b2', held: !equal });
+      expect(r.pins.get('Alpha')).toBe(first);
+
+      await r.run(HOLD_MS);
+      expect(r.heldPins.at(-1)).toEqual({ build: 'b2', held: false });
+      if (equal) {
+        expect(r.pins.get('Alpha')).toBe(first);
+        expect(r.applied).toHaveLength(1);
+      } else if (removed) expect(r.pins.has('Alpha')).toBe(false);
+      else expect(r.pins.get('Alpha')?.lines?.[0].y).toBe(nextMap.blocks[0].lines[0].y);
+      r.s.stop();
+    },
+  );
 
   test('the caret block is held back while keys arrive, and pinned once it is left alone', async () => {
     const r = rig();

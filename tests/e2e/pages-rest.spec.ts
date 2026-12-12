@@ -26,8 +26,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { pdfText } from '../../apps/workers/src/linemap';
+import { readZip } from '../../packages/server/src/archive';
 import { readPdfLine, TOLERANCE_PT } from '../../scripts/pages/fidelity';
-import { choosePages, person, run } from './helpers';
+import { choosePages, person, run, savedBytes } from './helpers';
 import { type Built, GALLEY, norm, ROOT, settledOn, settledPaper } from './pages-drawn';
 import { signInWithPaper } from './review-kit';
 
@@ -233,6 +234,98 @@ test('a settled two-column paper with 6pt between paragraphs is drawn on the PDF
   expect(lines.filter((l) => l.page === 2).length).toBeGreaterThan(20);
   expect(lines.some((l) => norm(l.text) === norm('https://example.org/dough-timer'))).toBe(true);
   expect(off(lines), 'every proven line is within 0.5 pt of the PDF’s baseline').toEqual([]);
+});
+
+const INLINE_PITCH = String.raw`\documentclass[10pt,letterpaper]{article}
+\usepackage{times}
+\setlength{\textwidth}{218pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+The weather station records each observation when a new sample arrives.
+The reader calls \texttt{capture} when the green light comes on and
+\texttt{flush} when the buffer is full. A field log carries short notes
+about the wind and rain, plus the time taken to service the meter.
+Every morning the next observer checks the log against the chart.
+
+The \emph{evening observer} compares this chart with the
+\textbf{morning record} before they enter the new figures. Dates are set
+in local time so that power failures can be matched to the meter log.
+
+A station tag puts \textsuperscript{b} beside a reading taken on the
+lower deck. The storm blew the paint off two tags, so the new records
+include a separate column for the deck. This change makes the note
+easier to read when the chart is spread out beside the instrument.
+
+The terminal prints \verb|ledger| before it lists the afternoon readings.
+The observer transcribes the numbers to a clean sheet, then returns the
+original chart to its drawer. A copy stays beside the instrument for the
+next shift and the desk receives a duplicate each morning.
+
+\end{document}
+`;
+
+test('inline code and commands keep the PDF’s baseline pitch', async ({ browser }) => {
+  test.setTimeout(8 * 60_000);
+  const built = await settledPaper(browser, {
+    name: 'inline-pitch',
+    files: [{ path: 'main.tex', text: INLINE_PITCH }],
+  });
+  const { page } = built;
+  const para = page.locator(`${GALLEY} p`, { hasText: 'The weather station records' });
+  await expect(para).toHaveAttribute('data-pinned', '');
+  await expect(para.locator('code')).toHaveText(['capture', 'flush']);
+  const lines = await offsets(page, built, [1]);
+  const captureRow = lines.findIndex((l) => /\bcapture\b/.test(l.text));
+  const flushRow = lines.findIndex((l) => /\bflush\b/.test(l.text));
+  expect(captureRow).toBeGreaterThanOrEqual(0);
+  expect(flushRow).toBe(captureRow + 1);
+  expect(lines[flushRow + 1]?.text).toContain('A field log');
+  expect(lines.some((l) => l.text.startsWith('A station tag puts'))).toBe(true);
+  expect(lines.some((l) => l.text.startsWith('The terminal prints ledger'))).toBe(true);
+  expect(off(lines), 'every proven line is within 0.5 pt of the PDF’s baseline').toEqual([]);
+
+  // Edit inside the second code mark while the old build is still shown. The code on the
+  // preceding row also has to stay on the same pitch when the paragraph is no longer pinned.
+  await page.route('**/projects/*/builds', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.fallback(),
+  );
+  const code = para.locator('code', { hasText: 'flush' });
+  await code.scrollIntoViewIfNeeded();
+  const pitch = async (token: string) => {
+    const rows = (await drawnLines(page)).filter(
+      (l) => /\bcapture\b/.test(l.text) || l.text.includes(token),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[1]!.sheet).toBe(rows[0]!.sheet);
+    return rows[1]!.y - rows[0]!.y;
+  };
+  const before = await pitch('flush');
+  const point = await code.evaluate((el) => {
+    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.setStart(text, 2);
+    range.collapse(true);
+    const caret = range.getBoundingClientRect();
+    return { x: caret.x, y: caret.y + caret.height / 2 };
+  });
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.type('X');
+  await expect(para.locator('code')).toHaveText(['capture', 'flXush']);
+  await expect(para).not.toHaveAttribute('data-pinned', '');
+  expect(Math.abs((await pitch('flXush')) - before)).toBeLessThanOrEqual(TOLERANCE_PT);
+  await savedBytes(
+    page,
+    INLINE_PITCH.replace('flush', 'flXush'),
+    async () => {
+      const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+      expect(res.status()).toBe(200);
+      const { entries } = await readZip(new Uint8Array(await res.body()));
+      return Buffer.from(entries.find(({ path }) => path === 'main.tex')!.bytes).toString();
+    },
+    { within: 15_000 },
+  );
 });
 
 const KIT = process.env.FEEL_ICML_KIT;

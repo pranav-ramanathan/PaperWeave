@@ -60,6 +60,49 @@ declare module '../view' {
   }
 }
 
+/** Headings have no line map entries. Remember their nodes when the build is of this text. */
+export function headingProof(built: WeakSet<PMNode>) {
+  let proof: { build: string; nodes: Set<PMNode> } | null = null;
+  let mapped: string | null = null;
+  let shown = new Set<PMNode>();
+  const show = (nodes: Set<PMNode>) => {
+    if (shown === nodes) return false;
+    let changed = false;
+    for (const node of shown) {
+      if (!nodes.has(node) && built.delete(node)) changed = true;
+    }
+    for (const node of nodes) {
+      if (built.has(node)) continue;
+      built.add(node);
+      changed = true;
+    }
+    shown = nodes;
+    return changed;
+  };
+  return {
+    heard(doc: PMNode) {
+      const latest = builds()?.latest;
+      if (latest?.status !== 'succeeded' || !latest.hasPdf || pdfNow() !== 'current') return;
+      if (proof?.build === latest.id) return;
+      const nodes = new Set<PMNode>();
+      doc.forEach((node) => {
+        if (node.type.name === 'heading') nodes.add(node);
+      });
+      proof = { build: latest.id, nodes };
+    },
+    map(build: string, held = false) {
+      // The heading's baseline and the body's pin belong to the same layout.
+      const ready = held ? null : build;
+      if (mapped === ready) return false;
+      mapped = ready;
+      return show(proof?.build === ready ? proof.nodes : new Set());
+    },
+    promote() {
+      return proof !== null && proof.build === mapped && show(proof.nodes);
+    },
+  };
+}
+
 export const settle: PagesFeature = {
   name: 'settle',
   mount(env) {
@@ -76,6 +119,8 @@ export const settle: PagesFeature = {
       // Once the editor has the file's text: the text it read first is not a change.
       start(view) {
         status = statusLine(env, view);
+        const headings = headingProof(env.built);
+        headings.heard(view.state.doc);
         settling = settler<PMNode>({
           here: () => textBlocks(env.bridge, view.state.doc),
           path: () => env.source.path ?? null,
@@ -86,10 +131,7 @@ export const settle: PagesFeature = {
           busy: () => view.composing,
           lastKey: env.lastKey,
           pins: env.pins,
-          // What the build saw as it is now: the text blocks its map has, and every other block
-          // of the document (headings, displays, pictures), which a map does not have. Says
-          // whether any of them is new to the layout, which is then made again (`apply`).
-          built(blocks) {
+          built(blocks, build, held, proved) {
             let grew = false;
             const add = (node: PMNode) => {
               if (env.built.has(node)) return;
@@ -98,9 +140,12 @@ export const settle: PagesFeature = {
             };
             for (const node of blocks) add(node);
             view.state.doc.forEach((node) => {
-              if (node.type.name !== 'paragraph' && node.type.name !== 'list') add(node);
+              const kind = node.type.name;
+              if (kind !== 'paragraph' && kind !== 'list' && kind !== 'heading') add(node);
             });
-            return grew;
+            const headingsChanged = headings.map(build, held);
+            const expired = env.setBuiltLines(build, proved);
+            return grew || headingsChanged || expired;
           },
           apply(changes) {
             for (const [node, pin] of changes) {
@@ -125,6 +170,8 @@ export const settle: PagesFeature = {
         /** What the page was found to be when no picture's box was open (G1-F29). */
         let shut: PageFacts | null = null;
         const look = () => {
+          // The map can settle before the build pane confirms its text.
+          if (headings.promote()) env.relayout('settle');
           const last = builds()?.lastGood;
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;
@@ -253,7 +300,11 @@ export const settle: PagesFeature = {
           subtree: true,
         });
         offs.push(
-          onPdf(() => (touched(), later())),
+          onPdf(() => {
+            headings.heard(view.state.doc);
+            touched();
+            later();
+          }),
           onLook(() => (touched(), later())),
           () => reading.disconnect(),
         );

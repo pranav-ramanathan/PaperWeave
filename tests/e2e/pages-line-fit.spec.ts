@@ -405,6 +405,80 @@ test('an unpinned line with a wide raw command keeps its wrapped text clear of t
   await savedBytes(page, source, () => exported(page), { within: 30_000 });
 });
 
+test('opening and widening an unpinned citation keeps the fitted text above it in place', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const { page, email } = await person(browser, 'pages-line-fit-citation');
+  const original = '\\cite{fieldbook}';
+  const draft = '\\cite{fieldbook,followup}';
+  const paragraphs = PARAGRAPHS.map((p) => `${p.slice(0, -1)}~${original}.`);
+  const source = paper(paragraphs);
+  await page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 404, json: { error: 'This build has no line map.' } }),
+  );
+  await openPaper(page, email, source);
+  await expect(page.locator(`${VIEW} .pg-root`)).toHaveAttribute('data-breaker', 'tex');
+
+  const body = page.locator(`${GALLEY} > p:has(.pw-cite)`);
+  await expect(body).toHaveCount(paragraphs.length);
+  const visiblePieces = '.pg-l:not([aria-hidden])';
+  const witness = await body.evaluateAll((blocks, selector) => {
+    for (const [block, p] of blocks.entries()) {
+      const bodySize = parseFloat(getComputedStyle(p).fontSize);
+      const halfRow = parseFloat(getComputedStyle(p).lineHeight) / 2;
+      const citeBottom = p.querySelector('.pw-cite')!.getBoundingClientRect().bottom;
+      const row = [...p.querySelectorAll(selector)].findIndex((piece) => {
+        const style = getComputedStyle(piece);
+        const rect = piece.getBoundingClientRect();
+        return (
+          rect.width > 0 &&
+          rect.bottom < citeBottom - halfRow &&
+          (parseFloat(style.fontSize) < bodySize || parseFloat(style.wordSpacing) < 0)
+        );
+      });
+      if (row >= 0) return { block, row };
+    }
+    return null;
+  }, visiblePieces);
+  expect(witness, 'ink above a citation needs narrowing or negative word spacing').not.toBeNull();
+  const { block, row } = witness!;
+  const paragraph = body.nth(block);
+  await expect(paragraph).not.toHaveAttribute('data-pinned', '');
+  const cite = paragraph.locator('.pw-cite');
+  const line = paragraph.locator(visiblePieces).nth(row);
+  const geometry = () =>
+    line.evaluate((piece) => {
+      const parent = piece.closest('p')!.getBoundingClientRect();
+      const { left, top, width } = piece.getBoundingClientRect();
+      return { text: piece.textContent, left: left - parent.left, top: top - parent.top, width };
+    });
+  const before = await geometry();
+
+  await cite.click();
+  await page.keyboard.press('Enter');
+  const field = page.getByRole('textbox', { name: 'LaTeX of citation' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(original);
+  expect(await geometry()).toEqual(before);
+  const openWidth = (await field.boundingBox())!.width;
+
+  await field.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type(',followup');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(draft);
+  await expect.poll(async () => (await field.boundingBox())!.width).toBeGreaterThan(openWidth);
+  expect(await geometry()).toEqual(before);
+  expect(await exported(page)).toBe(source);
+
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveCount(0);
+  const previous = paragraphs[block]!;
+  const expected = source.replace(previous, previous.replace(original, draft));
+  await savedBytes(page, expected, () => exported(page), { within: 30_000 });
+});
+
 test('Backspace at a paragraph start keeps the preceding paragraph’s lines above the join', async ({
   browser,
 }) => {
