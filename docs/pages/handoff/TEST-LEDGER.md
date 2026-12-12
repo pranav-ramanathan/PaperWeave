@@ -35,8 +35,18 @@ Do not publish a post-merge score from that run.
 ## Current speed work
 
 - `pages/score-speed` merged main at `6c4e6b46`. Independent review found
-  no blockers. Verify the two-file change against the new main recording,
-  then run the live scorecard on that head.
+  no blockers. On main the new assertion saw 1,764 reads against a limit
+  of 126. The candidate passed all 108 tests, type checks, lint and formatting.
+  Replaying the successful `30ba8bed` recording (same tree as `ccca63e4`)
+  took 6,229 ms on main and 294 ms on this branch in one comparison. All
+  496 typing frames across 10 scored edits produced identical diagnostics.
+  Undo coverage matched. Criterion 10 stayed at 86. This measures scoring only.
+- Before starting any more work, check the exclusive slot B allocation under
+  `score-current-1212/owner-branch/run.score-speed.b.6c4e6b46.reserve` in
+  private scratch. The cloud connection dropped after launch. Inspect the
+  supervisor, collection and cleanup records before allocating another slot.
+  The earlier preflight stopped before the test for insufficient disk reserve.
+  Two verified temporary checkouts were removed to free 120 MB.
 - [T1 build polling](https://github.com/pranav-ramanathan/PaperWeave/commit/709214ef)
   uses one snapshot for the build ID and status. The focused control extracted
   from main exhausted the supplied responses. The new helper returned the
