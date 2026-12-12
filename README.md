@@ -287,6 +287,28 @@ service reads is in [`docs/settings.md`](docs/settings.md).
 
 ## Testing
 
+Run `pnpm test:pages` for the Pages editor, layout, and script unit tests. The run stops at the
+first failure with zero retries.
+
+Use Vitest watch to rerun a test on save. Change the file path to select another suite, and omit
+`-t` to run the whole file.
+
+```bash
+pnpm exec vitest watch apps/web/lib/pages/keys.test.ts --bail=1 --retry=0 \
+  -t 'a fallback click switches the visual sides of the same wrapped caret'
+```
+
+For the same wrapped-caret assertion, the fast watcher reloads the shared check and `selection.ts`
+on save.
+
+```bash
+node scripts/pages/watch-check.ts apps/web/lib/pages/keys.fixture.ts apps/web/lib/pages/selection.ts
+```
+
+The first file exports a `name` and a `check` function that receives the second file's module.
+The watcher reloads those two files. Use Vitest watch for edits to their imports or for a full suite.
+Restart the fast watcher when it reaches its module cache limit of 1,000 runs.
+
 Compiling, the database and the object store need Docker:
 
 ```bash

@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:pages": "vitest run apps/web/lib/pages packages/layout scripts/pages --bail=1 --retry=0",
     "test:sandbox": "SANDBOX=1 vitest run sandbox",
     "e2e": "playwright test",
     "dev": "pnpm --filter @paperweave/web dev"
