@@ -465,9 +465,10 @@ A follow-up to the merged #573, fixing the advisor's review of it. It changes th
    measured again.
 5. **The PR draft has placeholders:** `TESTS_TABLE`, `RECORDER_RESULT`, `FEEL_TABLE`, `WHY_ROSE`,
    `SPECS_RUN`, `NOT_CHECKED`, `LEFT_OPEN`.
-6. **CI time.** `pages-part (1)` took 24m46s on `main` against a 30-minute timeout. "parts" and the
-   recorder spec add to it. If a shard times out, the fix is a `ci.yml` change, which needs the
-   owner's yes.
+6. **CI time.** Before the six-runner schedule, `pages-part (1)` took 24m 46s on `main`
+   against a 30-minute timeout. Check the six-runner schedule with "parts" and the recorder
+   spec. Use Part 1's standing approval to adjust the scheduling if needed. Keep the existing
+   required checks and test assertions intact.
 
 **The one exception to "numbers only go down".** This PR changes what the check counts, so
 `main`'s own numbers rise with no change to Pages. It may write those higher numbers into the
@@ -1117,8 +1118,9 @@ decisions in Part 1 override it. **Where AGENT-RULES does not apply in this roun
 
 **Where [`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) Part 2 differs, this file wins:** slot A's
 database is `paperweave` (as in the README); the builder turns on auto-merge when it opens its PR;
-the TeX image is the tag you build (Part 7, "The machine"). Its other practices still hold: watch
-each PR (`subscribe_pr_activity`), keep one hourly check-in that re-reads this file, and read a
+the TeX image is the tag you build (Part 7, "The machine"). Part 1's standing approval for CI
+scheduling and setup supersedes the older workflow approval guidance. Continue to watch each PR
+(`subscribe_pr_activity`), keep one hourly check-in that re-reads this file, and read a
 `pages-part` shard that stops at its first failure as "interrupted", not failed.
 
 - **Test first.** Each fix has a test that fails on `main` for the cause, and passes after.
