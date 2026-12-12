@@ -6,18 +6,18 @@ passed and the paper showed no regression. The overlap notice was sent.
 
 ## First task · fast feedback
 
-Fetch `pages/test-speed` at `5740f36c` (same tree as local `1581c517`).
-Independent review cleared all six files. Run from that tree with Node 24.
+Fetch `pages/fast-native` at `30ba8bed` (same tree as local `94596447`).
+Independent review cleared all five files. Run from that tree with Node 24.
 These commands need no browser, app server, database or TeX.
 
 ```bash
 node scripts/pages/watch-check.ts apps/web/lib/pages/keys.fixture.ts apps/web/lib/pages/selection.ts
-pnpm exec vitest run apps/web/lib/pages/keys.test.ts scripts/pages/watch-check.test.ts --bail=1 --retry=0
+pnpm test apps/web/lib/pages packages/layout scripts/pages --bail=1 --retry=0
 ```
 
-Stop the watcher before the second command. Run `pnpm test:pages` for the
+Stop the watcher before the second command. The second command covers the
 editor, layout and Pages scripts. It passed 1,007 tests across 64 files in
-23.6 seconds including startup, without services or a browser.
+21.5 seconds including startup, without services or a browser.
 Use Vitest watch for transitive
 imports. All 100 alternating broken and fixed saves gave the expected result.
 Median latency was 2.87 ms and p95 was 4.41 ms for the shared caret assertion.
@@ -25,7 +25,7 @@ All 16 focused tests, type checks, lint and formatting passed. A save and undo
 during an async check reproduced a stale result on the earlier watcher.
 Keep real browser checks for selection, hit testing and page geometry.
 
-Next check for an exact-head paper run on slot B. Collect it if complete.
+The exact-head paper run for `30ba8bed` started on slot B. Check its status. Collect it if complete.
 Otherwise run it once when free. Compare all 17 scores with main. Open the
 speed PR ready with squash auto-merge, check required jobs, then verify and
 measure the merged main. Leave CI unchanged. Keep paper and logs private.
@@ -69,3 +69,14 @@ printed-furniture, breaker-params and land-once from fresh scores.
   on the same main later failed Pages acceptance with an aborted browser
   request. Preserve the original error stack during diagnosis. The optional
   page-three performance check measured 56 ms against 50 ms.
+
+## One-minute CI target
+
+Measure from push until every required check passes. Keep full runs distinct
+from ordinary PRs. [Main run 49000213847](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49000213847)
+took 22m 23s. The Pages shards spent 20m 28s and 14m 51s in the test step.
+The two-column feel test took 2.3 minutes. The extended typing test took
+4.1 minutes. Its 19 table rows alone type 606 characters at 300 ms per key
+in a single evolving document. Preserving that sequence requires over three
+minutes even with no setup. Splitting the runner queue alone cannot meet
+60 seconds. Keep the extended test and every required check intact.
