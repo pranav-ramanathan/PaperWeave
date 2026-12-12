@@ -416,15 +416,15 @@ jobs:
   # them skip. This job runs every Pages spec except the timing rows, with the switch on, when the
   # run tests everything or the pull request changes Pages. Two workers share the runner. The tests
   # that hold a key's time to a ceiling (@timing) run in the `timing` job below.
-  # Six runners split the suite so the required Pages check can finish sooner. Full runs weight
-  # the shard sizes by the measured costs of the tests in Playwright's order.
+  # Eight runners split the suite. Each run mode uses recent CI timings to weight shard sizes
+  # in Playwright's test order.
   pages-part:
     runs-on: ubuntu-latest
     strategy:
-      # Ordinary PRs report the first failure. Full runs collect all six parts.
+      # Ordinary PRs report the first failure. Full runs collect every shard's result.
       fail-fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -459,8 +459,9 @@ jobs:
           args=()
           if [[ "$ORDINARY_PR" == true ]]; then
             args+=(--grep-invert=@extended --max-failures=1)
+            export PWTEST_SHARD_WEIGHTS=38:24:34:22:46:44:27:34
           else
-            export PWTEST_SHARD_WEIGHTS=20:45:42:56:78:42
+            export PWTEST_SHARD_WEIGHTS=28:36:28:30:54:57:28:22
           fi
           pnpm e2e --project=e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
