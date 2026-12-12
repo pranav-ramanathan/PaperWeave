@@ -89,22 +89,40 @@ const latest = async (page: Page) =>
     }
   ).latest;
 
-/** The latest build, once it has succeeded. */
-async function built(page: Page) {
+/** The latest successful build, after `previous` when checking an edit. */
+async function built(readLatest: () => ReturnType<typeof latest>, previous?: string) {
   let id = '';
   await expect
     .poll(
       async () => {
-        const b = await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json();
-        if (!b.latest) return 'waiting for a build';
-        id = b.latest.id;
-        return b.latest.status;
+        const build = await readLatest();
+        if (!build || build.id === previous) return 'waiting for a build';
+        if (build.status === 'succeeded') id = build.id;
+        return build.status;
       },
-      { message: 'the paper is built', timeout: 180_000, intervals: [500] },
+      {
+        message: previous === undefined ? 'the paper is built' : 'the last edit is built',
+        timeout: previous === undefined ? 180_000 : 120_000,
+        intervals: previous === undefined ? [500] : [100, 250, 500],
+      },
     )
     .toBe('succeeded');
   return id;
 }
+
+test('the build wait returns the ID of the build it saw succeed', async () => {
+  const builds = [
+    { id: 'edit', status: 'succeeded' },
+    { id: 'next', status: 'queued' },
+  ];
+  const readLatest = async () => {
+    const build = builds.shift();
+    if (!build) throw new Error('no build response left');
+    return build;
+  };
+  expect(await built(readLatest, 'previous')).toBe('edit');
+  expect(builds).toEqual([{ id: 'next', status: 'queued' }]);
+});
 
 /**
  * Sign in, import one of the papers, open its main.tex in Pages (with a breaker, when one is
@@ -135,7 +153,7 @@ async function open(
   if (options.breaker) await page.goto(`${page.url()}?breaker=${options.breaker}`);
   await expect(page.locator(`${VIEW} .pg-sheet`).first()).toBeVisible();
   await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 120_000 });
-  const build = await built(page);
+  const build = await built(() => latest(page));
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 60_000 });
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 60_000 });
   await atRest(page);
@@ -394,27 +412,20 @@ for (const breaker of ['tex', 'first-fit'] as const) {
   test(title, { tag }, async ({ browser }) => {
     test.setTimeout(600_000);
     const main = mainOf('ward-t1');
-    const { page } = await open(browser, 'ward-t1', { breaker });
+    const { page, build } = await open(browser, 'ward-t1', { breaker });
     expect(await fileText(page)).toBe(main);
     const words = await wordsOf(page, main);
     expect(words.length).toBeGreaterThan(10);
     const wrongly: string[] = [];
-    // The build the page was opened on: each word's edit is built after it.
-    let built = '';
-    for (const word of words) {
+    let previous = build;
+    for (const [index, word] of words.entries()) {
       const at = main.search(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u'));
       const end = at + word.length;
       const want = main.slice(0, end) + 'Q' + main.slice(end);
       // The page as it stays: the build of the last word's edit has come and been settled on.
-      await expect
-        .poll(async () => (await latest(page))?.id !== built && (await latest(page))?.status, {
-          message: 'the last edit is built',
-          timeout: 120_000,
-        })
-        .toBe('succeeded');
-      built = (await latest(page))!.id;
+      if (index > 0) previous = await built(() => latest(page), previous);
       await atRest(page);
-      await expect(page.locator(ROOT)).toHaveAttribute('data-settled', built);
+      await expect(page.locator(ROOT)).toHaveAttribute('data-settled', previous);
       const point = await after(page, word);
       if (typeof point === 'string') throw new Error(point);
       await page.mouse.click(point.x, point.y);
