@@ -49,3 +49,23 @@ measure the merged main. Leave CI unchanged. Keep paper and logs private.
 Merge current main into each branch, measure and follow Part 6. Only one open
 PR may touch settled.ts. After these land, rerank flow-delta, list-x,
 printed-furniture, breaker-params and land-once from fresh scores.
+
+## Speed experiments · verified branches based on 579fec6b
+
+- `pages/bridge-speed` at `6d2a4c4f` (local `cf9a8e41`) splits the slow
+  bridge tests across three isolated files. Use `pnpm test bridge.test.ts`
+  to select all three. The original full file path selects only one. The
+  complete regular unit run on the test-speed tree went from 221.90 s to
+  136.30 s with this split on four cores. It retained all 2,450 original
+  cases, with one additional registration for odd seeds. 2,444 passed and
+  the same seven sandbox or root-only cases were inactive. Keep the default
+  worker isolation. Threads alone took 193.07 s in a separate comparison.
+- `pages/score-speed` at `1e9b534c` (local `8477f1b7`) indexes text once per
+  typing frame. Median scoring time fell from 4.19 s to 283 ms across three
+  paired comparisons of the same 497 frames. Counts and diagnostics matched.
+  This is replay only. Run the live check before opening a Pages PR. When
+  integrating FEEL-CHECK keep one copy of the shared byText helper.
+- Scheduled run [49009992499](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49009992499)
+  on the same main later failed Pages acceptance with an aborted browser
+  request. Preserve the original error stack during diagnosis. The optional
+  page-three performance check measured 56 ms against 50 ms.
