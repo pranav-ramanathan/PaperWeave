@@ -1,10 +1,9 @@
 # Pages: hand-off for the "feels like editing the PDF" round
 
-_Written when the owner paused the work, at 05:42 UTC on 10 December 2026, and brought up to date
-at about 06:30 UTC, and again after a re-check, from two read-only checks of it against the repo. Nothing is running. Every branch below is committed and pushed. This file
-replaces Part 1 of [`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) for this round. Its Part 2, how
-the job is done, still holds where Part 7 here does not say otherwise; Part 7 lists the
-differences._
+_This handoff began when the owner paused work at 05:42 UTC on 10 December 2026. Parts 0 and 4
+record later merges, published PR heads, and local follow-up evidence. This file replaces Part 1
+of [`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) for this round. Follow its Part 2 where Part 7
+here gives no different instructions._
 
 Read this in order: **Part 0** (what to do first), then Part 1 (the goal and the owner's decisions).
 The other parts are reference. Part 8 is a prompt to paste into a new session.
@@ -14,7 +13,7 @@ The other parts are reference. Part 8 is a prompt to paste into a new session.
 **The goal** (owner, 16:05 UTC, 9 Dec): editing a paper in Pages should feel like editing the
 actual PDF. Performance comes later. The advisor (a frontier reasoning model) plans and reviews; a strong coder model writes the code.
 
-**On `main`** (`f7e91a38`), merged in this round:
+**On `main`** (`93ee7f31`), merged in this round:
 
 | PR                       | What the owner gets                                                                                                                                                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,18 +25,24 @@ actual PDF. Performance comes later. The advisor (a frontier reasoning model) pl
 | #576 PAPER-SPACING       | The paper's own gaps between paragraphs, around lists, headings and displays.                                                                                                                                                      |
 | #577 LINE-FIT            | A landed line keeps its word spaces; its letters give the rest, within 3%. **Merged by auto-merge at 05:54 UTC, after the pause, with one known defect on the owner's paper** (a paragraph drawn over the next on page 5; Part 4). |
 
-[#579](https://github.com/pranav-ramanathan/PaperWeave/pull/579) landed as `f7e91a38` with all
-eight required PR checks green. It changes only the cross-column test's route handling.
+- #579 landed as `f7e91a38` with all eight required PR checks green. It repairs the cross-column
+  test's route handling. [PR #579](https://github.com/pranav-ramanathan/PaperWeave/pull/579)
+- #582 landed as `52c6cf06` and keeps mixed inline text on the PDF's baselines. All eight required
+  checks passed on the merge commit. [PR #582](https://github.com/pranav-ramanathan/PaperWeave/pull/582) ·
+  [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48678040909)
+- #584 landed as `93ee7f31`. It updates only workflow guidance, including how to verify changes
+  in the real editor. [PR #584](https://github.com/pranav-ramanathan/PaperWeave/pull/584) ·
+  [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48967095252)
 
 **Open, non-draft PRs targeting `main` with squash auto-merge enabled:**
 
-| PR                                                                                   | Head       | State                                          |
-| ------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------- |
-| [#580 LINE-FIT follow-up](https://github.com/pranav-ramanathan/PaperWeave/pull/580)  | `58e82502` | Retargeted to `main` after #579 landed.        |
-| [#581 REST-IN-STEP review](https://github.com/pranav-ramanathan/PaperWeave/pull/581) | `fa30f0ed` | Public `twocol` failed criteria 10, 14 and 15. |
-| [#582 INLINE-PITCH](https://github.com/pranav-ramanathan/PaperWeave/pull/582)        | `a80543d7` | Full owner-paper check running on this head.   |
+| PR                                                                                   | Public head | Required checks on that head                                    |
+| ------------------------------------------------------------------------------------ | ----------- | --------------------------------------------------------------- |
+| [#580 LINE-FIT follow-up](https://github.com/pranav-ramanathan/PaperWeave/pull/580)  | `58e82502`  | `pages`, `browser (3)` and `sandbox-and-browser` failed.        |
+| [#581 REST-IN-STEP review](https://github.com/pranav-ramanathan/PaperWeave/pull/581) | `d7a9dce0`  | `pages` passed. `browser (3)` and `sandbox-and-browser` failed. |
 
-Full owner-paper comparisons remain pending for all three PRs.
+Fresh owner-paper comparisons against current `main` are pending for #580 and #581. Part 4 has
+the available scorecard results and the heads they came from.
 
 **Pushed branches awaiting verification, with no open PRs:**
 
@@ -52,7 +57,8 @@ Part 4 retains the original work-at-pause evidence and identifies the historical
 
 **What to do first, in order:**
 
-0. **Check `main`'s CI.** #577's merge commit (`3843d27`) finished green at 06:17 UTC on 10 Dec. The post-merge run for `f7e91a38` is in progress. If a commit on `main` is red, that comes first.
+0. **Check `main`'s CI.** Use the post-merge CI link for the latest commit above. If a required
+   check on `main` fails, investigate it first.
 1. **Bring the machine back** (Part 7, "The machine"): Docker and the TeX image, then the kit.
    - **The ICML kit is not in the repo**, and a new container does not have the old copy. Ask the
      owner to upload their `icml2027.zip` again. It must be the file the baselines were measured
@@ -63,8 +69,8 @@ Part 4 retains the original work-at-pause evidence and identifies the historical
    - **The full owner-kit scorecard on `4f2d711b` is complete.** The only values above the committed
      baseline were criteria 1, 10 and 15 (37, 93 and 46, respectively). Preserve Part 3's historical
      rows. For any fresh comparison, measure the base and candidate under the same conditions.
-2. **Finish the line-fit follow-up in #580** (Part 4, line-fit). Verify the page-5 overlap
-   (criterion 1) first, then criteria 10 and 15.
+2. **Finish the line-fit follow-up in #580** (Part 4, line-fit). Confirm the page-5 fix and measure
+   criteria 1, 10 and 15 against current `main` under the same conditions.
 3. **Finish the remaining branches**, one workflow each, alongside #580. Part 4 has each branch's
    next steps and Part 6 has the merge order. Until #580 lands, compare criteria 1, 10 and 15 with
    a run on the candidate's `main` base under the same feel check and record the comparison in its
@@ -241,7 +247,12 @@ replay scripts the builders left are in [`feel-round/probes.md`](feel-round/prob
 
 ### line-fit: #577, merged at 05:54 UTC on 10 Dec as 3843d27 (follow-up #580 on slot B)
 
-#580 is open against `main` at `58e82502`, with squash auto-merge enabled. The full owner-paper comparison remains pending.
+#580 is open against `main` at `58e82502`, with squash auto-merge enabled. Required checks are
+blocking it. [CI on `58e82502`](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48647468802)
+
+On local `fc236b9f`, page 5 was clear and the owner-paper scorecard measured criterion 1 at 26,
+criterion 10 at 88, and criterion 15 at 46. Criteria 10 and 15 exceed their targets (86 and 45).
+A fresh comparison with current `main` is pending.
 
 **What the owner sees.** When a build lands, the paragraph just typed goes back onto TeX's lines
 and keeps its word spaces. Before, a landed line on the owner's paper read "will bealmostentirely
@@ -290,7 +301,7 @@ fails on purpose.
 causes hold up, but it lands one new visible defect on the owner's paper." The findings were not
 yet checked by a skeptic when the work stopped; check them first.
 
-1. **Should-fix: a new overlap on page 5 (criterion 1: 26 → 37).** This is the next thing to do.
+1. **Should-fix: a new overlap on page 5 (criterion 1: 26 → 37).**
    - **Where:** the citing paragraph on page 5 is drawn two rows too long, and its last line sits
      over the first line of the next paragraph.
    - **Why:** with unhinted widths, the page's own breaker now picks TeX's breaks for this unjudged
@@ -664,12 +675,18 @@ CSS rules are now unused.
 the baseline JSON (kit lines 1 and 2; keep both changes, then measure). With line-fit, the
 baseline numbers interact: kit 4 and 5 have not been measured with both branches merged.
 
-### rest-in-step-review (`pages/rest-in-step-review`, fa30f0ed, slot C, open #581)
+### rest-in-step-review (`pages/rest-in-step-review`, slot C, open #581)
 
-#581 targets `main` with squash auto-merge enabled. The published head includes the printed-footnote
-room correction. The required Pages run failed the public `twocol` scorecard at criteria 10
-(29 vs 2), 14 (515 vs 419), and 15 (10 vs 7). Shard 2 was canceled. The full owner-paper
-comparison remains pending. [Failed shard](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48668662907/job/149588502392)
+#581 targets `main` at `d7a9dce0` with squash auto-merge enabled. Its `pages` check passed.
+Required browser checks are blocking it. [CI on `d7a9dce0`](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48678341854)
+
+The private owner-paper scorecard on published `d7a9dce0` measured criterion 10 at 144. Local
+`f5c682a7` measured criterion 10 at 88. Criterion 14 at edit 3 was 28, compared with 26 on the
+archived `8da05c12` run. A fresh comparison with current `main` is pending.
+
+On historical `fa30f0ed`, the public `twocol` scorecard failed criteria 10 (29 vs 2), 14
+(515 vs 419), and 15 (10 vs 7). Shard 2 was canceled.
+[Failed shard on `fa30f0ed`](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48668662907/job/149588502392)
 
 A follow-up to the merged #569, fixing the advisor's review of it (Part 4's review table below).
 
@@ -708,7 +725,7 @@ This overlaps flow-delta (Part 5). Merge it before flow-delta starts.
   heading": the gap went from 78 to 132 px and nothing below moved.
 - **Typecheck and lint pass**, just before bf1b8de.
 
-**Open:**
+**At the pause:**
 
 1. **No feel run on the final head.** It was killed after 12 s by the pause.
 2. **The last feel run on the branch failed** (19b2614, before the whole-line rule):
@@ -739,7 +756,8 @@ This overlaps flow-delta (Part 5). Merge it before flow-delta starts.
 
 **Next steps:**
 
-1. Merge `main` (3843d27) and resolve `typingOf` as in item 4.
+1. Prepare the candidate on current `main`. Use the runs below to investigate the criterion 14
+   increase at edit 3, and resolve the required browser failures before publishing a new head.
 2. Unit tests: `packages/layout` (57 plus #577's new one), then `apps/web/lib/pages`. Then lint
    and typecheck.
 3. Show how many of the 12 new tests fail with `main`'s `settled.ts`.
@@ -756,10 +774,10 @@ This overlaps flow-delta (Part 5). Merge it before flow-delta starts.
 7. Keep it the only open PR on `settled.ts` until it merges. If the line-fit follow-up needs
    `settled.ts` too, Part 6 says which goes first.
 
-### inline-pitch (`pages/inline-pitch`, a80543d7, open #582)
+### inline-pitch (#582, merged as `52c6cf06`)
 
-#582 is a separate correction for mixed inline text baselines. It targets `main` with squash
-auto-merge enabled. The full owner-paper check is running on `a80543d7`.
+#582 keeps mixed inline text on the PDF's baselines. All eight required checks passed on the
+merge commit. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/48678040909)
 
 ### printed-inline (`pages/printed-inline`, historical head 690ad77, slot A)
 
