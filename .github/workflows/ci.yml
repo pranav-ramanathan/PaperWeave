@@ -459,7 +459,7 @@ jobs:
           if [[ "$ORDINARY_PR" == true ]]; then
             args+=(--grep-invert=@extended --max-failures=1)
           else
-            export PWTEST_SHARD_WEIGHTS=20:54:30:54:80:45
+            export PWTEST_SHARD_WEIGHTS=20:45:42:56:78:42
           fi
           pnpm e2e --project=e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
