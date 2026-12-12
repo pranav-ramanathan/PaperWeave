@@ -167,7 +167,8 @@ export function refusals(context: BrowserContext) {
   // purpose: those are left alone.) This is how a field's pattern that browsers could not
   // read, and so ignored, was found.
   context.on('weberror', (failed) => {
-    throw new Error(`${failed.page()?.url()}: ${failed.error().message}`);
+    const error = failed.error();
+    throw new Error(`${failed.page()?.url()}: ${error.message}`, { cause: error });
   });
   context.on('console', (said) => {
     if (said.type() === 'error' && !said.text().startsWith('Failed to load resource'))
