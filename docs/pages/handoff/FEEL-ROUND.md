@@ -19,7 +19,7 @@ under a minute from push through all required checks. Keep the existing assertio
 recording and recovery after a cloud restart. [The audit](CI-AUDIT.md) lists individual
 test costs. Use this checkpoint over conflicting historical launch instructions.
 
-**Merged on `main` through `ccca63e4`**
+**Merged on `main` through `df48fc08`**
 
 | PR                       | What the owner gets                                                                                                                                                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,8 +54,12 @@ test costs. Use this checkpoint over conflicting historical launch instructions.
   [Main CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406)
   failed Pages acceptance on `adenkf`. A similar aborted request occurred before #586.
 
-**No open PRs as of 20:19 UTC.** The [combined test branch](https://github.com/pranav-ramanathan/PaperWeave/commit/1be3a6b6)
-awaits live verification. Avoid opening duplicate PRs for the four included changes.
+- #588 landed as `3a0f2d8c` with the combined test-speed changes.
+  [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49027392588)
+- #589 landed as `a7a6edf9` and spread the same Pages coverage over six runners. All checks
+  passed in 9m 49s. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031403862)
+- #590 landed as `df48fc08` and narrowed CI browser setup to Chromium Headless Shell where
+  Chromium is needed. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49032541458)
 
 **Published product branches awaiting verification**
 
@@ -82,9 +86,9 @@ Part 4 retains the original work-at-pause evidence and identifies the historical
    - The full owner-kit scorecard on `4f2d711b` is complete. The only values above the committed
      baseline were criteria 1, 10 and 15 (37, 93 and 46, respectively). Preserve Part 3's historical
      rows. Measure each base and candidate under the same conditions.
-2. **Continue the test work** using [the restart ledger](TEST-LEDGER.md#how-to-continue).
-   Restore a valid live comparison before opening the test PR. Part 3 records historical
-   failures from #577. The overlap fix in #580 has already landed.
+2. **Continue the CI work** using [the restart ledger](TEST-LEDGER.md#how-to-continue).
+   Verify the separate acceptance-setup branch live before opening a PR and keep tracing
+   the `adenkf` abort. The combined speed batch and six-runner Pages matrix are already on `main`.
 3. **Finish the four remaining branches**, one workflow each. Part 4 has each branch's next steps
    and Part 6 has the merge order. Merge current `main` into each candidate and compare with
    `tests/e2e/pages-feel.baseline.json`. Measure feel-check-review's base with the new check and
@@ -154,7 +158,8 @@ These are standing. Do not ask again.
 - **Code.** No "icml" in product code. Fix causes by reading what the build prints, never by adding
   a case for one class.
 - **The ICML kit.** Never commit it, or long passages from it: it has no licence to redistribute.
-- **Required checks.** No changes to them, or to `ci.yml`, without the owner's yes.
+- **CI speed work.** The owner gives standing approval for workflow scheduling and setup changes
+  for this work. Keep the existing required checks and test assertions intact.
 - **Git.** Never rewrite pushed history (merge `main` in; no rebase, amend or force-push). Never
   a bare `git stash`.
 - **GitHub.** Only `gh api` REST. `gh pr` and GraphQL are refused here.
@@ -259,10 +264,11 @@ replay scripts the builders left are in [`feel-round/probes.md`](feel-round/prob
 
 ### Test speed and the failed acceptance check
 
-Use `origin/pages/speed-batch` at `1be3a6b6` for the combined test changes. The eight files
-cover row matching, bridge tests, T1 build waits and invariant scheduling. Only the local
-watcher is on main. Check [the work list](TEST-LEDGER.md#how-to-continue) before assigning
-slots. A local replay time does not predict the full workflow duration.
+The published speed batch `1be3a6b6` was a precursor to #588, which merged scoring, bridge,
+build-wait, setup and invariant changes. #589 changed Pages scheduling with owner approval.
+#590 reduced the browser install with owner approval. Required checks stayed in place.
+The [restart ledger](TEST-LEDGER.md#how-to-continue) records the CI runs, the one-time live-paper
+waiver for #588, and the separate acceptance-setup branch. The `adenkf` abort remains unresolved.
 
 The last complete owner run on the tree of #586 was on PR head `30ba8bed`. Its 17 scores,
 in criterion order, were `26 20 37 28 1907 36 320 444 8 86 0 1 0 580 43 13 10`.
@@ -1363,8 +1369,9 @@ HOW TO WORK
   sandbox-and-browser, browser (1)-(3), browser-dark, pages. pages-perf, timing, repeat and slow
   never hold a PR. Watch each PR with subscribe_pr_activity, and keep one hourly check-in that
   re-reads FEEL-ROUND.md.
+- The owner has given standing approval for CI scheduling and setup changes for the speed work.
 - Never:
-  - change required checks or ci.yml without the owner's yes;
+  - change which checks are required;
   - write "icml" in product code;
   - commit the ICML kit or long passages from it;
   - rewrite pushed history (merge main in; no rebase, amend or force-push);

@@ -1,57 +1,63 @@
 # Pages restart ledger · 12 December 2026
 
 Read [the round brief](FEEL-ROUND.md). Fetch main and check open PRs first.
-Main at this checkpoint is `ccca63e4`. #580 and #581 landed, required checks
-passed and the paper showed no regression. The overlap notice was sent.
+Main at this checkpoint is `df48fc08`. #580 and #581 landed, required checks
+passed and the paper showed no regression. The overlap notice was sent. The
+combined speed batch, six Pages runners and headless-only CI setup have since merged.
 
 ## How to continue
 
-Fetch current refs and check open PRs before acting. The local integration commit
-`a8b8c8e5` and [published batch](https://github.com/pranav-ramanathan/PaperWeave/commit/1be3a6b6)
-have identical trees and different parents. Measure the published head.
+### Main CI measurements
 
-```bash
-git fetch origin main pages/speed-batch pages/test-ledger
-git worktree list
-git diff --stat origin/main...origin/pages/speed-batch
-git diff --check origin/main...origin/pages/speed-batch
-```
+| Main revision                     | Workflow elapsed | `check` job | Result                                                                                                                                            |
+| --------------------------------- | ---------------: | ----------: | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `98f4612b` before the speed batch |          21m 48s |      4m 59s | Required checks passed. Optional `pages-perf` failed. [Run 49023274743](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49023274743) |
+| `3a0f2d8c` (#588)                 |          23m 03s |      3m 45s | All jobs passed. [Run 49027392588](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49027392588)                                      |
+| `a7a6edf9` (#589)                 |           9m 49s |      3m 14s | All jobs passed. [Run 49031403862](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031403862)                                      |
+
+Both #588 and #589 passed 282 Pages tests and retained the existing skip for the private kit.
+#589's six full-run shards listed 20/45/42/56/78/42 cases. Its ordinary PR shards listed
+45/45/45/45/45/44. Discovery matched each mode's original test IDs exactly once.
+
+#588 had a one-time owner waiver for the live paper after Docker container creation hit its
+deadline. The incomplete attempt produced no new scores. Keep the last complete comparison
+below and the existing baseline.
+
+The owner approved CI scheduling and setup changes. The required checks stayed in place.
+#590 (`df48fc08`) installs Chromium Headless Shell in CI and skips Chromium setup in sandbox
+group 1. Its PR passed all required checks. Optional `pages-perf` reported 64 ms for P17 against
+50 ms and 534 ms for P16 against 500 ms.
+[PR run 49031509189](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49031509189) ·
+[Post-merge run 49032541458](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49032541458)
 
 ### Work that can run in parallel
 
-1. **Trace the required Pages failure.** [The failed job](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406/job/150772216327)
-   reported an aborted request in the `adenkf` acceptance case. Capture the request and
-   stack during navigation and teardown. The locator error followed test termination.
-   Preserve the web error assertion. The cause is still open.
-2. **Verify the combined branch.** On `pages/speed-batch` use
-   `pnpm test bridge.test.ts scripts/pages/feel/feel.test.ts --retry=0` for service-free checks.
-   Independent verification on `1be3a6b6` passed 257/257 cases across those four files
-   with 10,000 seeds, three workers and no retries. It took 326.42 s with other local
-   suites competing for CPU. The shell wrapper failed after cleanup. The saved Vitest
-   JSON confirms zero failed or pending tests. Use this as coverage evidence only.
-   The short selector includes all three bridge files. Check for an existing run first.
-   Use slot B for the live paper comparison. Preserve both breakers and every seed.
-3. **Reduce repeated navigation.** Review [`pages/trim-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/9dff6b4c) (local `ba504ae3`).
-   It includes the earlier setup change. Compare cookie setup, ZIP upload, redirect,
-   overview heading, file selection and builds. The diff removes three navigations per setup.
-   Four mocked setup checks passed. Verify elapsed time in a real browser.
-4. **Run pure checks without the app.** Review [`pages/native-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/f331f6d9) (local `959053a6`).
-   Its T1 helper overlaps the batch. Integrate the build-response check once, in Vitest,
-   preserving the ten original browser cases. The old extra read failed the focused
-   control and the new unit case passed. Playwright listed all ten cases. Keep the fidelity gate with the browser
-   measurements it consumes.
-5. **Balance the Pages jobs.** Evaluate [`pages/balance-current`](https://github.com/pranav-ramanathan/PaperWeave/commit/fd17eb45) with the batch's invariant
-   scheduling change. Compare the union of both shards by test ID before and after.
-   Check full, ordinary PR and artificial CPU load modes for omissions and duplicates.
-   Standalone discovery kept all 283 full-run cases exactly once and
-   moved 16 cases from job 1 to job 2 (142/141 became 126/157). Ordinary PR discovery
-   stayed at 135/134. Recheck after integration. Compare the slower job's elapsed time.
-   Keep the current workflow and required checks.
+1. **Trace the `adenkf` abort.** Capture the aborted acceptance request and stack during
+   navigation and teardown. The locator error followed test termination. Preserve the
+   web error assertion. The cause is still open.
+   [Failed Pages job](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406/job/150772216327)
+2. **Verify the separate acceptance setup.** `origin/pages/accept-setup` at `9734bb7e`
+   opens acceptance papers directly after sign-in. Offline checks passed. Before opening
+   a PR, compare setup behavior and elapsed time live against `main` under the same conditions.
 
-The [latest measured full run](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406)
-failed after 28m 01s. The Pages jobs took 27m 53s and 16m 06s. The unit check finished in
-2m 51s. Shortening the unit check alone cannot shorten the slower Pages job. No combined
-CI timing is available yet.
+### Earlier speed-batch evidence
+
+- Local integration `a8b8c8e5` and published batch `1be3a6b6` had identical trees and different
+  parents. Independent verification ran `pnpm test bridge.test.ts scripts/pages/feel/feel.test.ts --retry=0`
+  on `1be3a6b6`. The saved Vitest result showed all 257 cases passed across four files with
+  10,000 seeds in 326.42 s on three workers while other suites competed for CPU. The shell
+  wrapper failed after cleanup. Use the saved result for coverage. [Published batch](https://github.com/pranav-ramanathan/PaperWeave/commit/1be3a6b6)
+- `pages/trim-current` at `9dff6b4c` (local `ba504ae3`) removed three navigations and passed
+  four mocked checks.
+  [Setup candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/9dff6b4c)
+- `pages/native-current` at `f331f6d9` (local `959053a6`) verified the T1 build-response change
+  with a focused control and a passing Vitest case. Discovery listed all ten original browser cases.
+  [Native candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/f331f6d9)
+- Two-runner discovery moved 16 full-run cases from job 1 to job 2 (142/141 to 126/157),
+  preserving all 283 cases and keeping the ordinary PR counts at 135/134.
+  [Two-runner candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/fd17eb45)
+- The earlier `ccca63e4` run failed after 28m 01s. Its Pages jobs took 27m 53s and 16m 06s,
+  and `check` took 2m 51s. [Run 49017878406](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49017878406)
 
 ### If the cloud restarts
 
@@ -85,18 +91,16 @@ CI timing is available yet.
   measure the current main and published candidate in the same environment. Retain
   the original acceptance thresholds and compare all 17 results and 11 edit checkpoints.
   This avoids depending on a prior machine's temporary replay files.
-- **While waiting for live capacity.** Review the setup and scheduling branches independently.
-  Integrate the T1 helper in a separate worktree because it overlaps `pages-faces.spec.ts`.
-  Check test identities again on any combined head. Preserve each branch until its
-  changes and measurements have been accounted for.
+- **While waiting for live capacity.** Review the separate acceptance setup and trace the old
+  acceptance failure. The T1 helper and Pages scheduling changes are already on `main`.
 
 ### Release decision
 
-Open one ready PR for the combined head after verification. Enable squash auto-merge,
-show both paper rows, and check all required jobs on that head. Record optional performance
-misses separately. If main advances, merge it in and remeasure. Check the squash on main.
-Keep changes to the CI workflow and required checks separate until the owner authorizes
-them. Return to the four product branches in Part 0 after the speed work.
+For the next Pages PR, enable squash auto-merge after verification and check all required jobs
+on the exact PR head and on the resulting main commit. Follow the live-paper comparison rules
+in Part 0 and record optional performance misses separately. The owner gives standing approval
+for CI workflow scheduling and setup changes for this speed work. Keep the existing required
+checks and test assertions intact. Return to the four product branches in Part 0 after the speed work.
 
 ## Fast feedback without services
 
@@ -126,7 +130,7 @@ slot B measurement hit TeX exit 75 with 2.95 GB of memory headroom against
 the 3 GB admission threshold. Keep this failure separate from product results.
 Do not publish a post-merge score from that run.
 
-## Current speed work
+## Evidence from the merged speed batch
 
 - `pages/score-speed` merged main at `6c4e6b46`. Independent review found
   no blockers. On main the new assertion saw 1,764 reads against a limit
@@ -138,11 +142,10 @@ Do not publish a post-merge score from that run.
 - [T1 build polling](https://github.com/pranav-ramanathan/PaperWeave/commit/709214ef)
   uses one snapshot for the build ID and status. The focused control extracted
   from main exhausted the supplied responses. The new helper returned the
-  successful ID with one read. Independent review found no blockers. Measure
-  the live cases before claiming a time saving. The audited full run took
-  96 s and 90 s for those cases. Keep Chromium for these checks. The standalone Obscura 0.2.9
-  probe did not insert the typed character. No suite speedup was measured
-  with that engine.
+  successful ID with one read. The audited full run took 96 s and 90 s for those cases
+  before the change. Both cases passed in #588's full run, which measured the whole batch.
+  Keep Chromium for these checks. The standalone Obscura 0.2.9 probe failed to insert the
+  typed character.
 - The bridge split now includes main at `9920deb4`. Independent review
   confirmed that the three files retain all seeds under CI selection.
 
@@ -197,7 +200,7 @@ in a single evolving document. Preserving that sequence requires over three
 minutes even with no setup. Splitting the runner queue alone cannot meet
 60 seconds. Keep the extended test and every required check intact.
 
-See the [CI audit](CI-AUDIT.md) for the complete file inventory. The
-`pages/invariants-speed` candidate at `db05261d` preserves the full and ordinary
-shard lists. Normal CI can schedule 31 independent checks. Busy mode keeps
-both original groups. Browser timing remains unmeasured for that change.
+The invariant scheduling from `pages/invariants-speed` at `db05261d` landed in #588.
+Normal CI can schedule 31 independent checks. Busy mode keeps both original groups.
+The full Pages suite passed on #588 and #589, with workflow timings recorded above.
+See the [CI audit](CI-AUDIT.md) for the earlier file inventory.
