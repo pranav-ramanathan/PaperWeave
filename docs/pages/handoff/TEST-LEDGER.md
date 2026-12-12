@@ -27,19 +27,26 @@ Keep real browser checks for selection, hit testing and page geometry.
 
 The paper run on `30ba8bed` matched main on all 17 scores and 11 edit
 checkpoints. Required PR checks finished in 18m 46s. Optional performance
-checks measured 56 ms against 50 ms and 546 ms against 500 ms. Check the
-post-merge paper run on slot B before launching the next live measurement.
+checks measured 56 ms against 50 ms and 546 ms against 500 ms. The post-merge
+slot B measurement hit TeX exit 75 with 2.95 GB of memory headroom against
+the 3 GB admission threshold. Keep this failure separate from product results.
+Do not publish a post-merge score from that run.
 
 ## Current speed work
 
 - `pages/score-speed` merged main at `6c4e6b46`. Independent review found
   no blockers. Verify the two-file change against the new main recording,
   then run the live scorecard on that head.
-- The two T1 click tests took 96 s and 90 s in the audited full run.
-  Measure the cost of repeated build queries while preserving every real edit
-  and build. Keep Chromium for these checks. The standalone Obscura 0.2.9
+- [T1 build polling](https://github.com/pranav-ramanathan/PaperWeave/commit/709214ef)
+  uses one snapshot for the build ID and status. The focused control extracted
+  from main exhausted the supplied responses. The new helper returned the
+  successful ID with one read. Independent review found no blockers. Measure
+  the live cases before claiming a time saving. The audited full run took
+  96 s and 90 s for those cases. Keep Chromium for these checks. The standalone Obscura 0.2.9
   probe did not insert the typed character. No suite speedup was measured
   with that engine.
+- The bridge split now includes main at `9920deb4`. Independent review
+  confirmed that the three files retain all seeds under CI selection.
 
 ## Next local checkpoints
 
@@ -61,7 +68,7 @@ Merge current main into each branch, measure and follow Part 6. Only one open
 PR may touch settled.ts. After these land, rerank flow-delta, list-x,
 printed-furniture, breaker-params and land-once from fresh scores.
 
-## Speed experiments · verified branches based on 579fec6b
+## Speed experiments · measurements based on 579fec6b
 
 - `pages/bridge-speed` at `6d2a4c4f` (local `cf9a8e41`) splits the slow
   bridge tests across three isolated files. Use `pnpm test bridge.test.ts`
