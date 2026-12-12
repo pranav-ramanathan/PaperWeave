@@ -79,6 +79,9 @@ export type Block = {
   at?: readonly (Anchor | null)[];
   /** A changed block's proven first rows, all on one slice. The rest are laid out live. */
   atPrefix?: readonly Anchor[];
+  /** A measured left-to-right break after the prefix. The value moves its row bottom onto the
+   * frame's nominal baseline for checking the ordinary column foot. */
+  prefixBreak?: number;
   /** The block is not as the build that set the others saw it (edited, or new): the pages after
    * it are the page builder's again, until one starts where the build's did (settled.ts). */
   changed?: boolean;

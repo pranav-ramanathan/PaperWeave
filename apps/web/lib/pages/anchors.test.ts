@@ -262,12 +262,16 @@ test('an edit to the first item in the right column keeps the built left items w
   const live = settledFor(memo, changed, parts, state, set);
   const prefix = listPrefixOf(changed, parts, live, previous, initial, edited, pins, set)!;
   expect(prefix.at).toEqual(settled.at!.slice(0, 3));
+  expect(prefix.baselineShift).toBe(set.baseline - (f.lineH / 2 + 0.3 * f.size));
   expect(prefix.items).toEqual([
     { shift: -5, width: 220 },
     { shift: -5, width: 220 },
   ]);
   const [, held] = place(
-    [lead, { ...unit, lines: 6, atPrefix: prefix.at, changed: true }],
+    [
+      lead,
+      { ...unit, lines: 6, atPrefix: prefix.at, prefixBreak: prefix.baselineShift, changed: true },
+    ],
     rules,
     f,
   ).blocks;

@@ -83,6 +83,7 @@ export type Settled = {
 type ListPrefix = {
   at: Anchor[];
   items: { shift: number; width: number }[];
+  baselineShift: number;
 };
 
 /**
@@ -113,7 +114,9 @@ export function listPrefixOf(
     return undefined;
 
   let row = 0;
-  const prefix: ListPrefix = { at: [], items: [] };
+  // The frame budgets rows using its nominal baseline. The prefix uses the drawn face's.
+  const baselineShift = set.baseline - (f.columnBaseline?.offset ?? f.lineH / 2 + 0.3 * f.size);
+  const prefix: ListPrefix = { at: [], items: [], baselineShift };
   for (const [i, part] of parts.entries()) {
     const old = previous.node.child(i);
     if (row === cut) {

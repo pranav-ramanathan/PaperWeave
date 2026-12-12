@@ -402,14 +402,14 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
   // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
-  // Three front-matter lines remain hidden. The first `\author` after a comment is read as a
-  // paragraph, and its source-form `\affiliation` takes four rows where layout counted one.
+  // The comment before the first `\author` puts it and its `\affiliation` in a paragraph.
+  // The breaker now makes room for the start of the affiliation. Two continuation rows are hidden.
   // The source-form `\method` now keeps the abstract's row pitch, so its last row is uncovered.
   const { build, map } = await settledOn(
     page,
     '',
     '[data-crop="maketitle"]',
-    /^3 lines are hidden, the first on page 1: “”\./,
+    /^2 lines are hidden, the first on page 1: “”\. Reload the page to see them\.$/,
   );
 
   // ---- The title, across both columns: the part of what \maketitle printed that spans them.
@@ -417,6 +417,36 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   expect(title, 'the build has a rectangle for the title across the columns').toBeTruthy();
   const rows = await drawnRows(page);
   inPlace(await pictureAt(page, `${GALLEY} > [data-crop="maketitle"]`), title, rows);
+
+  const sourceCommand = (text: RegExp) =>
+    page.locator('span.pw-raw_inline.pw-c-source').filter({ hasText: text });
+  const author = sourceCommand(/^\\author\{Joshua Ward\}$/);
+  const frontMatter = page.locator(`${GALLEY} > p`).filter({ has: author });
+  for (const [command, prefix] of [
+    [frontMatter.locator(author), String.raw`\author{Joshua Ward}`],
+    [frontMatter.locator(sourceCommand(/^\\affiliation\{/)), String.raw`\affiliation{%`],
+  ] as const) {
+    expect(
+      await command.evaluate((atom, prefix) => {
+        const text = atom.firstChild;
+        if (!(text instanceof Text) || !text.data.startsWith(prefix)) return false;
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, prefix.length);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        const bounds = atom.closest('p')!.getBoundingClientRect();
+        const middle = (top + bottom) / 2;
+        return (
+          left >= bounds.left &&
+          right <= bounds.right &&
+          middle >= bounds.top &&
+          middle <= bounds.bottom &&
+          [left + 2, right - 2].every((x) => atom.contains(document.elementFromPoint(x, middle)))
+        );
+      }, prefix),
+      `${prefix} is visible in the front-matter paragraph`,
+    ).toBe(true);
+  }
 
   const abstractEnd = 'defenses offer little protection against the attack.';
   expect(rows.find((row) => norm(row.text) === norm(abstractEnd))).toMatchObject({ sheet: 1 });
