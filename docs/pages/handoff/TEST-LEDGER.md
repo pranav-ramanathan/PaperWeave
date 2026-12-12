@@ -6,8 +6,8 @@ passed and the paper showed no regression. The overlap notice was sent.
 
 ## First task · fast feedback
 
-Fetch `pages/fast-feedback` at `2c81141e` (same tree as local `eaac9946`).
-Independent review cleared the five files. Run from that tree with Node 24.
+Fetch `pages/test-speed` at `5740f36c` (same tree as local `1581c517`).
+Independent review cleared all six files. Run from that tree with Node 24.
 These commands need no browser, app server, database or TeX.
 
 ```bash
@@ -15,7 +15,10 @@ node scripts/pages/watch-check.ts apps/web/lib/pages/keys.fixture.ts apps/web/li
 pnpm exec vitest run apps/web/lib/pages/keys.test.ts scripts/pages/watch-check.test.ts --bail=1 --retry=0
 ```
 
-Stop the watcher before the second command. Use Vitest watch for transitive
+Stop the watcher before the second command. Run `pnpm test:pages` for the
+editor, layout and Pages scripts. It passed 1,007 tests across 64 files in
+23.6 seconds including startup, without services or a browser.
+Use Vitest watch for transitive
 imports. All 100 alternating broken and fixed saves gave the expected result.
 Median latency was 2.87 ms and p95 was 4.41 ms for the shared caret assertion.
 All 16 focused tests, type checks, lint and formatting passed. A save and undo
