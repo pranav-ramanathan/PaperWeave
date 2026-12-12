@@ -415,15 +415,15 @@ jobs:
   # them skip. This job runs every Pages spec except the timing rows, with the switch on, when the
   # run tests everything or the pull request changes Pages. Two workers share the runner. The tests
   # that hold a key's time to a ceiling (@timing) run in the `timing` job below.
-  # Two runners, each with half the tests (Playwright's --shard): it was the last required check
-  # to end on every pull request that changed Pages, about 20 minutes against 6 for the others.
+  # Six runners split the suite so the required Pages check can finish sooner. Full runs weight
+  # the shard sizes by the measured costs of the tests in Playwright's order.
   pages-part:
     runs-on: ubuntu-latest
     strategy:
-      # Ordinary PRs report the first failure. Full runs collect both parts.
+      # Ordinary PRs report the first failure. Full runs collect all six parts.
       fail-fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4, 5, 6]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -456,8 +456,12 @@ jobs:
         # run on main, nightly, manual and ci:full runs, and in repeat when their spec changes.
         run: |
           args=()
-          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended --max-failures=1); fi
-          pnpm e2e --project=e2e --shard=${{ matrix.shard }}/2 tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
+          if [[ "$ORDINARY_PR" == true ]]; then
+            args+=(--grep-invert=@extended --max-failures=1)
+          else
+            export PWTEST_SHARD_WEIGHTS=20:54:30:54:80:45
+          fi
+          pnpm e2e --project=e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
           ORDINARY_PR: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
           PAGES: 1
@@ -470,9 +474,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The name branch protection requires for the Pages tests: it reports what both parts did (a
-  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
-  # unless both succeeded.
+  # The name branch protection requires for the Pages tests. It fails unless all parts succeeded
+  # because a skipped aggregate check would count as passing.
   pages:
     needs: [pages-part]
     if: always()
