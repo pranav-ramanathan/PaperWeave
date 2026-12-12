@@ -211,12 +211,9 @@ jobs:
       - if: steps.shards.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.shards.outputs.run == 'true'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.shards.outputs.run == 'true'
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.shards.outputs.run == 'true'
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       # Every spec, or only those the pull request's changes need (.github/test-areas.yml), each
       # shard taking its share of them.
       - if: steps.shards.outputs.run == 'true'
@@ -350,12 +347,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all'
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all'
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all'
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all'
         run: pnpm e2e --project=e2e --grep @a11y
         env:
@@ -394,12 +388,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
         env:
@@ -444,12 +435,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         # @extended: the slow typing cadence, the fidelity report's other fixtures and replayed
         # sessions, and the every-word click sweep on the fallback breaker. Each has its like in
@@ -515,12 +503,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts
         env:
@@ -590,14 +575,11 @@ jobs:
           cache: pnpm
       - if: steps.specs.outputs.any == 'true'
         run: pnpm install --frozen-lockfile
-      - if: steps.specs.outputs.any == 'true'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.specs.outputs.any == 'true'
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - id: tex
         if: steps.specs.outputs.any == 'true'
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       # Each run below starts its own servers (PAGES, VERSIONS and PAPERWEAVE_PDF_EDIT are read
       # when the web app is built). Once the setup is done, a run that fails does not stop the
       # next: the job reports every one.
