@@ -122,8 +122,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - if: steps.changes.outputs.sandbox != 'none'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.sandbox != 'none'
-        run: pnpm exec playwright install --with-deps chromium
+      # Group 2 runs the font and CSP tests that launch Chromium.
+      - if: steps.changes.outputs.sandbox != 'none' && matrix.group == 2
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changes.outputs.sandbox != 'none'
         uses: ./.github/actions/tex-image
@@ -212,7 +213,7 @@ jobs:
       - if: steps.shards.outputs.run == 'true'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.shards.outputs.run == 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.shards.outputs.run == 'true'
         uses: ./.github/actions/tex-image
@@ -351,7 +352,7 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.changes.outputs.e2e == 'all'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changes.outputs.e2e == 'all'
         uses: ./.github/actions/tex-image
@@ -395,7 +396,7 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         uses: ./.github/actions/tex-image
@@ -445,7 +446,7 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
@@ -515,7 +516,7 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
@@ -591,7 +592,7 @@ jobs:
       - if: steps.specs.outputs.any == 'true'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
       - if: steps.specs.outputs.any == 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - id: tex
         if: steps.specs.outputs.any == 'true'
