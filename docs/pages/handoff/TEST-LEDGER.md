@@ -1,0 +1,48 @@
+# Pages restart ledger · 12 December 2026
+
+Read [the round brief](FEEL-ROUND.md). Fetch main and check open PRs first.
+Main at this checkpoint is `579fec6b`. #580 and #581 landed, required checks
+passed and the paper showed no regression. The overlap notice was sent.
+
+## First task · fast feedback
+
+Fetch `pages/fast-feedback` at `2c81141e` (same tree as local `eaac9946`).
+Independent review cleared the five files. Run from that tree with Node 24.
+These commands need no browser, app server, database or TeX.
+
+```bash
+node scripts/pages/watch-check.ts apps/web/lib/pages/keys.fixture.ts apps/web/lib/pages/selection.ts
+pnpm exec vitest run apps/web/lib/pages/keys.test.ts scripts/pages/watch-check.test.ts --bail=1 --retry=0
+```
+
+Stop the watcher before the second command. Use Vitest watch for transitive
+imports. All 100 alternating broken and fixed saves gave the expected result.
+Median latency was 2.87 ms and p95 was 4.41 ms for the shared caret assertion.
+All 16 focused tests, type checks, lint and formatting passed. A save and undo
+during an async check reproduced a stale result on the earlier watcher.
+Keep real browser checks for selection, hit testing and page geometry.
+
+Next check for an exact-head paper run on slot B. Collect it if complete.
+Otherwise run it once when free. Compare all 17 scores with main. Open the
+speed PR ready with squash auto-merge, check required jobs, then verify and
+measure the merged main. Leave CI unchanged. Keep paper and logs private.
+
+## Next local checkpoints
+
+- Recorder `pages/recorder-fast` at `689cbd29`. Apply only that commit to
+  FEEL-CHECK, which has the missing spec. Run `pnpm e2e:recorder` with one
+  headless browser and no services. Five tests passed in 6.36 seconds and
+  failed against the old recorder.
+- FEEL-CHECK `pages/feel-check-review` at `354cfb65` matches tree of
+  `bfddc0c7`. Replay paired observations from `947c665b` against both scorers
+  for article, two-column and owner paper. Explain criteria 2, 7, 10 and 14
+  before generating a baseline. Check the new parts fixture separately.
+- QUIET-PAGE `pages/quiet-page` at `e4d4c37b`. Cite the 9 Dec 23:44 UTC
+  decision replacing D7.
+- CARET-UNDO `pages/caret-undo` at `a56562b1`. Check wrapped caret and undo.
+- PRINTED-INLINE `pages/printed-heading-pitch` at `d5b42987`. Check printed
+  text and spacing.
+
+Merge current main into each branch, measure and follow Part 6. Only one open
+PR may touch settled.ts. After these land, rerank flow-delta, list-x,
+printed-furniture, breaker-params and land-once from fresh scores.
