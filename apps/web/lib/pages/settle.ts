@@ -29,7 +29,7 @@
 import type { BlockLines, LineMap } from '@paperweave/latex';
 import { builds, type Heard, heardBuilds, onPdf } from '../pdfstate';
 import type { BuiltLine } from './anchors';
-import { asBuilt, carry, type End, type Here } from './carry';
+import { asBuilt, asBuiltHeadings, carry, type End, type Here, type HereHeading } from './carry';
 import {
   type FontKey,
   type Line,
@@ -133,6 +133,8 @@ export type Pin = { build: string; ends: End[]; lines?: BuiltLine[] };
 export type SettleHost<T> = {
   /** The text blocks as they are now, with their source. */
   here(): Here<T>[];
+  /** The headings and their exact source in the current file. */
+  headings?(): HereHeading<T>[];
   /** The file the view shows, as a build names it (null: any). */
   path(): string | null;
   /** The text block the caret is in, or null. */
@@ -158,6 +160,7 @@ export type SettleHost<T> = {
     build: string,
     held: boolean,
     proved: readonly Proved<T>[],
+    headings?: Set<T>,
   ): boolean | void;
   /** The page is settled on this build now (whether or not anything changed). */
   settledOn?(build: string): void;
@@ -301,8 +304,9 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     let proves: Proved<T>[] = [];
     if (m) {
       const blocks = host.here();
-      const carried = carry<T>(m.blocks, blocks, host.path());
-      proves = provedOf(m, carried, host.path());
+      const path = host.path();
+      const carried = carry<T>(m.blocks, blocks, path);
+      proves = provedOf(m, carried, path);
       const caret = host.caret();
       const holding =
         caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
@@ -324,7 +328,11 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
         if (node === holding) held = true;
         else changes.set(node, pin && { build, ...pin });
       }
-      told = host.built?.(asBuilt(m.blocks, blocks, host.path()), build, held, proves) === true;
+      const headings =
+        m.headings && path && host.headings
+          ? asBuiltHeadings(m.headings, host.headings(), carried, path)
+          : undefined;
+      told = host.built?.(asBuilt(m.blocks, blocks, path), build, held, proves, headings) === true;
     }
     // The layout reads what the build saw and how many lines it set, as well as the pins.
     // Laid out only for new pins, a map that pinned nothing new left the page as the layout before

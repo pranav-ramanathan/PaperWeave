@@ -19,12 +19,13 @@
 // (`data-state="covered"`), until it is seen again. The root says how many were found when it
 // last looked (`data-cover`; absent while it has not, or is not sure yet).
 import { type Bridge, fromSrc } from '@paperweave/bridge';
+import { blockHash } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { waitedTooLong } from '../../buildstatus';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
-import type { Here } from '../carry';
+import type { Here, HereHeading } from '../carry';
 import { type BlockSeen, type Hidden, hiddenRows, measure, whenToRead } from '../covered';
 import type { FeatureEnv, PagesFeature } from '../feature';
 import {
@@ -60,10 +61,10 @@ declare module '../view' {
   }
 }
 
-/** Headings have no line map entries. Remember their nodes when the build is of this text. */
+/** Remember the headings a current build saw, or the unchanged source a previous map identifies. */
 export function headingProof(built: WeakSet<PMNode>) {
   let proof: { build: string; nodes: Set<PMNode> } | null = null;
-  let mapped: { build: string; held: boolean } | null = null;
+  let mapped: { build: string; held: boolean; headings?: Set<PMNode> } | null = null;
   let shown = new Set<PMNode>();
   const show = (nodes: Set<PMNode>, held = false) => {
     if (shown === nodes) return false;
@@ -83,11 +84,11 @@ export function headingProof(built: WeakSet<PMNode>) {
     shown = kept;
     return changed;
   };
-  const promote = () =>
-    proof !== null &&
-    mapped !== null &&
-    proof.build === mapped.build &&
-    show(proof.nodes, mapped.held);
+  const confirmed = () => mapped && (proof?.build === mapped.build ? proof.nodes : mapped.headings);
+  const promote = () => {
+    const nodes = confirmed();
+    return !!nodes && show(nodes, mapped!.held);
+  };
   return {
     heard(doc: PMNode) {
       const latest = builds()?.latest;
@@ -99,11 +100,12 @@ export function headingProof(built: WeakSet<PMNode>) {
       });
       proof = { build: latest.id, nodes };
     },
-    map(build: string, held = false) {
-      if (mapped?.build === build && mapped.held === held) return promote();
-      mapped = { build, held };
+    map(build: string, held = false, headings?: Set<PMNode>) {
+      if (mapped?.build === build && mapped.held === held && mapped.headings === headings)
+        return promote();
+      mapped = { build, held, headings };
       // A held body pin can keep a heading both builds proved. A new heading waits for the pin.
-      return proof?.build === build ? promote() : show(new Set());
+      return confirmed() ? promote() : show(new Set());
     },
     promote,
   };
@@ -129,6 +131,7 @@ export const settle: PagesFeature = {
         headings.heard(view.state.doc);
         settling = settler<PMNode>({
           here: () => textBlocks(env.bridge, view.state.doc),
+          headings: () => headingBlocks(env.bridge, view.state.doc),
           path: () => env.source.path ?? null,
           caret: () => {
             const { $head } = view.state.selection;
@@ -137,7 +140,7 @@ export const settle: PagesFeature = {
           busy: () => view.composing,
           lastKey: env.lastKey,
           pins: env.pins,
-          built(blocks, build, held, proved) {
+          built(blocks, build, held, proved, fromMap) {
             let grew = false;
             const add = (node: PMNode) => {
               if (env.built.has(node)) return;
@@ -149,7 +152,7 @@ export const settle: PagesFeature = {
               const kind = node.type.name;
               if (kind !== 'paragraph' && kind !== 'list' && kind !== 'heading') add(node);
             });
-            const headingsChanged = headings.map(build, held);
+            const headingsChanged = headings.map(build, held, fromMap);
             const expired = env.setBuiltLines(build, proved);
             return grew || headingsChanged || expired;
           },
@@ -817,7 +820,7 @@ function goTo(view: EditorView, pos: number) {
 
 /**
  * The text blocks of the document with their source, as the bridge's model has them: what
- * settling carries a build's line map to (settle.ts, carry.ts). Headings are not in a line map.
+ * settling carries a build's prose pins to (settle.ts, carry.ts).
  */
 export function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
   const m = bridge.model;
@@ -834,6 +837,20 @@ export function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
         if (k < node.childCount)
           out.push({ node: node.child(k), text: body.text, pieces: item.pieces, start });
       });
+  });
+  return out;
+}
+
+/** The exact source of the headings whose nodes the current file shows. */
+function headingBlocks(bridge: Bridge, doc: PMNode): HereHeading<PMNode>[] {
+  const { blocks, phantom } = bridge.model;
+  const out: HereHeading<PMNode>[] = [];
+  blocks.forEach(({ body, start }, i) => {
+    if (body.kind !== 'heading') return;
+    const child = phantom && i >= phantom.index ? i + 1 : i;
+    if (child >= doc.childCount) return;
+    const node = doc.child(child);
+    if (node.type.name === 'heading') out.push({ node, from: start, hash: blockHash(body.text) });
   });
   return out;
 }

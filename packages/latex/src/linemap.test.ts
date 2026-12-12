@@ -84,6 +84,21 @@ function map(src: string, lines: Line[]) {
 const end = (src: string, word: string) => src.indexOf(word) + word.length;
 const start = (src: string, word: string) => src.indexOf(word);
 
+test('record exact heading source beside the prose line map', () => {
+  const title = '\\section[Short title]{A complete title}';
+  const src = `% Comment before the heading.
+${title}
+
+Next para here.
+`;
+  const result = map(src, [{ y: 140, box: 4, words: [w('Next', 4), w('para', 4), w('here.', 4)] }]);
+  expect(result.headings).toEqual([
+    { file: 'main.tex', from: src.indexOf(title), hash: blockHash(title) },
+  ]);
+  expect(result.blocks).toHaveLength(1);
+  expect(result.blocks[0]).toMatchObject({ kind: 'para', from: src.indexOf('Next') });
+});
+
 describe('a plain paragraph', () => {
   // Typed on lines 1 and 2, ended by the blank line 3; then another paragraph on line 4.
   const SRC = 'Alpha beta gamma delta\nepsilon zeta eta theta.\n\nNext para here.\n';

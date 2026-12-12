@@ -3,13 +3,13 @@
 // keys and edits can arrive, with what the status then says (honest.ts; its own cases are in
 // honest.test.ts).
 import { schema } from '@paperweave/bridge';
-import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
+import { blockHash, lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
-import { carry, contentOffset, type Here, printedSpan } from './carry';
+import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
 import {
@@ -598,6 +598,47 @@ describe('the headings a build saw', () => {
     expect(proof.map('b2')).toBe(true);
     expect(built.has(existing)).toBe(true);
     expect(built.has(inserted)).toBe(true);
+  });
+
+  test('reopening after a failed build keeps only the headings identified by the last good map', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const existing = heading('Existing heading');
+    const inserted = heading('Inserted heading');
+    const duplicate = heading('Existing heading');
+    const title = blockHash('\\section{Existing heading}');
+    const added = blockHash('\\section{Inserted heading}');
+    const body = carry(MAP.blocks, here(SRC), 'main.tex').map((c) => ({ ...c, from: c.from + 3 }));
+    const from = MAP.blocks[1].from - 10;
+    const archived = [
+      { file: 'main.tex', from, hash: title },
+      { file: 'other.tex', from, hash: added },
+    ];
+    const now = [
+      { node: existing, from: from + 3, hash: title },
+      { node: inserted, from: from + 4, hash: added },
+    ];
+    const good = build('b1', { stale: true });
+    heardBuilds(heard(build('b2', { status: 'failed', hasPdf: false }), good));
+    proof.heard(doc(existing, inserted));
+    expect(proof.map('b1')).toBe(false);
+    expect(proof.map('b1', false, asBuiltHeadings(archived, now, body, 'main.tex'))).toBe(true);
+    expect(built.has(existing)).toBe(true);
+    expect(built.has(inserted)).toBe(false);
+
+    const withDuplicate = [...now, { node: duplicate, from: from + 5, hash: title }];
+    expect(asBuiltHeadings(archived, withDuplicate, body, 'main.tex')).toEqual(new Set());
+    expect(asBuiltHeadings([...archived, archived[0]], now, body, 'main.tex')).toEqual(new Set());
+    expect(
+      asBuiltHeadings(archived, [{ ...now[0], from: body[1].from + 1 }], body, 'main.tex'),
+    ).toEqual(new Set());
+    const shifted = [{ ...now[0], from: now[0].from + 1 }];
+    expect(asBuiltHeadings(archived, shifted, body, 'main.tex')).toEqual(new Set());
+    const crossed = [body[0], { ...body[1], from: now[0].from - 1 }];
+    expect(asBuiltHeadings(archived, now, crossed, 'main.tex')).toEqual(new Set());
+    expect(asBuiltHeadings(archived, now, [], 'main.tex')).toEqual(new Set());
+    expect(asBuiltHeadings(archived, now, body, null)).toBeUndefined();
   });
 
   test('a current poll waits for the held body pin before confirming its heading', () => {
