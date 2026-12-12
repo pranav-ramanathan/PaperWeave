@@ -375,7 +375,7 @@ export function paginateSettled(
     });
     return { end: bottom, waitingEnd, overlapsFloat, goal: f.goal + f.shrink, foot: f };
   };
-  type RejoinLimit = { bottom: number; whole?: boolean };
+  type RejoinLimit = { bottom: number; whole?: boolean; fitWaiting?: boolean };
   const withinBudget = (
     { end, goal }: { end: number; goal: number },
     slice: number,
@@ -655,15 +655,21 @@ export function paginateSettled(
           // Keep the rows through the first legal break, including both lines a heading keeps
           // with the next paragraph. Check their notes and the same float limit as the page
           // builder before setting any of them.
-          const rows: Rows = [];
-          for (let w = i; w < back.b; w++)
-            for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
+          const rows: Rows = back.fitted?.rows ?? [];
+          if (!back.fitted)
+            for (let w = i; w < back.b; w++)
+              for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
           const end = rejoinEnd(rows, back.b);
-          const position: RowPosition = (w, r) => (w === back.b && r === 0 ? back : undefined);
-          if (withinBudget(goalWith(rows, empty ? 0 : y, position), k, { bottom })) {
-            for (const [block, row] of rows) {
-              stack(block, row, block === back.b && row === 0 ? back.top : undefined);
-            }
+          const position: RowPosition = (w, r, i) =>
+            w === back.b && r === 0 ? back : back.fitted?.offsets?.[i];
+          const trial = goalWith(rows, empty ? 0 : y, position);
+          if (trial.foot.inserts < INF_PENALTY && withinBudget(trial, k, { bottom })) {
+            rows.forEach(([block, row], i) => {
+              const at = position(block, row, i);
+              stack(block, row, at?.top, at?.room);
+            });
+            // The fitted heading establishes the body's grid below the restored head space.
+            if (back.fitted) slice.keepHeadSpace = false;
             resume = end;
             break;
           }
@@ -718,7 +724,7 @@ export function paginateSettled(
     turn?: { before: PendingRows; start: [number, number]; head: number },
   ) => {
     const checkFloats = limit !== undefined && done.length > 0;
-    if (!limit?.whole && !checkFloats && !(flowed && hasNotes)) return true;
+    if (!limit?.whole && !limit?.fitWaiting && !checkFloats && !(flowed && hasNotes)) return true;
     const future = new Map(later);
     let budget: Budget = { slice: k, foot, empty, later: future };
     let used = empty ? 0 : y;
@@ -731,7 +737,7 @@ export function paginateSettled(
       if (turn?.before.rows.length) {
         const { rows, offsets } = turn.before;
         const trial = goalWith(rows, used, (_w, _r, i) => offsets?.[i], budget);
-        if (trial.end > trial.goal + FIT) return false;
+        if (trial.foot.inserts >= INF_PENALTY || trial.end > trial.goal + FIT) return false;
         budget.foot = trial.foot;
       }
       advance(to.slice, turn?.start ?? [b, line], turn?.head ?? openHead(to.slice));
@@ -741,8 +747,8 @@ export function paginateSettled(
     for (;;) {
       const rows = [...waiting.rows];
       const end = rejoinEnd(rows, b, at, line, budget.slice);
-      if (limit?.whole && end[0] === b && penaltyAt(flowing, ...end, rules) >= INF_PENALTY)
-        return false;
+      const strict = limit?.whole || limit?.fitWaiting;
+      if (strict && end[0] === b && penaltyAt(flowing, ...end, rules) >= INF_PENALTY) return false;
       const position: RowPosition = (w, r, i) => {
         if (i < waiting.rows.length) return waiting.offsets?.[i];
         const a = w === b ? at[r] : null;
@@ -754,7 +760,7 @@ export function paginateSettled(
       });
       // The waiting rows still flow above the builder's boundary. The rows that follow can be
       // pinned below a float if their actual positions leave room for the notes.
-      if (trial.overlapsFloat) return false;
+      if (trial.foot.inserts >= INF_PENALTY || trial.overlapsFloat) return false;
       if (
         limit &&
         limit.bottom < height(budget.slice) &&
@@ -767,7 +773,7 @@ export function paginateSettled(
       const printedGoal = printedNoteGoal(trial.foot, budget.slice);
       if (printedGoal !== undefined) {
         if (trial.end > printedGoal + FIT) return false;
-      } else if (!withinBudget(trial, budget.slice, { allowOverfull: !limit?.whole })) return false;
+      } else if (!withinBudget(trial, budget.slice, { allowOverfull: !strict })) return false;
       if (end[0] !== b || !(hasNotes || checkFloats)) return true;
       line = end[1];
       budget.foot = trial.foot;
@@ -916,7 +922,7 @@ export function paginateSettled(
           waiting.offsets = [{ top: Math.max(head, first) }];
         } else if (fits(rows, room)) waiting = fit(rows, head, to.top, after, true);
         else return false;
-      } else if (over(rows, b, to)) {
+      } else if (limit?.fitWaiting || over(rows, b, to)) {
         if (!fits(rows, to.top - used)) return false;
         waiting = fit(rows, used, to.top, after, empty);
       }
@@ -1000,7 +1006,7 @@ export function paginateSettled(
    * A block the build proved, set out of step a whole number of lines from where the build set
    * its first row (`rejoins`): there, its row's top on the slice being filled.
    */
-  type Snap = { b: number; top: number };
+  type Snap = { b: number; top: number; fitted?: PendingRows };
   /**
    * Where the walk, out of step, is in step again from block `i` on (`flow`): at the first block
    * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
@@ -1046,21 +1052,53 @@ export function paginateSettled(
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
     // Where the page builder would set its first row: under what waits, as it is.
-    const under = set + tall(rows, empty) + (rows.length || !empty ? (blocks[j].space ?? 0) : 0);
-    if (slice.keepHeadSpace && under > a.top + FIT) return -1;
+    const waitingEnd = set + tall(rows, empty);
+    const after = rows.length || !empty ? (blocks[j].space ?? 0) : 0;
+    const under = waitingEnd + after;
+    // The carried row and the restored paragraph space are already above what waits. A
+    // waiting heading can use the build's room when only its glue has to give.
+    const onlyHeadings =
+      slice.keepHeadSpace &&
+      wait.some((w) => blocks[w].kind === 'heading') &&
+      wait.every((w) => blocks[w].kind === 'heading' || outOfFlow(w));
+    const fitWaiting = slice.keepHeadSpace && under > a.top + FIT;
+    if (fitWaiting && !onlyHeadings) return -1;
     // Keep the change on this slice separate from the counts that may have caused a carry.
     const local = { seen: false, complete: true, delta: 0 };
     const earlier = { seen: false, complete: true, delta: 0 };
+    let localDirection = 0;
+    let mixedLocal = false;
     for (let t = start; t < i; t++) {
       const { changed, built } = blocks[t];
       if (!changed) continue;
-      const count = places[t].slice === k ? local : earlier;
+      const onSlice = places[t].slice === k;
+      const count = onSlice ? local : earlier;
       count.seen = true;
       const delta = built === undefined ? undefined : rowsOf(blocks[t]) - built;
+      if (onSlice && delta) {
+        const sign = Math.sign(delta);
+        if (localDirection && localDirection !== sign) mixedLocal = true;
+        localDirection = sign;
+      }
       if (delta === undefined || (delta !== 0 && rowHeight(blocks[t], rules) !== rules.leading))
         count.complete = false;
       else count.delta += delta;
     }
+    if (
+      onlyHeadings &&
+      local.delta &&
+      local.complete &&
+      !mixedLocal &&
+      earlier.seen &&
+      earlier.complete
+    ) {
+      // If the carried column's heading needs a fit, fit it against the moved body row. The
+      // difference between the live paragraph and the build then stays a whole number of rows.
+      const top = a.top + local.delta * rules.leading;
+      if (waitingEnd > top + FIT && fits(rows, top - set))
+        return { b: j, top, fitted: fit(rows, set, top, after, empty) };
+    }
+    if (fitWaiting && (!local.complete || localDirection)) return -1;
     // After a proved carry, the rows actually set above the candidate give the distance from the
     // old pin. With unknown counts or restored head space the usual flow and fit decide.
     const countedHere =
@@ -1100,7 +1138,7 @@ export function paginateSettled(
       last = t;
     }
     if (known && a.top - under - short >= rules.leading / 2 - FIT) return -1;
-    return between(wait, j, 0, a, { bottom }) ? j : -1;
+    return between(wait, j, 0, a, { bottom, fitWaiting }) ? j : -1;
   };
   while (b < n) {
     // A float is where the build set it, whatever the walk is doing around it.

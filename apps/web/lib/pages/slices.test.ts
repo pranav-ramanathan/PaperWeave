@@ -103,6 +103,27 @@ function paper(n: number, seed: number, f: Frame): Block[] {
 
 const rules = { leading: ARTICLE.lineH, club: 150, widow: 150 };
 
+test('a shifted paragraph keeps its starting position when its continuation rejoins the build', () => {
+  const step = 10;
+  const frame = { ...ARTICLE, cols: 2, colH: 100, lineH: step };
+  const rows = (slice: number, top: number, count: number) =>
+    Array.from({ length: count }, (_, row) => ({ slice, top: top + row * step }));
+  const blocks: Block[] = [
+    { id: 'edited', kind: 'text', lines: 3, built: 2, changed: true },
+    {
+      id: 'continued',
+      kind: 'text',
+      lines: 8,
+      space: 0,
+      at: [...rows(0, 27, 6), ...rows(1, 0, 2)],
+    },
+  ];
+  const { blocks: placed, pag } = place(blocks, { ...rules, leading: step }, frame);
+  expect(pag.places[1]).toMatchObject({ slice: 0, set: 37, fixed: 6 });
+  expect(rowBox(placed[1], 0, step, frame)).toMatchObject({ slice: 0, y: target(0, frame).y + 37 });
+  expect(rowBox(placed[1], 6, step, frame)).toMatchObject({ slice: 1, y: target(1, frame).y });
+});
+
 test('a paragraph split into the second column starts below the spanning title', () => {
   const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
   const room = 4 * f.lineH;
