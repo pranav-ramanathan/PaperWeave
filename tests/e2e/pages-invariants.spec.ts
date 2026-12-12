@@ -35,14 +35,17 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 // INVARIANTS_BUSY=3: three busy loops on the machine while the sessions run (CPU load, as two
 // agents had when keys of a quick run went missing). INVARIANTS_THROTTLE=4 slows the page's own
 // CPU (pages-invariants.ts).
-const busy: ChildProcess[] = [];
-test.beforeAll(() => {
-  for (let i = 0; i < (Number(process.env.INVARIANTS_BUSY) || 0); i++)
-    busy.push(spawn(process.execPath, ['-e', 'for (;;);'], { stdio: 'ignore' }));
-});
-test.afterAll(() => {
-  for (const p of busy.splice(0)) p.kill('SIGKILL');
-});
+const load = Number(process.env.INVARIANTS_BUSY) || 0;
+if (load > 0) {
+  const busy: ChildProcess[] = [];
+  test.beforeAll(() => {
+    for (let i = 0; i < load; i++)
+      busy.push(spawn(process.execPath, ['-e', 'for (;;);'], { stdio: 'ignore' }));
+  });
+  test.afterAll(() => {
+    for (const p of busy.splice(0)) p.kill('SIGKILL');
+  });
+}
 
 /** A session's length: 30 to 80 steps, by its seed (the same in both modes). */
 const lengthOf = (seed: number) => 30 + (seed % 51);
