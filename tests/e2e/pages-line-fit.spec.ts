@@ -16,12 +16,24 @@
 // may shrink to 44% of themselves (`\spaceskip`), so that TeX sets some lines tighter than the
 // page lets a space go: as TeX does with microtype, whose glyphs are narrower than the page's.
 // Runs only where the web server was started with PAGES=1.
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
-import { atRest, choosePages, clickAfter, person, run, signIn, typingSaved } from './helpers';
+import type { LineMap } from '../../packages/latex/src/linemap';
+import { readZip, writeZip } from '../../packages/server/src/archive';
+import { hidden, overlaps } from '../../scripts/pages/feel/frames';
+import { installRecorder, type RecorderApi } from '../../scripts/pages/feel/record';
+import {
+  atRest,
+  choosePages,
+  clickAfter,
+  person,
+  run,
+  savedBytes,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -58,7 +70,7 @@ const PARAGRAPHS = [
     'high, the samples few, and the offices far from the field.',
 ];
 
-function paper() {
+function paper(paragraphs = PARAGRAPHS) {
   return [
     '\\documentclass[10pt,twocolumn]{article}',
     '\\usepackage{times}',
@@ -69,13 +81,20 @@ function paper() {
     '\\begin{document}',
     '\\section{Field reports}',
     '',
-    ...PARAGRAPHS.flatMap((p) => [p, '']),
+    ...paragraphs.flatMap((p) => [p, '']),
     '\\end{document}',
     '',
   ].join('\n');
 }
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+
+async function exported(page: Page): Promise<string> {
+  const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+  expect(res.status()).toBe(200);
+  const { entries } = await readZip(new Uint8Array(await res.body()));
+  return Buffer.from(entries.find((entry) => entry.path === 'main.tex')!.bytes).toString();
+}
 
 /** The newest build has finished and succeeded (a build after `after`, if given). */
 async function built(page: Page, after = '') {
@@ -97,11 +116,11 @@ async function built(page: Page, after = '') {
   return id;
 }
 
-async function openPaper(p: Page, email: string) {
+async function openPaper(p: Page, email: string, source = paper()) {
   await p.goto('/sign-in');
   await signIn(p, email);
   const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Line fit ${run}.zip`);
-  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(paper()) }]));
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(source) }]));
   await importZip(p, zip);
   await p.getByRole('link', { name: 'main.tex' }).first().click();
   await expect(p.getByRole('region', { name: 'Editor for main.tex' })).toBeVisible({
@@ -269,6 +288,181 @@ test('the lines a build lands keep word spaces between two thirds and twice the 
   expect(badSpaces(landed), 'word spaces after the build landed').toEqual([]);
   expect(notFilled(landed), 'lines after the build landed').toEqual([]);
   expect(pastColumn(landed), 'lines after the build landed').toEqual([]);
+});
+
+/** Read actual glyph rectangles and compare their rows with the height the page allocated. */
+const drawing = (block: Locator) =>
+  block.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const css = getComputedStyle(el);
+    const lineHeight = parseFloat(css.lineHeight);
+    const spaceBefore = parseFloat(css.paddingTop) - Math.min(0, parseFloat(css.marginTop));
+    const range = document.createRange();
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const rows: number[] = [];
+    const fragments = [];
+    let text = '';
+    for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
+      for (let i = 0; i < node.length; i++) {
+        const char = node.data[i];
+        if (/[\s\u200b\u2060\u00ad]/.test(char)) continue;
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        for (const rect of range.getClientRects()) {
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          text += char;
+          if (!rows.some((top) => Math.abs(top - rect.top) < lineHeight / 2)) rows.push(rect.top);
+          const hit = document.elementFromPoint(
+            (rect.left + rect.right) / 2,
+            (rect.top + rect.bottom) / 2,
+          );
+          fragments.push({
+            hit: el.contains(hit),
+            past: rect.right - box.right,
+          });
+        }
+      }
+    }
+    return {
+      text,
+      fragments,
+      drawn: rows.length,
+      reserved: (parseFloat(css.height) - spaceBefore) / lineHeight,
+    };
+  });
+
+test('an unpinned line with a wide raw command keeps its wrapped text clear of the next paragraph', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const { page, email } = await person(browser, 'pages-line-fit-raw');
+  const raw = '\\foundryarchiveclassificationid{}';
+  const target = `Here ${raw} ends.`;
+  const sentinel = 'Sentinel remains separate.';
+  const source = paper([target, sentinel, ...PARAGRAPHS]).replace(
+    '\\begin{document}',
+    '\\newcommand{\\foundryarchiveclassificationid}{Q}\n\\begin{document}',
+  );
+  const from = source.indexOf(target);
+  // An unproved paragraph has no usable line ends or printed command runs. All the other
+  // paragraphs keep their actual map, including the one that must stay visible below this one.
+  await page.route('**/projects/*/builds/*/lines', async (route) => {
+    const response = await route.fetch();
+    if (response.status() !== 200) return route.fulfill({ response });
+    const map = (await response.json()) as LineMap;
+    const blocks = map.blocks.map((block) =>
+      block.file === 'main.tex' && block.from === from
+        ? { ...block, lines: [], confidence: 'partial', why: 'a line end is not proven' }
+        : block,
+    );
+    return route.fulfill({ response, json: { ...map, blocks } });
+  });
+  await openPaper(page, email, source);
+  const address = page.url();
+
+  for (const breaker of ['first-fit', 'tex']) {
+    const url = new URL(address);
+    url.searchParams.set('breaker', breaker);
+    await page.goto(url.toString());
+    await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 180_000 });
+    await atRest(page);
+    await expect(page.locator(`${VIEW} .pg-root`)).toHaveAttribute('data-breaker', breaker);
+    const first = page.locator(`${GALLEY} > p`).filter({ hasText: target });
+    const next = page.locator(`${GALLEY} > p`).filter({ hasText: sentinel });
+    await expect(first.locator('.pw-raw_inline.pw-c-source')).toHaveText(raw);
+    await expect(first).not.toHaveAttribute('data-pinned', '');
+    await expect(first).not.toHaveClass(/\bpg-set\b/);
+    await expect(next).toHaveAttribute('data-pinned', '');
+    await first.scrollIntoViewIfNeeded();
+    await expect(next).toBeInViewport();
+    const [body, after] = await Promise.all([drawing(first), drawing(next)]);
+    expect(body.text, `${breaker}: full raw paragraph painted`).toBe(target.replace(/\s/g, ''));
+    expect(after.text, `${breaker}: full following paragraph painted`).toBe(
+      sentinel.replace(/\s/g, ''),
+    );
+    expect(body.drawn).toBeGreaterThan(1);
+    expect(body.reserved, `${breaker}: all painted rows reserved`).toBeCloseTo(body.drawn, 2);
+    expect(after.reserved).toBeCloseTo(after.drawn, 2);
+    expect([...body.fragments, ...after.fragments].every((r) => r.hit)).toBe(true);
+    expect(Math.max(...body.fragments.map((r) => r.past))).toBeLessThanOrEqual(1 / 64);
+
+    // Range rectangles include the face's full ascent and descent. The feel check compares
+    // the ink bands of the painted rows, which can be clear even when those rectangles meet.
+    await page.evaluate(installRecorder);
+    const pair = await first.evaluate((p) => {
+      const target = [...p.parentElement!.children].indexOf(p);
+      const recorder = (window as unknown as { __feel: RecorderApi }).__feel;
+      const frame = recorder.snapshot('raw command and its successor');
+      return {
+        ...frame,
+        rows: frame.rows.filter((row) => row.block === target || row.block === target + 1),
+      };
+    });
+    expect(new Set(pair.rows.map((row) => row.block)).size).toBe(2);
+    expect(overlaps(pair), `${breaker}: the two paragraphs’ ink bands do not overlap`).toEqual([]);
+    expect(hidden(pair), `${breaker}: no painted rows are hidden`).toEqual([]);
+  }
+  await savedBytes(page, source, () => exported(page), { within: 30_000 });
+});
+
+test('Backspace at a paragraph start keeps the preceding paragraph’s lines above the join', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const { page, email } = await person(browser, 'pages-line-fit-join');
+  const [before, right] = [PARAGRAPHS[0], PARAGRAPHS[4]];
+  const source = paper([before, right, ...PARAGRAPHS.filter((p) => p !== before && p !== right)]);
+  // Give the joined paragraph one stable look and the live breaker before and after the key.
+  await page.route('**/projects/*/builds/*/lines', (route) =>
+    route.fulfill({ status: 404, json: { error: 'This build has no line map.' } }),
+  );
+  await openPaper(page, email, source);
+  await page.route('**/projects/*/builds', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.fallback(),
+  );
+  await page.evaluate(installRecorder);
+  const next = page.locator(`${GALLEY} > p`).filter({ hasText: right });
+  await expect(next).toHaveCount(1);
+  await clickAfter(page, GALLEY, 'Two');
+  await page.keyboard.press('Home');
+  await expect
+    .poll(() =>
+      next.evaluate((p) => {
+        const sel = getSelection();
+        if (!sel?.isCollapsed || !p.contains(sel.focusNode)) return null;
+        const range = sel.getRangeAt(0).cloneRange();
+        range.setStart(p, 0);
+        return range.toString();
+      }),
+    )
+    .toBe('');
+
+  const preceding = () =>
+    page.evaluate(
+      ({ galley, start }) => {
+        const paragraphs = [...document.querySelector(galley)!.children];
+        const block = paragraphs.findIndex((p) => p.textContent?.startsWith(start));
+        const recorder = (window as unknown as { __feel: RecorderApi }).__feel;
+        return recorder
+          .snapshot('paragraph join')
+          .rows.filter((row) => row.block === block)
+          .map(({ text, sheet, left, base }) => ({ text, sheet, left, base }));
+      },
+      { galley: GALLEY, start: 'The first field office' },
+    );
+  const above = (await preceding()).slice(0, -1);
+  expect(above.length).toBeGreaterThan(2);
+  await page.keyboard.press('Backspace');
+  expect((await preceding()).slice(0, above.length)).toEqual(above);
+  const want = source.replace(`${before}\n\n${right}`, `${before}${right}`);
+  await savedBytes(page, want, () => exported(page), { within: 30_000 });
+
+  // Leaving the joined paragraph lets TeX choose new breaks for all of it. The fixture only
+  // exercises freezing if an unrestricted break changes one of the lines we compared.
+  await clickAfter(page, GALLEY, 'Field reports');
+  await expect
+    .poll(async () => (await preceding()).slice(0, above.length).map((line) => line.text))
+    .not.toEqual(above.map((line) => line.text));
 });
 
 test('a line drawn with narrowed letters: a click and the arrow keys put the caret between the letters drawn there, and its ligatures are one glyph', async ({
