@@ -39,7 +39,7 @@ import {
   whenToRead,
 } from '../covered';
 import type { FeatureEnv, PagesFeature } from '../feature';
-import { type DrawingPins, historyPins, keepUnchangedPins } from '../history-pins';
+import { cropPositions, type DrawingPins, historyPins, keepUnchangedPins } from '../history-pins';
 import {
   lookNow,
   onLook,
@@ -58,6 +58,7 @@ import {
 } from '../honest';
 import { printedName, refName } from '../nodes/hard';
 import { envOf, isHard } from '../nodes/hardview';
+import { paperFeed } from '../paper';
 import { type Proved, settler } from '../settle';
 import { PX } from '../sheets';
 import { target } from '../slices';
@@ -128,6 +129,7 @@ export const settle: PagesFeature = {
   name: 'settle',
   mount(env) {
     const { root, source } = env;
+    const feed = paperFeed(env.opts.feed ?? null, source.ytext, env.opts.path ?? 'main.tex');
     const history = historyPins();
     const inHistory = () => source.undo.undoing || source.undo.redoing;
     type Provisional = { doc: PMNode; drawing: DrawingPins };
@@ -257,8 +259,17 @@ export const settle: PagesFeature = {
             applied.build === lookNow().build &&
             pdfNow() === 'current'
           ) {
-            if (applied.proved && remembered !== applied.build) {
-              history.remember(source.ytext.toString(), applied.doc, env);
+            const pictures = feed?.current();
+            if (
+              applied.proved &&
+              remembered !== applied.build &&
+              (!feed || pictures?.build === applied.build)
+            ) {
+              history.remember(source.ytext.toString(), applied.doc, {
+                pins: env.pins,
+                built: env.built,
+                crops: pictures ? cropPositions(pictures.rects) : undefined,
+              });
               remembered = applied.build;
             }
             redraw();

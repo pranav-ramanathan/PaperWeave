@@ -97,6 +97,10 @@
   word-break: normal;
   hyphens: manual;
 }
+/* Keep the first block's margin inside the galley so click coordinates use the sheet's origin. */
+.pg-root:not([data-reading]) .pg-galley {
+  display: flow-root;
+}
 /* The editor's style sheet turns ligatures off; TeX sets them, and the canvas that measures the
    lines does too, so here they are on again (a line measured with "fl" as one glyph and drawn as
    two is wider than its column). */

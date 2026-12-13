@@ -32,6 +32,7 @@ export const hard: PagesFeature = {
       run: source.run,
       say: source.say,
       feed: paperFeed(opts.feed ?? null, source.ytext, opts.path ?? 'main.tex'),
+      historyCrop: env.historyCrop,
       path: opts.path ?? 'main.tex',
       doc: () => env.view().state.doc,
       lineH: f.lineH,

@@ -156,6 +156,7 @@ export type HardEnv = {
   say?(message: string): void;
   /** Where the pictures come from; null where there is no paper to ask (a test page). */
   feed: HardFeed | null;
+  historyCrop?(node: PMNode, rect: Rect): Pick<Rect, 'page' | 'x' | 'y'> | undefined;
   /** The file the view shows, as the build names it. */
   path: string;
   /** The document now. */
@@ -254,7 +255,7 @@ const CSS = `
 `;
 
 /** The blocks that print the reference list (P52). */
-const REFERENCES = /^(?:bibliography|printbibliography)$/;
+export const isReferenceList = (what: string) => /^(?:bibliography|printbibliography)$/.test(what);
 
 /** "a theorem", "an align", "the maketitle": how the status names a block of a kind. */
 const article = (what: string) => (/^[aeiou]/i.test(what) ? `an ${what}` : `a ${what}`);
@@ -727,13 +728,18 @@ export function createHard(env: HardEnv): Hards {
     const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
     const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     const what = envOfNode(node);
+    const restored =
+      one && open?.node !== node && r.hash === hashOf(node)
+        ? env.historyCrop?.(node, r)
+        : undefined;
+    const at = restored ?? r;
     return {
       kind: 'box',
       height: height(node),
       preserveHeight: true,
       ...(span > 1 ? { span } : {}),
       ...(isFigure(what) || isTable(what) ? { float: true } : {}),
-      ...(one ? { at: { page: r.page, x: r.x, y: r.y } } : {}),
+      ...(one ? { at: { page: at.page, x: at.x, y: at.y } } : {}),
     };
   };
   /** Its name where the PDF's text is not to be had: its caption, or the title, or what it is. */
@@ -1154,7 +1160,7 @@ export function createHard(env: HardEnv): Hards {
         offset: (r: Rect) =>
           Math.max(0, Math.min(env.colW - r.w * PX, Math.round(r.x * PX - env.x0))),
         // The reference list is drawn as the PDF prints it, each entry a link to its record.
-        ...(b && doc && REFERENCES.test(kind)
+        ...(b && doc && isReferenceList(kind)
           ? {
               list: (pieces: readonly Rect[]) => listOf(b, doc, pieces),
               entry: (i: number) => hrefOf(b.files, b.build, i),

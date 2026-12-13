@@ -1,7 +1,8 @@
 import { schema } from '@paperweave/bridge';
 import { EditorState } from '@tiptap/pm/state';
 import { expect, test } from 'vitest';
-import { historyPins, keepUnchangedPins } from './history-pins';
+import type { Rect } from './crops';
+import { cropPositions, historyPins, keepUnchangedPins, restoredCrop } from './history-pins';
 import type { Pin } from './settle';
 
 const docOf = (...text: string[]) =>
@@ -67,4 +68,35 @@ test('typing below a restored paragraph drops only the changed paragraph’s pro
   expect(drawing.pins.has(later)).toBe(false);
   expect(drawing.built.has(later)).toBe(false);
   expect(drawing.pins.has(tr.doc.child(1))).toBe(false);
+});
+
+test('undo places a source-matching crop below the restored rows', () => {
+  const old: Rect = {
+    file: 'main.tex',
+    from: 50,
+    to: 100,
+    hash: 'verbatim-source',
+    env: 'verbatim',
+    n: 0,
+    page: 1,
+    x: 300,
+    y: 660,
+    w: 220,
+    h: 18,
+  };
+  const live = { ...old, from: 65, to: 115, y: 610 };
+  const history = historyPins();
+  const doc = docOf('Restored paragraph.');
+  history.remember('original', doc, {
+    pins: new WeakMap([[doc.child(0), pin]]),
+    built: new WeakSet([doc.child(0)]),
+    crops: cropPositions([old]),
+  });
+  const crops = history.restore('original', doc)?.crops;
+
+  expect(restoredCrop(crops, live)?.y).toBe(660);
+  expect(live.y).toBe(610);
+  expect(restoredCrop(crops, { ...live, hash: 'different' })).toBeUndefined();
+  expect(restoredCrop(crops, { ...live, h: 20 })).toBeUndefined();
+  expect(restoredCrop(cropPositions([old, { ...old, y: 100 }]), live)).toBeUndefined();
 });

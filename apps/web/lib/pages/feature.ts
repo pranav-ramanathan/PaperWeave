@@ -28,6 +28,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Plugin, Transaction } from '@tiptap/pm/state';
 import type { Mapping } from '@tiptap/pm/transform';
 import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
+import type { Rect } from './crops';
 import type { AtomSaid } from './erase';
 import type { DrawingPins } from './history-pins';
 import type { KeyLayout } from './keys';
@@ -77,6 +78,7 @@ export type FeatureEnv = {
   built: WeakSet<PMNode>;
   /** Use previously proved positions to draw a restored document while its build catches up. */
   drawHistory(pins?: DrawingPins): void;
+  historyCrop(node: PMNode, rect: Rect): Pick<Rect, 'page' | 'x' | 'y'> | undefined;
   /** Record the lines proved by this build. True when carried counts in the layout expired. */
   setBuiltLines(build: string, proved: readonly Proved<PMNode>[]): boolean;
   /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */

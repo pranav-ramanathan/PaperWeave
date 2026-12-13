@@ -451,6 +451,91 @@ test('undo restores proved line positions while the next line map is pending', a
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', edited);
 });
 
+test('undo keeps an unchanged verbatim crop below restored text while the new map is held', async ({
+  browser,
+}) => {
+  test.setTimeout(480_000);
+  const { page, email } = await person(browser, 'pages-undo-crop');
+  await gateLines(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+
+  const lead = 'This opening remains.';
+  const padding = ` ${prose(14, 75)} End of padding.`;
+  const crop = '\\begin{verbatim}\nfirst example\nsecond example\n\\end{verbatim}';
+  const source = article()
+    .replace(prose(14, 75), lead + padding)
+    .replace('Quince.\n\n', `Quince.\n\n${crop}\n\n`);
+  await openPaper(page, 'Undo next to a crop', source);
+  const initial = await nextBuild(page, null);
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  await settleOn(page, initial);
+  await atRest(page);
+
+  const picture = page.locator(`${GALLEY} .pg-hard-wrap[data-crop="verbatim"] canvas`);
+  const paragraph = page.locator(`${GALLEY} p`).filter({ hasText: 'Quince.' });
+  const boxes = () =>
+    paragraph.evaluate((p) => {
+      const galley = p.closest('.pg-galley')!;
+      const top = galley.getBoundingClientRect().top;
+      const wrap = galley.querySelector('.pg-hard-wrap[data-crop="verbatim"]')!;
+      const canvas = wrap.querySelector('canvas')!.getBoundingClientRect();
+      const last = [...p.querySelectorAll('[data-line]')].at(-1)!;
+      const ink = document.createRange();
+      ink.selectNodeContents(last);
+      const line = ink.getBoundingClientRect();
+      return {
+        wrapTop: wrap.getBoundingClientRect().top - top,
+        cropTop: canvas.top - top,
+        lineTop: line.top - top,
+        lineBottom: line.bottom - top,
+      };
+    });
+  await expect(picture).toBeVisible();
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  const before = await boxes();
+  expect(before.wrapTop).toBeGreaterThanOrEqual(before.lineBottom);
+  expect(before.cropTop).toBeGreaterThanOrEqual(before.lineBottom);
+
+  await clickAfter(page, GALLEY, lead);
+  const end = await pointAfter(page, GALLEY, 'End of padding.');
+  await page.keyboard.down('Shift');
+  try {
+    await page.mouse.click(end.x, end.y);
+  } finally {
+    await page.keyboard.up('Shift');
+  }
+  await page.keyboard.press('Backspace');
+  await expect(page.locator(GALLEY)).not.toContainText('End of padding.');
+  await typingSaved(page);
+  const shortened = await nextBuild(page, initial);
+  await settleOn(page, shortened);
+  await atRest(page);
+  expect((await boxes()).cropTop).toBeLessThan(before.lineTop);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator(GALLEY)).toContainText('End of padding.');
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', shortened);
+  const restored = await boxes();
+  expect(restored.lineTop).toBeCloseTo(before.lineTop, 1);
+  expect(restored.cropTop).toBeCloseTo(before.cropTop, 1);
+  expect(restored.wrapTop).toBeGreaterThanOrEqual(restored.lineBottom);
+  expect(restored.cropTop).toBeGreaterThanOrEqual(restored.lineBottom);
+  await savedBytes(
+    page,
+    source,
+    async () => {
+      const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+      expect(res.status()).toBe(200);
+      const { entries } = await readZip(new Uint8Array(await res.body()));
+      return Buffer.from(entries.find((entry) => entry.path === 'main.tex')!.bytes).toString();
+    },
+    { within: 15_000, message: 'undo restores the source before the crop is rebuilt' },
+  );
+});
+
 test('reduced motion: settling changes the lines and animates nothing', async ({ browser }) => {
   test.setTimeout(300_000);
   const { page, email } = await person(browser, 'pages-settle-still');

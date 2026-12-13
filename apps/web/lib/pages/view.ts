@@ -62,6 +62,7 @@ import {
 import { namedBySource } from './erase';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
+import { type DrawingPins, restoredCrop } from './history-pins';
 import {
   breakLines,
   breakText,
@@ -97,6 +98,7 @@ import {
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf, listIndent } from './indent';
 import { listBoxOf } from './nodes/list';
+import { envOf, isHard, isReferenceList } from './nodes/hardview';
 import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, openParagraphAt, readScreen, selectionPlace } from './selection';
@@ -1446,6 +1448,9 @@ function boxSettled(
 /** Whether a block is laid out on an estimate. */
 const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.rough);
 
+const hasOwnBox = (node: PMNode) =>
+  node.type.name === 'frozen' || (isHard(node) && !isReferenceList(envOf(node.attrs.src)));
+
 /**
  * A block far from the screen, drawn cheaply (far.ts): its slice and box only. Its text wraps as
  * the browser likes, in a box of its height that is neither laid out nor painted off the screen.
@@ -1453,16 +1458,16 @@ const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.r
 function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration {
   return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
     class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}${laid.whole ? ' pg-wide' : ''}`,
-    style: placeOf(p, f, laid.node.type.name === 'frozen'),
+    style: placeOf(p, f, hasOwnBox(laid.node)),
   });
 }
 
 /**
  * A block's box where the layout put it. Set where a build set it (slices.ts): a padding less
  * than nothing is a margin, and its lines start where TeX's do. So is the room above a block that
- * draws its own box (`boxed`: a paragraph that is not valid LaTeX yet, framed and washed): as its
- * padding, the frame would be drawn round the floats over that room (P15b: a figure and a table
- * at a page's head, held there, and the damaged paragraph after them set below them).
+ * draws its own box (`boxed`: a framed source block or a PDF crop). With padding, the frame or
+ * crop wrapper would cover the preceding text or floats even when the crop itself starts lower.
+ * Reference lists use the text flow's padding to the heading that starts the list.
  *
  * So is the room down to the head of the column a block starts (a block that did not fit in what
  * was left of the column before, slices.ts `place`): that room is above its slice, and a slice is
@@ -1498,7 +1503,7 @@ function decorate(
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
-  const where = placeOf(p, f, laid.node.type.name === 'frozen');
+  const where = placeOf(p, f, hasOwnBox(laid.node));
   const list = laid.node.type.name === 'list';
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
@@ -1959,6 +1964,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // for; they tell it when a size or a pin changes.
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
+  let historyDrawing: DrawingPins | undefined;
   let lineBuild: string | null = null;
   const now = () => layoutKey.getState(view.state)!;
   /**
@@ -2016,8 +2022,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     pins,
     built,
     drawHistory(history) {
+      historyDrawing = history;
       ctx.pins = history?.pins ?? pins;
       ctx.built = history?.built ?? built;
+    },
+    historyCrop(node, rect) {
+      if (historyDrawing?.built.has(node)) return restoredCrop(historyDrawing.crops, rect);
     },
     setBuiltLines(build, proved) {
       const expired = lineBuild !== build && ctx.carried !== null;
@@ -2466,9 +2476,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
    * settling, a page laid out after the keys, someone else's edit, the person's own key moving a
    * paragraph to the other page) moves the view by as much, in the same frame: the line the eye
    * is on stays at its height in the window. The eye is on the caret's line while the text has
-   * the keyboard and the caret is in sight, and else on the first line in sight. Before, a settle
-   * that moved Results between pages 1 and 2 moved the line being typed 404 px down the screen,
-   * and under first fit off it (pi-reviewer F3).
+   * the keyboard and the caret is in sight, otherwise on the top of the paper if it is still
+   * visible, or the first line in sight after scrolling. Before, a settle that moved Results
+   * between pages 1 and 2 moved the line being typed 404 px down the screen, and under first fit
+   * off it (pi-reviewer F3).
    *
    * For a key the person typed the layout answers, from the rows before and after, with nothing
    * read from the screen (a key's cost, DESIGN 5): the line the caret was on is followed, from its
@@ -2504,8 +2515,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     if (typed || far) {
       const top = (l: Layout, r: { b: number; row: number }) =>
         rowBox(l.placement.blocks[r.b], r.row, l.blocks[r.b].lh, f).y;
-      // The caret's line while the text has the keyboard and it is in sight (a key's always is);
-      // else the first line in sight, from the band last read off the screen (`inSight`).
+      // The caret's line while the text has the keyboard and it is in sight (a key's always is),
+      // otherwise the first line in sight once the top of the paper has passed out of view.
       const band = inSight ?? readSight();
       let r: { b: number; row: number } | null = null;
       if (view.hasFocus()) {
@@ -2513,7 +2524,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         const y = top(before, c);
         if (typed || !band || (y + before.blocks[c.b].lh > band.top && y < band.bottom)) r = c;
       }
-      if (!r && !typed && band) r = firstInSight(before, band);
+      if (!r && !typed && band && band.top > 0) r = firstInSight(before, band);
       if (!r) return null;
       const at = lineOfRow(before.blocks[r.b], r.row);
       const first = at ? at.part.pos + at.part.lines[at.li].from : before.blocks[r.b].start;
@@ -2539,9 +2550,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     }
     if (pos === null) {
       const o = view.dom.getBoundingClientRect();
-      pos =
-        view.posAtCoords({ left: o.left + f.x + 2, top: Math.max(shown.top, o.top) + 2 })?.pos ??
-        null;
+      if (o.top >= shown.top) return null;
+      pos = view.posAtCoords({ left: o.left + f.x + 2, top: shown.top + 2 })?.pos ?? null;
     }
     const y0 = pos === null ? null : coords(pos)?.top;
     if (pos === null || y0 == null) return null;
