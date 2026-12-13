@@ -6,6 +6,7 @@
 // is LaTeX's size table for the body's nominal size, marked as such in `from`.
 import type { Look } from '@paperweave/layout';
 import type { LookFrom } from '@paperweave/latex';
+import type { TexBreaks } from './lines';
 import { q } from './sheets';
 
 /** Points to CSS pixels. */
@@ -392,26 +393,28 @@ export type ServedLook = Pick<
   reasons: string[];
   usable: boolean;
   from?: { vertical: LookFrom };
-  tex: {
-    baselineskip?: { width: number };
-    parindent?: number;
-    fsize?: number;
-    topskip?: { width: number };
-    /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
-    space?: number;
-    stretch?: number;
-    shrink?: number;
-    extraspace?: number;
-    /** The glue between blocks (TeX points); a look made before the prelude printed one has not. */
-    parskip?: { width: number };
-    abovedisplayskip?: { width: number };
-    belowdisplayskip?: { width: number };
-    topsep?: { width: number };
-    itemsep?: { width: number };
-    parsep?: { width: number };
-    leftmargini?: number;
-    flushbottom?: boolean;
-  } | null;
+  tex:
+    | (TexBreaks & {
+        baselineskip?: { width: number };
+        parindent?: number;
+        fsize?: number;
+        topskip?: { width: number };
+        /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
+        space?: number;
+        stretch?: number;
+        shrink?: number;
+        extraspace?: number;
+        /** The glue between blocks (TeX points); a look made before the prelude printed one has not. */
+        parskip?: { width: number };
+        abovedisplayskip?: { width: number };
+        belowdisplayskip?: { width: number };
+        topsep?: { width: number };
+        itemsep?: { width: number };
+        parsep?: { width: number };
+        leftmargini?: number;
+        flushbottom?: boolean;
+      })
+    | null;
 };
 
 /** TeX's own numbers of a served look, named as `frameFromLook` and `stylesFromLook` read them. */

@@ -3,6 +3,7 @@
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
 import type { HeadingStyle, Look, SpaceGlue } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import type { TexBreaks } from './lines';
 import { unprintedOf } from './pageone';
 
 /** Points to CSS pixels. */
@@ -78,6 +79,7 @@ export type Frame = {
   /** The body font's interword glue as TeX has it (`\fontdimen2` to `4` and `7`), at the body's
    * size; null where neither the build nor the font says (lines.ts then reads the face's). */
   glue?: SpaceGlue | null;
+  texBreaks?: TexBreaks;
   /** By level: 1 is `\section`. */
   heads: Record<number, HeadShape>;
   /** The glue TeX sets between blocks (spacing.ts). */
@@ -107,7 +109,10 @@ export type LookNumbers = Pick<
   | 'textBlock'
   | 'parIndent'
   | 'folio'
-> & { headings: Look['headings'] & { subsubsection?: HeadingStyle } };
+> & {
+  headings: Look['headings'] & { subsubsection?: HeadingStyle };
+  tex?: TexBreaks | null;
+};
 
 /** Computer Modern's word space, as `cmr10.tfm` has it: a third, a sixth and a ninth of an em. */
 const CM_GLUE = { width: 1 / 3, stretch: 1 / 6, shrink: 1 / 9, extra: 1 / 9 };
@@ -270,6 +275,7 @@ export function frameFromLook(file: {
         ? { offset: baselineOffset, topSkip: topSkip * PX }
         : undefined,
     glue: glueOf(look.body.font, size, sizePx, tex),
+    texBreaks: look.tex ?? undefined,
     heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
     skips: {
       par,

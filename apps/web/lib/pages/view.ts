@@ -820,6 +820,7 @@ export function partOf(
     // next paragraph or picture. An open field keeps the lines it was opened on.
     const broken = breakText(para, set, ctx.measure, {
       policy: ctx.policy,
+      tex: ctx.f.texBreaks,
       frozen,
       overfull: (canWrap) => (open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap),
       keepFittingPrefix: () => !open() && unlike(),
