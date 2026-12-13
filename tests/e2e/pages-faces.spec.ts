@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import { canon } from '../../packages/latex/src/linemap.ts';
 import { writeZip } from '../../packages/server/src/archive';
+import { type BuildStatus, waitForSuccessfulBuild } from '../../scripts/pages/build-wait';
 import { atRest, PAGES_STATUS, partsListed, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
@@ -85,26 +86,16 @@ const fileText = (page: Page) =>
 const latest = async (page: Page) =>
   (
     (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
-      latest: { id: string; status: string } | null;
+      latest: BuildStatus | null;
     }
   ).latest;
 
-/** The latest build, once it has succeeded. */
-async function built(page: Page) {
-  let id = '';
-  await expect
-    .poll(
-      async () => {
-        const b = await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json();
-        if (!b.latest) return 'waiting for a build';
-        id = b.latest.id;
-        return b.latest.status;
-      },
-      { message: 'the paper is built', timeout: 180_000, intervals: [500] },
-    )
-    .toBe('succeeded');
-  return id;
-}
+const built = (page: Page, previous?: string) =>
+  waitForSuccessfulBuild(
+    () => latest(page),
+    (readStatus, options) => expect.poll(readStatus, options).toBe('succeeded'),
+    previous,
+  );
 
 /**
  * Sign in, import one of the papers, open its main.tex in Pages (with a breaker, when one is
@@ -395,27 +386,20 @@ for (const breaker of ['tex', 'first-fit'] as const) {
   test(title, { tag }, async ({ browser }) => {
     test.setTimeout(600_000);
     const main = mainOf('ward-t1');
-    const { page } = await open(browser, 'ward-t1', { breaker });
+    const { page, build } = await open(browser, 'ward-t1', { breaker });
     expect(await fileText(page)).toBe(main);
     const words = await wordsOf(page, main);
     expect(words.length).toBeGreaterThan(10);
     const wrongly: string[] = [];
-    // The build the page was opened on: each word's edit is built after it.
-    let built = '';
-    for (const word of words) {
+    let previous = build;
+    for (const [index, word] of words.entries()) {
       const at = main.search(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u'));
       const end = at + word.length;
       const want = main.slice(0, end) + 'Q' + main.slice(end);
       // The page as it stays: the build of the last word's edit has come and been settled on.
-      await expect
-        .poll(async () => (await latest(page))?.id !== built && (await latest(page))?.status, {
-          message: 'the last edit is built',
-          timeout: 120_000,
-        })
-        .toBe('succeeded');
-      built = (await latest(page))!.id;
+      if (index > 0) previous = await built(page, previous);
       await atRest(page);
-      await expect(page.locator(ROOT)).toHaveAttribute('data-settled', built);
+      await expect(page.locator(ROOT)).toHaveAttribute('data-settled', previous);
       const point = await after(page, word);
       if (typeof point === 'string') throw new Error(point);
       await page.mouse.click(point.x, point.y);

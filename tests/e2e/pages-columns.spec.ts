@@ -402,22 +402,16 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   const { page, email } = await person(browser, 'pages-columns-acm');
   await openInPages(page, email, files);
   // (Its acknowledgements environment is drawn as its LaTeX: only the title need be a picture.)
-  // Its root names 4 lines hidden on page 1. Three, as before: acmart's first `\author`, after a
-  // comment line, is read as a paragraph, and its `\affiliation`, drawn as its LaTeX, keeps that
-  // LaTeX's line breaks: four rows, where the layout counted one. One more since the whole paper
-  // opens (more than 30 files, #560): the abstract, in a file of its own, is drawn now, on TeX's
-  // lines. Its rows that hold `\method`, drawn as its LaTeX, are a pixel or more taller than its
-  // others, so its last line is under a picture of the front matter after it. (Four, and 7 in
-  // all, before the page fitted TeX's lines to its column (LINE-FIT): three of the abstract's
-  // lines were too wide for it and wrapped, rows the layout did not count.) That is the front
-  // matter of a class other than `article` (M4, as pages-fidelity.spec.ts has acmart), not its
-  // columns; it is held to as it is, so that a change to it is seen.
+  // The comment before the first `\author` puts it and its `\affiliation` in a paragraph.
+  // The breaker makes room for the start of the affiliation. The page root records two hidden
+  // continuation rows. The source-form `\method` keeps the abstract's row pitch, leaving its last
+  // row uncovered.
   const { build, map } = await settledOn(
     page,
     '',
     '[data-crop="maketitle"]',
     undefined,
-    /^4 lines are hidden, the first on page 1: “”\./,
+    /^2 lines are hidden, the first on page 1: “”\.$/,
   );
 
   // ---- The title, across both columns: the part of what \maketitle printed that spans them.
@@ -425,6 +419,50 @@ test('Copied and Perturbed (acmart, sigconf): it builds, its title is a picture 
   expect(title, 'the build has a rectangle for the title across the columns').toBeTruthy();
   const rows = await drawnRows(page);
   inPlace(await pictureAt(page, `${GALLEY} > [data-crop="maketitle"]`), title, rows);
+
+  const sourceCommand = (text: RegExp) =>
+    page.locator('span.pw-raw_inline.pw-c-source').filter({ hasText: text });
+  const author = sourceCommand(/^\\author\{Joshua Ward\}$/);
+  const frontMatter = page.locator(`${GALLEY} > p`).filter({ has: author });
+  for (const [command, prefix] of [
+    [frontMatter.locator(author), String.raw`\author{Joshua Ward}`],
+    [frontMatter.locator(sourceCommand(/^\\affiliation\{/)), String.raw`\affiliation{%`],
+  ] as const) {
+    expect(
+      await command.evaluate((atom, prefix) => {
+        const text = atom.firstChild;
+        if (!(text instanceof Text) || !text.data.startsWith(prefix)) return false;
+        const range = document.createRange();
+        range.setStart(text, 0);
+        range.setEnd(text, prefix.length);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        const bounds = atom.closest('p')!.getBoundingClientRect();
+        const middle = (top + bottom) / 2;
+        return (
+          left >= bounds.left &&
+          right <= bounds.right &&
+          middle >= bounds.top &&
+          middle <= bounds.bottom &&
+          [left + 2, right - 2].every((x) => atom.contains(document.elementFromPoint(x, middle)))
+        );
+      }, prefix),
+      `${prefix} is visible in the front-matter paragraph`,
+    ).toBe(true);
+  }
+
+  const abstractEnd = 'defenses offer little protection against the attack.';
+  expect(rows.find((row) => norm(row.text) === norm(abstractEnd))).toMatchObject({ sheet: 1 });
+  const lastAbstractLine = page.locator(`${GALLEY} [data-line]`, { hasText: abstractEnd });
+  await expect(lastAbstractLine).toBeVisible();
+  expect(
+    await lastAbstractLine.evaluate((line) => {
+      const { left, right, top, bottom } = line.getBoundingClientRect();
+      return [left + 2, right - 2].every((x) =>
+        line.contains(document.elementFromPoint(x, (top + bottom) / 2)),
+      );
+    }),
+    'the front-matter picture leaves the last abstract row uncovered',
+  ).toBe(true);
 
   // ---- A word typed in its acknowledgement (the text of this file: its sections are others).
   const word = 'financially';
@@ -693,8 +731,9 @@ test('a list item that goes on from the left column to the right: none of its li
   // ---- Between builds (the next build's line map held back): words typed in the paragraph
   // above the list, enough for one more line. The page builder sets the list, its items on
   // TeX's lines, not at the build's places.
+  let lineMapHeld = true;
   await page.route('**/builds/*/lines', (route) =>
-    route.fulfill({ status: 202, json: { pending: true } }),
+    lineMapHeld ? route.fulfill({ status: 202, json: { pending: true } }) : route.fallback(),
   );
   await clickAfter(page, GALLEY, 'equally');
   const WORDS = ', and in every way we could measure them just as';
@@ -712,8 +751,99 @@ test('a list item that goes on from the left column to the right: none of its li
 
   // ---- Settled on the next build, of the text with the words (a control, as settled).
   expect((await built(page, build)).status).toBe('succeeded');
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  // Removing the route while Chromium is dispatching a request can leave the fetch unresolved.
+  lineMapHeld = false;
   await settledOn(page, build);
   await inColumns('settled on the next build');
+  expect(await exported(page)).toBe(want);
+});
+
+test('typing in the first list item in the right column keeps the measured left items and the caret in its column', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const main = String.raw`\documentclass[10pt,twocolumn]{article}
+\setlength{\textheight}{145pt}
+\setlength{\leftmargini}{20pt}
+\raggedbottom
+\begin{document}
+Samples are recorded in this order.
+
+\begin{itemize}\setlength{\itemsep}{24pt}\setlength{\parsep}{0pt}
+\item Alder sample from the valley.
+\item Birch sample from the meadow.
+\item Cedar sample from the ridge.
+\item Dogwood sample from the hillside.
+\item Quartz sample from the river.
+\item Slate sample from the opening.
+\item Marble sample from the shore.
+\item Flint sample from the plateau.
+\end{itemize}
+\end{document}
+`;
+  const { page, email } = await person(browser, 'pages-columns-edit-list-item');
+  await openInPages(page, email, [{ path: 'main.tex', text: Buffer.from(main) }]);
+  const { build } = await settledOn(page);
+  const leftItems = /^(Alder|Birch|Cedar|Dogwood)\b/;
+  const left = async () => (await rowsInOrder(page)).filter((r) => leftItems.test(r.item));
+  const first = await left();
+  expect(first.map(({ sheet, col }) => [sheet, col])).toEqual(Array(4).fill([1, 0]));
+  expect(first[3].top - first[0].top).toBeGreaterThan(90);
+  const quartz = async () => (await rowsInOrder(page)).filter((r) => r.item.startsWith('Quartz'));
+  const suffix = async () =>
+    (await rowsInOrder(page))
+      .filter((r) => /^(Slate|Marble|Flint)\b/.test(r.item))
+      .map(({ text, sheet, col }) => ({ text, sheet, col }));
+  expect(await quartz()).toMatchObject([{ sheet: 1, col: 1 }]);
+  const afterQuartz = await suffix();
+  expect(afterQuartz).toMatchObject(Array(3).fill({ sheet: 1, col: 1 }));
+  const caretInRight = () =>
+    page.evaluate(() => {
+      const selection = getSelection();
+      const sheet = document.querySelector('.pg-sheet[data-page="1"]')?.getBoundingClientRect();
+      if (!selection?.rangeCount || !selection.isCollapsed || !sheet) return false;
+      const line = selection.focusNode?.parentElement?.closest('li');
+      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      return !!line?.textContent?.startsWith('Quartz') && caret.left > sheet.left + sheet.width / 2;
+    });
+
+  let hold = true;
+  await page.route('**/builds/*/lines', (route) =>
+    hold ? route.fulfill({ status: 202, json: { pending: true } }) : route.fallback(),
+  );
+  await clickAfter(page, GALLEY, 'Quartz');
+  await expect.poll(caretInRight).toBe(true);
+  await page.keyboard.type(' revised', { delay: 20 });
+  const revised = main.replace('Quartz sample', 'Quartz revised sample');
+  const heldWith = async (source: string, count: number) => {
+    await savedBytes(page, source, () => exported(page), { within: 30_000 });
+    await atRest(page, { held: true });
+    await expect(page.locator(`${VIEW} .pg-root`)).toHaveAttribute('data-settled', build);
+    expect(await quartz()).toMatchObject(Array(count).fill({ sheet: 1, col: 1 }));
+    await expect.poll(caretInRight).toBe(true);
+    const held = await left();
+    expect(held.map(({ text, col }) => [text, col])).toEqual(
+      first.map(({ text, col }) => [text, col]),
+    );
+    held.forEach((row, i) => {
+      expect(row.top).toBeCloseTo(first[i]!.top, 1);
+      expect(row.left).toBeCloseTo(first[i]!.left, 1);
+    });
+    expect(await suffix()).toEqual(afterQuartz);
+    expect(drawnOver((await rowsInOrder(page)).filter((r) => r.sheet === 1))).toEqual([]);
+  };
+  await heldWith(revised, 1);
+  expect((await quartz())[0].text).toBe('Quartz revised sample from the river.');
+
+  const more = ' from a sheltered bend below the old stone bridge';
+  await page.keyboard.type(more, { delay: 20 });
+  const want = revised.replace('Quartz revised', `Quartz revised${more}`);
+  await heldWith(want, 2);
+
+  hold = false;
+  await settledOn(page, build);
+  expect(await quartz()).toMatchObject(Array(2).fill({ sheet: 1, col: 1 }));
+  expect(await suffix()).toEqual(afterQuartz);
+  await expect.poll(caretInRight).toBe(true);
   expect(await exported(page)).toBe(want);
 });

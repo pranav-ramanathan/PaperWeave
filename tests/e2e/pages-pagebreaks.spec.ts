@@ -321,6 +321,7 @@ for (const paper of PAPERS)
       await openDetails(page);
       await expect(items.nth(i)).toBeEnabled();
       await items.nth(i).click();
+      await expect(page.locator(PAGES_DETAILS)).toBeHidden();
       const at = () =>
         page.evaluate((GALLEY) => {
           const galley = document.querySelector(GALLEY)!;

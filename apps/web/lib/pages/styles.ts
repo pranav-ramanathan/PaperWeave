@@ -5,6 +5,7 @@
 // the look's own, and what the look does not measure (captions, the abstract, lists, footnotes)
 // is LaTeX's size table for the body's nominal size, marked as such in `from`.
 import type { Look } from '@paperweave/layout';
+import type { LookFrom } from '@paperweave/latex';
 import { q } from './sheets';
 
 /** Points to CSS pixels. */
@@ -390,10 +391,12 @@ export type ServedLook = Pick<
   confidence: 'high' | 'low';
   reasons: string[];
   usable: boolean;
+  from?: { vertical: LookFrom };
   tex: {
     baselineskip?: { width: number };
     parindent?: number;
     fsize?: number;
+    topskip?: { width: number };
     /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
     space?: number;
     stretch?: number;
@@ -416,11 +419,17 @@ export function reportOf(look: ServedLook): { what: string; tex: number | null }
   const t = look.tex;
   if (!t) return [];
   const bp = (x: number | undefined) => (x === undefined ? null : x * BP);
+  const vertical = look.from?.vertical;
   return [
     { what: 'line spacing (\\baselineskip)', tex: bp(t.baselineskip?.width) },
+    {
+      what: 'top of page to first baseline',
+      tex: vertical === 'prelude' || vertical === 'both' ? look.margins.topToFirstBaseline : null,
+    },
     { what: 'paragraph indent (\\parindent)', tex: bp(t.parindent) },
     // \f@size is in TeX points too (`11pt` is 10.95pt, 10.91 PDF points), like every length here.
     { what: 'body size (\\f@size, nominal)', tex: bp(t.fsize) },
+    { what: 'column top skip (\\topskip)', tex: bp(t.topskip?.width) },
     { what: 'word space (\\fontdimen2)', tex: bp(t.space) },
     { what: 'word stretch (\\fontdimen3)', tex: bp(t.stretch) },
     { what: 'word shrink (\\fontdimen4)', tex: bp(t.shrink) },

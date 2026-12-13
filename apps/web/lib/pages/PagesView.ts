@@ -242,35 +242,48 @@ function makeBar() {
   dot.setAttribute('aria-expanded', 'false');
   dot.setAttribute('aria-controls', details.id);
   bar.append(said, undo, dot, details);
-  /** A press anywhere but the bar shuts the details. */
-  const away = (e: PointerEvent) => {
+  const away = (e: Event) => {
     if (!(e.target instanceof Node) || !bar.contains(e.target)) shut();
+  };
+  // A mouse click can open details while focus stays in the editor.
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    shut();
+    if (e.target instanceof Node && bar.contains(e.target)) dot.focus();
   };
   let open = false;
   const show = (now: boolean) => {
     open = now;
     dot.setAttribute('aria-expanded', String(open));
     details.hidden = !open;
-    if (open) document.addEventListener('pointerdown', away, true);
-    else document.removeEventListener('pointerdown', away, true);
+    if (open) {
+      document.addEventListener('pointerdown', away, true);
+      document.addEventListener('focusin', away, true);
+      document.addEventListener('keydown', escape, true);
+    } else {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('focusin', away, true);
+      document.removeEventListener('keydown', escape, true);
+    }
   };
   const shut = () => show(false);
+  details.addEventListener('click', (e) => {
+    // Safari can leave focus in the editor when a button is clicked, with no new focus event.
+    if (
+      open &&
+      e.target instanceof Element &&
+      e.target.closest('button:not(:disabled)') &&
+      !bar.contains(document.activeElement)
+    )
+      shut();
+  });
   dot.addEventListener('click', () => show(!open));
   // The status's words open them too: they are what the dot is about.
   bar.addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('.pg-status')) show(!open);
   });
-  // Escape shuts them and gives the keyboard back to the dot (and goes no further: in the toolbar,
-  // Escape on a button gives the keyboard back to the text).
-  const escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !open) return;
-    e.preventDefault();
-    e.stopPropagation();
-    shut();
-    dot.focus();
-  };
-  details.addEventListener('keydown', escape);
-  dot.addEventListener('keydown', escape);
   /** Say on the dot whether the details hold a note (the look's, or why the file is alone). */
   const noted = () => {
     const notes = [...details.querySelectorAll<HTMLElement>('.pages-note')].filter(

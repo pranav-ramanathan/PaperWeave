@@ -139,7 +139,28 @@ export default function Toolbar(props: {
       fit();
     });
     watch.observe(row);
-    return () => watch.disconnect();
+    // Pages can add or remove a row action without resizing the pane.
+    const actions = new MutationObserver((changes) => {
+      if (
+        changes.some(
+          ({ target, type, oldValue }) =>
+            target instanceof HTMLButtonElement &&
+            target.parentElement?.matches('.pages-slot .pages-bar') &&
+            (type === 'childList' || target.hidden !== (oldValue !== null)),
+        )
+      )
+        fit();
+    });
+    actions.observe(row, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['hidden'],
+      attributeOldValue: true,
+    });
+    return () => {
+      watch.disconnect();
+      actions.disconnect();
+    };
   }, []);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

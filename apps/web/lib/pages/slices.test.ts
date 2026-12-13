@@ -103,6 +103,126 @@ function paper(n: number, seed: number, f: Frame): Block[] {
 
 const rules = { leading: ARTICLE.lineH, club: 150, widow: 150 };
 
+test('a heading that flows to a column head keeps the PDF baseline and the pitch below it', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 157.25, lineH: 16 };
+  const rules = { leading: f.lineH, club: 150, widow: 150 };
+  const headingBaseline = 15;
+  const bodyBaseline = 12;
+  const texBaseline = 11.953125;
+  const headingHeight = 19.140625;
+  const headingGap = 9.71875;
+  const blocks = (typed: number, baseline = headingBaseline, gap = headingGap): Block[] => [
+    {
+      id: 'printed',
+      kind: 'text',
+      lines: 3,
+      at: [0, 16, 32].map((top) => ({ slice: 0, top })),
+    },
+    { id: 'edited', kind: 'text', changed: true, lines: typed },
+    {
+      id: 'heading',
+      kind: 'heading',
+      lines: 1,
+      lineHeight: headingHeight,
+      space: 11.59375,
+      columnStart: texBaseline - baseline,
+    },
+    { id: 'body', kind: 'text', lines: 1, space: gap },
+    { id: 'continuation', kind: 'text', lines: 11 },
+  ];
+
+  const before = place(blocks(3), rules, f);
+  const after = place(blocks(4), rules, f, before);
+  expect(before.blocks[2]!.slice).toBe(0);
+  expect(after.blocks[2]!.slice).toBe(1);
+  expect(after.blocks[3]!.slice).toBe(1);
+  expect(after.blocks[4]!.splits[0]?.row).toBe(7);
+
+  const head = rowBox(after.blocks[2]!, 0, headingHeight, f).y + headingBaseline;
+  const body = rowBox(after.blocks[3]!, 0, f.lineH, f).y + bodyBaseline;
+  expect(head).toBeCloseTo(target(1, f).y + texBaseline, 6);
+  expect(body - head).toBeCloseTo(headingHeight - headingBaseline + headingGap + bodyBaseline, 6);
+
+  const beforeHead = rowBox(before.blocks[2]!, 0, headingHeight, f).y;
+  const beforeBody = rowBox(before.blocks[3]!, 0, f.lineH, f).y;
+  expect(beforeBody - beforeHead).toBeCloseTo(headingHeight + headingGap, 6);
+  expect(beforeHead).toBeCloseTo(target(0, f).y + 6 * f.lineH + 11.59375, 6);
+
+  // A face with its baseline a pixel lower changes the glue, not the resulting printed pitch.
+  const anotherFace = place(blocks(4, headingBaseline + 1, headingGap + 1), rules, f);
+  expect(anotherFace.blocks[4]!.splits[0]?.row).toBe(7);
+  expect(rowBox(anotherFace.blocks[2]!, 0, headingHeight, f).y + headingBaseline + 1).toBeCloseTo(
+    head,
+    6,
+  );
+  expect(rowBox(anotherFace.blocks[3]!, 0, f.lineH, f).y + bodyBaseline).toBeCloseTo(body, 6);
+  const withoutOrigin = blocks(4, headingBaseline + 1, headingGap + 1);
+  withoutOrigin[2]!.columnStart = undefined;
+  expect(place(withoutOrigin, rules, f).blocks[4]!.splits[0]?.row).toBe(6);
+});
+
+test('a shifted paragraph keeps its starting position when its continuation rejoins the build', () => {
+  const step = 10;
+  const frame = { ...ARTICLE, cols: 2, colH: 100, lineH: step };
+  const rows = (slice: number, top: number, count: number) =>
+    Array.from({ length: count }, (_, row) => ({ slice, top: top + row * step }));
+  const blocks: Block[] = [
+    { id: 'edited', kind: 'text', lines: 3, built: 2, changed: true },
+    {
+      id: 'continued',
+      kind: 'text',
+      lines: 8,
+      space: 0,
+      at: [...rows(0, 27, 6), ...rows(1, 0, 2)],
+    },
+  ];
+  const { blocks: placed, pag } = place(blocks, { ...rules, leading: step }, frame);
+  expect(pag.places[1]).toMatchObject({ slice: 0, set: 37, fixed: 6 });
+  expect(rowBox(placed[1], 0, step, frame)).toMatchObject({ slice: 0, y: target(0, frame).y + 37 });
+  expect(rowBox(placed[1], 6, step, frame)).toMatchObject({ slice: 1, y: target(1, frame).y });
+});
+
+test.each([true, false, null])(
+  'the measured column foot follows the frame flush-bottom policy (%s)',
+  (flushBottom) => {
+    const step = 10;
+    const frame = { ...ARTICLE, cols: 2, colH: 100, lineH: step, flushBottom };
+    const blocks: Block[] = [
+      { id: 'before', kind: 'text', lines: 1, at: [{ slice: 0, top: 0 }] },
+      { id: 'edited', kind: 'text', lines: 4, built: 5, changed: true },
+      {
+        id: 'verbatim',
+        kind: 'box',
+        height: 10,
+        preserveHeight: true,
+        at: [{ slice: 0, top: 61.25 }],
+      },
+      {
+        id: 'continued',
+        kind: 'text',
+        lines: 4,
+        space: 5,
+        at: [
+          { slice: 0, top: 80.125 },
+          { slice: 0, top: 90.125 },
+          { slice: 1, top: 0 },
+          { slice: 1, top: 10 },
+        ],
+      },
+    ];
+    const { blocks: placed } = place(blocks, { ...rules, leading: step }, frame);
+    expect(rowBox(placed[2], 0, step, frame)).toMatchObject({
+      slice: 0,
+      y: target(0, frame).y + 51.25,
+    });
+    expect(rowBox(placed[3], 0, step, frame)).toMatchObject({
+      slice: 0,
+      y: target(0, frame).y + (flushBottom ? 80.125 : 70.125),
+    });
+    expect(rowBox(placed[3], 2, step, frame)).toMatchObject({ slice: 1, y: target(1, frame).y });
+  },
+);
+
 test('a paragraph split into the second column starts below the spanning title', () => {
   const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
   const room = 4 * f.lineH;
@@ -117,6 +237,34 @@ test('a paragraph split into the second column starts below the spanning title',
   expect(rowBox(prose, split.row, f.lineH, f).y).toBeCloseTo(target(1, f).y + room);
   const previous = rowBox(prose, split.row - 1, f.lineH, f).y;
   expect(previous + f.lineH + split.jump).toBeCloseTo(target(1, f).y + room);
+});
+
+test('a heading below a spanning title keeps the ordinary clearance above it', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 10 * ARTICLE.lineH };
+  const titleHeight = 4 * f.lineH;
+  const blocks: Block[] = [
+    { id: 'title', kind: 'box', height: titleHeight, span: 2, at: [{ slice: 0, top: 0 }] },
+    { id: 'heading', kind: 'heading', columnStart: -3, lines: 1, space: 8 },
+    { id: 'body', kind: 'text', lines: 1, changed: true },
+  ];
+  const heading = place(blocks, rules, f).blocks[1]!;
+  expect(rowBox(heading, 0, f.lineH, f).y).toBeCloseTo(target(0, f).y + titleHeight + 8, 6);
+});
+
+test('a heading that flows below a float keeps the clearance of the next column', () => {
+  const f = { ...ARTICLE, cols: 2, colH: 156, lineH: 16 };
+  const displayedHeight = 32;
+  const blocks: Block[] = [
+    { id: 'printed', kind: 'text', lines: 3, at: [0, 16, 32].map((top) => ({ slice: 0, top })) },
+    { id: 'float', kind: 'box', height: displayedHeight, float: true, at: [{ slice: 1, top: 0 }] },
+    { id: 'edited', kind: 'text', lines: 5, changed: true },
+    { id: 'heading', kind: 'heading', columnStart: -3, lines: 1, space: 8 },
+    { id: 'body', kind: 'text', lines: 4 },
+  ];
+  const placed = place(blocks, { ...rules, leading: f.lineH }, f).blocks;
+  expect(placed[1]!.apart).toBe(true);
+  expect(placed[3]!.slice).toBe(1);
+  expect(rowBox(placed[3]!, 0, f.lineH, f).y).toBeCloseTo(target(1, f).y + displayedHeight + 8, 6);
 });
 
 // ICML's appendix: `\newpage \appendix \onecolumn`, then one column across the whole text.

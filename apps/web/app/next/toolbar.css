@@ -346,6 +346,10 @@
     /* The gap under the toolbar, and beside it, in the pane's colour. */
     outline: 0.5rem solid var(--background);
   }
+  /* Find follows the toolbar and would cover its open details at the same stack level. */
+  .workspace section[aria-label^='Editor for'] > .toolbar:has(.pg-details:not([hidden])) {
+    z-index: 5;
+  }
   .workspace section[aria-label^='Editor for'] > .editor-find {
     top: calc(var(--pw-tools, 0px) + 0.5rem);
     background: var(--background);
@@ -357,38 +361,45 @@
    sheet; one indicator stays outside the sheet"). At the row's end: what the page said last (it
    fades), an edit held, the indicator (a dot in the status's colour, which opens the details) and
    the status's words, cut short where the row has no room for them. The slot takes the room the
-   tools leave and never puts a tool on a second row (`fit` in Toolbar.tsx): it starts from no
-   width, and only the dot must fit. Its height is a button's, whatever it says: the pages under
-   the row never move as it changes. */
+   tools leave after reserving room for the bar's buttons. The status and notice can shrink
+   all the way down, so only buttons count toward its minimum width for `fit` (Toolbar.tsx). */
 .toolbar .pages-slot {
   display: flex;
   flex: 1 1 0;
   justify-content: flex-end;
+  min-width: min-content;
+}
+.toolbar .pages-slot:empty {
   min-width: 1.75rem;
 }
 .toolbar .pages-slot .pages-bar {
   position: relative;
   top: auto;
   z-index: auto;
-  flex-wrap: nowrap;
-  gap: 0.25rem;
-  min-width: 0;
+  display: grid;
+  grid-template:
+    'held notice undo dot status' /
+    max-content minmax(0, max-content) max-content max-content minmax(0, max-content);
+  gap: 0;
+  min-width: min-content;
   margin: 0;
   pointer-events: auto;
 }
-.toolbar .pages-slot .pages-bar > * {
-  order: 0;
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.toolbar .pages-slot .pages-bar > .pg-indicator,
-.toolbar .pages-slot .pages-bar > .pg-said-undo,
 .toolbar .pages-slot .pages-bar > .pg-held-chip {
-  flex: none;
-  white-space: nowrap;
+  grid-area: held;
+  margin-inline-end: 0.25rem;
+}
+.toolbar .pages-slot .pages-bar > .pg-said-undo {
+  grid-area: undo;
+  margin-inline-end: 0.25rem;
+}
+.toolbar .pages-slot .pages-bar > .pg-indicator {
+  grid-area: dot;
+  margin-inline-end: 0.125rem;
 }
 /* The status's words: quiet, beside the dot; a press on them opens the details too. */
 .toolbar .pages-slot .pages-bar .pg-status {
+  grid-area: status;
   width: auto;
   min-height: 0;
   padding: 0;
@@ -404,11 +415,11 @@
 /* What the page said: in the row, not under it over the page, and cut short there. */
 .toolbar .pages-slot .pages-bar .pg-said {
   position: static;
-  flex-basis: auto;
+  grid-area: notice;
   width: auto;
   max-width: none;
-  margin: 0;
-  padding: 0 0.25rem;
+  margin: 0 0.25rem 0 0;
+  padding: 0;
   border: 0;
   box-shadow: none;
   transform: none;
@@ -419,6 +430,13 @@
 }
 .toolbar .pages-slot .pages-bar .pg-said:empty {
   display: none;
+}
+.toolbar .pages-slot .pages-bar .pg-said:not([data-faded]) {
+  pointer-events: auto;
+}
+.toolbar .pages-slot .pages-bar .pg-said[data-faded] {
+  position: absolute;
+  inset: 0;
 }
 
 /* The indicator: a dot, in the status's colour (the words beside it say the same). Grey while the
@@ -513,6 +531,10 @@
   min-width: 0;
   text-align: left;
   white-space: normal;
+}
+.pg-details .pg-diagnostic {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .pg-details .pg-error {
   align-self: flex-start;

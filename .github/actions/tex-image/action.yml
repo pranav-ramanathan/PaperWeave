@@ -4,6 +4,10 @@
 # wait for the tex-image job's artifact, and load that.
 name: TeX image
 description: Load paperweave-tex, built once per run by the tex-image job.
+inputs:
+  browser-stack:
+    description: Start Compose services and install Chromium Headless Shell alongside the image load.
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -37,7 +41,32 @@ runs:
     # give `docker run` 60 s, failed: the sandbox charts and submit tests, charts.spec. Written
     # here, before the tests start. The numbers say how much there was and how long it took.
     - shell: bash
+      env:
+        BROWSER_STACK: ${{ inputs.browser-stack }}
       run: |
-        zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load && rm "$RUNNER_TEMP/tex-image.tar.zst"
-        grep -E '^(Dirty|Writeback):' /proc/meminfo
-        time sync
+        set -eo pipefail
+        (
+          zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load
+          rm "$RUNNER_TEMP/tex-image.tar.zst"
+          grep -E '^(Dirty|Writeback):' /proc/meminfo
+          time sync
+        ) &
+        pids=("$!")
+
+        if [[ "$BROWSER_STACK" == true ]]; then
+          (
+            docker compose -f infra/compose.yaml up -d --wait || {
+              docker compose -f infra/compose.yaml logs --tail 60
+              exit 1
+            }
+          ) &
+          pids+=("$!")
+          pnpm exec playwright install --only-shell --with-deps chromium &
+          pids+=("$!")
+        fi
+
+        status=0
+        for pid in "${pids[@]}"; do
+          wait "$pid" || status=1
+        done
+        exit "$status"

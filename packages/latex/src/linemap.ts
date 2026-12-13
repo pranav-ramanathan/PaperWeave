@@ -58,7 +58,14 @@ export type BlockLines = {
 };
 export type LineMapPageBox = { page: number; width: number; height: number };
 /** The map of one build. Its shape is `LineMap` of `@paperweave/layout`, with a little more. */
-export type LineMap = { v: 1; revision: string; blocks: BlockLines[]; pages: LineMapPageBox[] };
+export type LineMap = {
+  v: 1;
+  revision: string;
+  blocks: BlockLines[];
+  pages: LineMapPageBox[];
+  /** Exact heading source from the build's revision, separate from the prose pins. */
+  headings?: { file: string; from: number; hash: string }[];
+};
 
 /**
  * A hash of a block's source text: 16 hex digits (two 32-bit halves), the same in the browser and
@@ -726,6 +733,7 @@ export function lineMap(input: {
   const { sync, pages, texts } = input;
   const bySource = pdfLines(sync, pages);
   const blocks: BlockLines[] = [];
+  const headings: NonNullable<LineMap['headings']> = [];
   sync.inputs.forEach((path, index) => {
     const src = Object.hasOwn(texts, path) ? texts[path] : undefined;
     if (!path.endsWith('.tex') || src === undefined) return;
@@ -743,6 +751,10 @@ export function lineMap(input: {
     };
     const file: File = { path, src, index, lineOf };
     for (const b of parse(src).blocks) {
+      if (b.body.kind === 'heading') {
+        headings.push({ file: path, from: b.start, hash: blockHash(b.body.text) });
+        continue;
+      }
       if (b.body.kind !== 'para' && b.body.kind !== 'list') continue;
       const kind = b.body.kind === 'para' ? 'para' : 'item';
       for (const pieces of textblocks(b.body)) {
@@ -755,6 +767,7 @@ export function lineMap(input: {
     v: 1,
     revision: input.revision,
     blocks,
+    ...(headings.length ? { headings } : {}),
     pages: pages.map((p, i) => ({
       page: i + 1,
       width: round(p.view[2] - p.view[0]),

@@ -86,13 +86,8 @@ function seeder() {
   return (seeding = { auth, tokens });
 }
 
-/**
- * Sign in on the sign-in page the test is on, and land where it would have led (its `next`, or
- * the papers), without the email: the session is made as the confirm page makes it, and its
- * cookie given to the browser. The sign-in form and the emailed link have their own tests
- * (signInByEmail).
- */
-export async function signIn(page: Page, email: string) {
+/** Give the browser the session cookies from confirming a sign-in link. */
+export async function signInWithCookie(page: Page, email: string) {
   const { auth, tokens } = seeder();
   const asked = await auth.handler(
     new Request(`${ORIGIN}/api/auth/sign-in/magic-link`, {
@@ -127,6 +122,15 @@ export async function signIn(page: Page, email: string) {
       };
     }),
   );
+}
+
+/**
+ * Sign in on the sign-in page the test is on, and land where it would have led (its `next`, or
+ * the papers), without the email. The sign-in form and the emailed link have their own tests
+ * (signInByEmail).
+ */
+export async function signIn(page: Page, email: string) {
+  await signInWithCookie(page, email);
   const here = new URL(page.url());
   await page.goto(safePath(here.pathname === '/sign-in' ? here.searchParams.get('next') : null));
 }
@@ -1063,8 +1067,13 @@ export async function importPaperByDialog(page: Page, archive: Archive) {
  * does, without the dialog: the archive is posted to the same route the dialog's form posts to
  * (/api/projects/import, which imports it with @paperweave/server's importZip), as the person
  * signed in on this page. The dialog itself is tested in import.spec.ts and uploading.spec.ts.
+ * Choose `overview` to go directly to the overview of a single imported paper.
  */
-export async function importPaper(page: Page, archive: Archive) {
+export async function importPaper(
+  page: Page,
+  archive: Archive,
+  open: 'paper' | 'overview' = 'paper',
+) {
   const file =
     typeof archive === 'string'
       ? {
@@ -1080,7 +1089,9 @@ export async function importPaper(page: Page, archive: Archive) {
   });
   const to = answer.headers().location;
   expect(`${answer.status()} ${to}`, 'where the import leads').toMatch(/^303 \/projects/);
-  await page.goto(to);
+  if (open === 'overview')
+    expect(to, 'a single imported paper').toMatch(/^\/projects\/[0-9a-f-]{36}$/);
+  await page.goto(open === 'overview' ? `${to}/overview` : to);
   await page.waitForURL((url) => url.pathname !== '/projects' || url.search !== '');
 }
 

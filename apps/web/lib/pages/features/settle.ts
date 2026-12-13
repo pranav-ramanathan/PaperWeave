@@ -21,12 +21,13 @@
 // said to the person (the owner's decision of 9 December: notes leave the sheet), and nobody is
 // told to reload.
 import { type Bridge, fromSrc } from '@paperweave/bridge';
+import { blockHash } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { waitedTooLong } from '../../buildstatus';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
-import type { Here } from '../carry';
+import type { Here, HereHeading } from '../carry';
 import {
   type BlockSeen,
   type Hidden,
@@ -69,6 +70,56 @@ declare module '../view' {
   }
 }
 
+/** Remember the headings a current build saw, or the unchanged source a previous map identifies. */
+export function headingProof(built: WeakSet<PMNode>) {
+  let proof: { build: string; nodes: Set<PMNode> } | null = null;
+  let mapped: { build: string; held: boolean; headings?: Set<PMNode> } | null = null;
+  let shown = new Set<PMNode>();
+  const show = (nodes: Set<PMNode>, held = false) => {
+    if (shown === nodes) return false;
+    const kept = held ? new Set<PMNode>() : nodes;
+    let changed = false;
+    for (const node of shown) {
+      if (nodes.has(node)) {
+        if (held) kept.add(node);
+      } else if (built.delete(node)) changed = true;
+    }
+    if (!held)
+      for (const node of nodes) {
+        if (built.has(node)) continue;
+        built.add(node);
+        changed = true;
+      }
+    shown = kept;
+    return changed;
+  };
+  const confirmed = () => mapped && (proof?.build === mapped.build ? proof.nodes : mapped.headings);
+  const promote = () => {
+    const nodes = confirmed();
+    return !!nodes && show(nodes, mapped!.held);
+  };
+  return {
+    heard(doc: PMNode) {
+      const latest = builds()?.latest;
+      if (latest?.status !== 'succeeded' || !latest.hasPdf || pdfNow() !== 'current') return;
+      if (proof?.build === latest.id) return;
+      const nodes = new Set<PMNode>();
+      doc.forEach((node) => {
+        if (node.type.name === 'heading') nodes.add(node);
+      });
+      proof = { build: latest.id, nodes };
+    },
+    map(build: string, held = false, headings?: Set<PMNode>) {
+      if (mapped?.build === build && mapped.held === held && mapped.headings === headings)
+        return promote();
+      mapped = { build, held, headings };
+      // A held body pin can keep a heading both builds proved. A new heading waits for the pin.
+      return confirmed() ? promote() : show(new Set());
+    },
+    promote,
+  };
+}
+
 export const settle: PagesFeature = {
   name: 'settle',
   mount(env) {
@@ -85,8 +136,11 @@ export const settle: PagesFeature = {
       // Once the editor has the file's text: the text it read first is not a change.
       start(view) {
         status = statusLine(env, view);
+        const headings = headingProof(env.built);
+        headings.heard(view.state.doc);
         settling = settler<PMNode>({
           here: () => textBlocks(env.bridge, view.state.doc),
+          headings: () => headingBlocks(env.bridge, view.state.doc),
           path: () => env.source.path ?? null,
           caret: () => {
             const { $head } = view.state.selection;
@@ -95,10 +149,7 @@ export const settle: PagesFeature = {
           busy: () => view.composing,
           lastKey: env.lastKey,
           pins: env.pins,
-          // What the build saw as it is now: the text blocks its map has, and every other block
-          // of the document (headings, displays, pictures), which a map does not have. Says
-          // whether any of them is new to the layout, which is then made again (`apply`).
-          built(blocks) {
+          built(blocks, build, held, proved, fromMap) {
             let grew = false;
             const add = (node: PMNode) => {
               if (env.built.has(node)) return;
@@ -107,9 +158,12 @@ export const settle: PagesFeature = {
             };
             for (const node of blocks) add(node);
             view.state.doc.forEach((node) => {
-              if (node.type.name !== 'paragraph' && node.type.name !== 'list') add(node);
+              const kind = node.type.name;
+              if (kind !== 'paragraph' && kind !== 'list' && kind !== 'heading') add(node);
             });
-            return grew;
+            const headingsChanged = headings.map(build, held, fromMap);
+            const expired = env.setBuiltLines(build, proved);
+            return grew || headingsChanged || expired;
           },
           apply(changes) {
             for (const [node, pin] of changes) {
@@ -134,6 +188,8 @@ export const settle: PagesFeature = {
         /** What the page was found to be when no picture's box was open (G1-F29). */
         let shut: PageFacts | null = null;
         const look = () => {
+          // The map can settle before the build pane confirms its text.
+          if (headings.promote()) env.relayout('settle');
           const last = builds()?.lastGood;
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;
@@ -263,7 +319,11 @@ export const settle: PagesFeature = {
           subtree: true,
         });
         offs.push(
-          onPdf(() => (touched(), later())),
+          onPdf(() => {
+            headings.heard(view.state.doc);
+            touched();
+            later();
+          }),
           onLook(() => (touched(), later())),
           () => reading.disconnect(),
         );
@@ -612,7 +672,7 @@ type Status = { show(f: PageFacts): void; destroy(): void };
  * The status as it is shown: words that are a status (read out when they change, and only then),
  * beside the indicator in the editor's toolbar row (PagesView); and in the indicator's details,
  * while the page is approximate, the list of what is not drawn as in the PDF, each a way to the
- * part it names, and a failed build's line. Where the view has no bar of the frame's (a view on its
+ * part it names, and a failed build's error. Where the view has no bar of the frame's (a view on its
  * own, as in the spike), a bar of its own above the pages holds them all.
  */
 function statusLine(env: FeatureEnv, view: EditorView): Status {
@@ -649,8 +709,20 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
     },
     details,
   );
-  // A failed build's first error, where it is in this file: a way to its line on the page
-  // (G1-F31). The line is the build's, of the text it read.
+  const diagnostic =
+    details === bar
+      ? null
+      : find(
+          'pg-diagnostic',
+          () => {
+            const p = document.createElement('p');
+            p.className = 'pg-diagnostic';
+            p.hidden = true;
+            return p;
+          },
+          details,
+        );
+  // A way to the failed build's line when it is in this file (G1-F31).
   const error = find(
     'pg-error',
     () => {
@@ -707,8 +779,15 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
       }
       line.dataset.state = state;
       line.dataset.pdf = f.pdf;
-      const here = state === 'failed' && f.error?.line && f.error.file === env.source.path;
-      errorLine = here ? f.error!.line! : 0;
+      if (diagnostic) {
+        const message = state === 'failed' ? words : '';
+        if (diagnostic.textContent !== message) diagnostic.textContent = message;
+        diagnostic.hidden = !message;
+      }
+      const failedLine = f.error?.line ?? 0;
+      const file = f.error?.file;
+      const here = state === 'failed' && !!file && file === env.source.path;
+      errorLine = here && Number.isSafeInteger(failedLine) && failedLine > 0 ? failedLine : 0;
       error.hidden = !errorLine;
       if (errorLine) error.textContent = `Show line ${errorLine}`;
       draw(state === 'approximate' ? f.unlike : []);
@@ -759,7 +838,7 @@ function goTo(view: EditorView, pos: number) {
 
 /**
  * The text blocks of the document with their source, as the bridge's model has them: what
- * settling carries a build's line map to (settle.ts, carry.ts). Headings are not in a line map.
+ * settling carries a build's prose pins to (settle.ts, carry.ts).
  */
 export function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
   const m = bridge.model;
@@ -776,6 +855,20 @@ export function textBlocks(bridge: Bridge, doc: PMNode): Here<PMNode>[] {
         if (k < node.childCount)
           out.push({ node: node.child(k), text: body.text, pieces: item.pieces, start });
       });
+  });
+  return out;
+}
+
+/** The exact source of the headings whose nodes the current file shows. */
+function headingBlocks(bridge: Bridge, doc: PMNode): HereHeading<PMNode>[] {
+  const { blocks, phantom } = bridge.model;
+  const out: HereHeading<PMNode>[] = [];
+  blocks.forEach(({ body, start }, i) => {
+    if (body.kind !== 'heading') return;
+    const child = phantom && i >= phantom.index ? i + 1 : i;
+    if (child >= doc.childCount) return;
+    const node = doc.child(child);
+    if (node.type.name === 'heading') out.push({ node, from: start, hash: blockHash(body.text) });
   });
   return out;
 }

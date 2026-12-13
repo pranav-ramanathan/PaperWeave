@@ -73,6 +73,8 @@ export type Frame = {
   lineH: number;
   size: number;
   indent: number;
+  /** TeX's normal first baseline within the row frame, and the room above it (\topskip). */
+  columnBaseline?: { offset: number; topSkip: number };
   /** The body font's interword glue as TeX has it (`\fontdimen2` to `4` and `7`), at the body's
    * size; null where neither the build nor the font says (lines.ts then reads the face's). */
   glue?: SpaceGlue | null;
@@ -179,8 +181,10 @@ export function frameFromLook(file: {
   const sizePx = size * PX;
   const lines = look.textBlock.linesPerColumn ?? 40;
   // TeX's top of page to first baseline, where it said (the PDF's first page may have a title).
-  const baseline =
-    tex('top of page to first baseline') ?? look.margins.topToFirstBaseline ?? 72 + leading;
+  const measuredBaseline = tex('top of page to first baseline');
+  const baseline = measuredBaseline ?? look.margins.topToFirstBaseline ?? 72 + leading;
+  const baselineOffset = lineH / 2 + 0.3 * sizePx;
+  const topSkip = tex('column top skip (\\topskip)');
   const [col, right] = look.columns;
   // The galley uses one width for all columns. Allow the probe's rounding in equal widths.
   const two =
@@ -245,7 +249,7 @@ export function frameFromLook(file: {
     gap: 24,
     x: (col?.left ?? look.margins.left) * PX,
     // The line box's top: the baseline sits about half a line and a third of the size below it.
-    y: baseline * PX - (lineH / 2 + 0.3 * sizePx),
+    y: baseline * PX - baselineOffset,
     colW: (col?.width ?? look.textBlock.width) * PX,
     colGap: (two ? right.left - col.right : look.columnSep) * PX,
     cols: two ? 2 : 1,
@@ -253,6 +257,18 @@ export function frameFromLook(file: {
     lineH,
     size: sizePx,
     indent: q((tex('paragraph indent (\\parindent)') ?? look.parIndent.value ?? 15) * PX),
+    columnBaseline:
+      measuredBaseline !== null &&
+      Number.isFinite(measuredBaseline) &&
+      Number.isFinite(lineH) &&
+      lineH > 0 &&
+      Number.isFinite(baselineOffset) &&
+      baselineOffset > 0 &&
+      topSkip !== null &&
+      Number.isFinite(topSkip) &&
+      topSkip > 0
+        ? { offset: baselineOffset, topSkip: topSkip * PX }
+        : undefined,
     glue: glueOf(look.body.font, size, sizePx, tex),
     heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
     skips: {

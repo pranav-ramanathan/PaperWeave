@@ -37,7 +37,8 @@ import { foreign } from '../../scripts/pages/feel/frames.ts';
 import { installRecorder, type RecorderApi } from '../../scripts/pages/feel/record.ts';
 import {
   atRest,
-  closeDetails,
+  clickAfter,
+  keysArrive,
   openDetails,
   PAGES_BAR,
   PAGES_DETAILS,
@@ -240,6 +241,17 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await expect.poll(() => pane(page).evaluate((p) => p.scrollTop)).toBeGreaterThan(400);
   expect(await notThePage(page), 'the page area, scrolled').toEqual([]);
   await expect(status).toBeInViewport();
+  await test.step('Edit setup brings the preamble into view from the next page', async () => {
+    await openDetails(page);
+    await page.locator(PAGES_DETAILS).getByRole('button', { name: 'Edit setup' }).click();
+    const field = page.getByRole('textbox', { name: 'LaTeX of paper setup' });
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    const row = (await toolbar.boundingBox())!;
+    expect((await field.boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height);
+    await field.press('Escape');
+    await expect(field).toHaveCount(0);
+  });
   await pane(page).evaluate((p) => p.scrollTo({ top: 0, behavior: 'instant' }));
   await atRest(page);
 
@@ -292,16 +304,53 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await expect(editSetup).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(indicator).toBeFocused();
+  await expect(page.locator(PAGES_DETAILS)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator(PAGES_DETAILS)).toBeHidden();
   await expect(indicator).toBeFocused();
+
+  await test.step('Escape closes details when a mouse click leaves focus in the text', async () => {
+    const text = page.locator(GALLEY);
+    for (const trigger of [status, indicator]) {
+      await text.focus();
+      // Safari does not move focus to toolbar controls on a click.
+      await trigger.evaluate((button) => {
+        button.addEventListener('mousedown', (e) => e.preventDefault(), { once: true });
+      });
+      await trigger.click();
+      await expect(setup).toBeVisible();
+      await expect(text).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.locator(PAGES_DETAILS)).toBeHidden();
+      await expect(text).toBeFocused();
+    }
+  });
+
+  // Where Find and Edit setup overlap, a click reaches the details action.
+  await page.locator(GALLEY).focus();
+  await page.keyboard.press('ControlOrMeta+f');
+  const find = page.getByRole('search', { name: 'Find and replace in the text' });
+  await expect(find.getByRole('searchbox', { name: 'Find' })).toBeFocused();
   await openDetails(page);
-  await editSetup.click();
+  const findBox = (await find.boundingBox())!;
+  const editBox = (await editSetup.boundingBox())!;
+  const left = Math.max(findBox.x, editBox.x);
+  const right = Math.min(findBox.x + findBox.width, editBox.x + editBox.width);
+  const top = Math.max(findBox.y, editBox.y);
+  const bottom = Math.min(findBox.y + findBox.height, editBox.y + editBox.height);
+  expect(right, 'Find overlaps the setup button horizontally').toBeGreaterThan(left);
+  expect(bottom, 'Find overlaps the setup button vertically').toBeGreaterThan(top);
+  await page.mouse.click((left + right) / 2, (top + bottom) / 2);
   const field = page.getByRole('textbox', { name: 'LaTeX of paper setup' });
+  await expect(field).toBeFocused();
+  await expect(page.locator(PAGES_DETAILS)).toBeHidden();
+  await expect(indicator).toHaveAttribute('aria-expanded', 'false');
+  await expect(find).toBeVisible();
   await expect(field).toHaveValue(/\\documentclass\[11pt\]\{article\}[\s\S]*\\begin\{document\}$/);
   await field.press('Escape');
   await expect(field).toHaveCount(0);
-  await closeDetails(page);
+  await find.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(find).toBeHidden();
 
   // A key: the indicator says the text is ahead of the PDF (each state it shows is kept).
   await page.evaluate((STATUS) => {
@@ -360,6 +409,30 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await page.mouse.wheel(0, -1);
   await expect(page.locator(ROOT)).toHaveAttribute('data-cover', '0', { timeout: 30_000 });
   await expect(page.locator(ROOT)).not.toHaveAttribute('data-hidden', /./);
+
+  await test.step('a held draft and its neighboring Undo leave room for Go to tools', async () => {
+    await page.locator(`${GALLEY} .pw-m-i`).first().click();
+    const formula = page.getByRole('textbox', { name: 'LaTeX of formula' });
+    await expect(formula).toBeFocused();
+    await formula.fill('\\frac{1}{');
+    await clickAfter(page, GALLEY, 'Collaborative editors');
+    const held = toolbar.getByRole('button', { name: '1 edit not saved' });
+    await expect(held).toBeVisible();
+
+    await page.setViewportSize({ width: 620, height: 900 });
+    await expect(toolbar.getByRole('button', { name: 'More tools' })).toBeVisible();
+    await clickAfter(page, GALLEY, 'Collaborative editors');
+    const typed = ' with \\foo bar';
+    await keysArrive(page, typed.length, () => page.keyboard.type(typed, { delay: 50 }));
+    const undo = toolbar.getByRole('button', { name: 'Undo: remove \\foo' });
+    await expect(undo).toBeVisible();
+    const go = toolbar.getByRole('group', { name: 'Go to' });
+    const find = go.getByRole('button', { name: 'Find and replace' });
+    const show = go.getByRole('button', { name: 'Show in PDF' });
+    for (const button of [find, show, held, undo]) await button.click({ trial: true });
+    const goBox = (await go.boundingBox())!;
+    expect((await held.boundingBox())!.x).toBeGreaterThanOrEqual(goBox.x + goBox.width);
+  });
 });
 
 test('a poor look is said in the indicator’s details, in its words, not above the page', async ({

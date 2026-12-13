@@ -223,6 +223,31 @@
 .pg-l {
   white-space: pre;
 }
+/* The paragraph's face sets sheet row pitch. The code and source runs use their own
+   face for their glyphs, with the same baseline as their row. */
+.pg-root:not([data-reading])
+  .pg-galley
+  .pg-b
+  :is(code.pg-l, code:has(.pg-l), span.pw-c-source:not(.pw-open)) {
+  line-height: 0;
+}
+/* A printed monospace command uses the row's face for its box and the monospace face
+   for the text inside. This keeps the box's height and the text's baseline. */
+.pg-root:not([data-reading])
+  .pg-galley
+  .pg-b
+  .pw-c.pw-c-build.pw-c-mono.pw-c-box:not(.pw-open, .pw-c-sup, .pw-c-sub) {
+  font-family: inherit;
+  font-style: inherit;
+}
+.pg-root:not([data-reading])
+  .pg-galley
+  .pg-b
+  .pw-c.pw-c-build.pw-c-mono.pw-c-box:not(.pw-open, .pw-c-sup, .pw-c-sub)
+  > .pw-c-fit {
+  font-family: var(--pw-font-mono), monospace;
+  font-style: normal;
+}
 /* A fitted line's letters are drawn a little smaller or larger (lines.ts `Line.fit`, an inline
    size on the line); read as running text, they are at their size. */
 .pg-root[data-reading] .pg-l,
@@ -273,6 +298,14 @@
 .pg-root:not([data-reading]) .pg-galley .pg-b:not(.pg-x) {
   contain: size;
 }
+/* An offscreen crop keeps its build's rectangle. The first geometry read inside a skipped
+   wrapper can return an empty box. Keep the wrapper's containment and lay out the canvas;
+   hard.ts still frees its pixels when it is far from the window. */
+.pg-root:not([data-reading])
+  .pg-hard-wrap.pg-b:not(.pg-x):has(> .pg-hard > .pg-hard-body > .pg-hard-crop) {
+  contain: strict;
+  content-visibility: visible;
+}
 .pg-galley .pg-b.pg-x {
   content-visibility: visible;
   /* As wide as the text block, from its first column; each line is set in to its own. (One
@@ -295,6 +328,11 @@
 .pg-root:not([data-reading]) .pg-list-right {
   position: relative;
   list-style-type: none;
+}
+.pg-root:not([data-reading]) .pg-list-measured {
+  position: relative;
+  left: var(--pg-item-left);
+  width: var(--pg-item-width);
 }
 .pg-root:not([data-reading]) .pg-list-right::before {
   content: '•' / '';
@@ -545,12 +583,14 @@
   /* Words only, over the page: a press there is a press on the page under them. */
   pointer-events: none;
 }
-/* What the view said fades after a few seconds (PagesView, G1-F28): it covered a line of the
-   paper for as long as it stood. Its words stay in the live region, and in its place in the bar. */
+/* The words stay in the live region. The toolbar notice leaves the row as the fade ends. */
 .pg-said[data-faded] {
   opacity: 0;
   pointer-events: none;
   transition: opacity 400ms ease-out;
+  transition:
+    opacity 400ms ease-out,
+    position 0s 400ms allow-discrete;
 }
 @media (prefers-reduced-motion: reduce) {
   .pg-said[data-faded] {

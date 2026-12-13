@@ -173,6 +173,7 @@ export const headings: PagesFeature = {
       plugins: [draw],
       layout: {
         begin: (doc) => void assign(doc),
+        leadText: (node) => numberOf.get(node)?.number ?? null,
         lead(node) {
           const number = node.type.name === 'heading' ? numberOf.get(node)?.number : null;
           return number ? widthOf(number, node.attrs.level) : 0;

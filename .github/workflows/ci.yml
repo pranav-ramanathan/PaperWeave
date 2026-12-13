@@ -20,7 +20,7 @@ permissions:
   actions: read
 
 jobs:
-  check:
+  check-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -32,20 +32,77 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+
+  check-types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      # The selector of what a pull request runs (.github/scripts/test-areas.py), and that it runs
-      # everything whenever it cannot tell.
+
+  # One selector gives every shard the same test set, including when selection falls back to full.
+  check-select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+      base: ${{ steps.changes.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
       - run: |
           python3 -c 'import yaml' 2>/dev/null || pip install --quiet pyyaml
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-      # Unit tests: on a pull request, those that import what it changes (vitest follows the
-      # imports; vitest.config.ts names the files that run them all); otherwise all of them.
       - id: changes
         uses: ./.github/actions/changes
-      - if: steps.changes.outputs.full == 'true'
-        run: pnpm test
-      - if: steps.changes.outputs.full != 'true'
-        run: pnpm exec vitest run --passWithNoTests --changed ${{ steps.changes.outputs.base }}
+
+  check-unit:
+    needs: [check-select]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      CHECK_BASE: ${{ needs.check-select.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: needs.check-select.outputs.full != 'true'
+        run: |
+          test -n "$CHECK_BASE"
+          git fetch --no-tags --depth=50 origin "$CHECK_BASE" "+$GITHUB_SHA" || echo "Initial fetch failed"
+          git merge-base "$CHECK_BASE" HEAD >/dev/null 2>&1 || git fetch --no-tags --unshallow origin
+          git merge-base "$CHECK_BASE" HEAD >/dev/null
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: needs.check-select.outputs.full == 'true'
+        run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - if: needs.check-select.outputs.full != 'true'
+        run: pnpm exec vitest run --passWithNoTests --changed "$CHECK_BASE" --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # Keep the required check green only when every part succeeded.
+  check:
+    needs: [check-lint, check-types, check-select, check-unit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          echo "check-lint: ${{ needs.check-lint.result }}, check-types: ${{ needs.check-types.result }}, check-select: ${{ needs.check-select.result }}, check-unit: ${{ needs.check-unit.result }}"
+          test "${{ needs.check-lint.result }}" = success &&
+            test "${{ needs.check-types.result }}" = success &&
+            test "${{ needs.check-select.result }}" = success &&
+            test "${{ needs.check-unit.result }}" = success
 
   # The TeX image, built once per run instead of once in every job that needs it (3 to 4 minutes
   # each). It is kept in the Actions cache under a hash of infra/tex (the Dockerfile pins its base
@@ -122,8 +179,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       - if: steps.changes.outputs.sandbox != 'none'
         run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.sandbox != 'none'
-        run: pnpm exec playwright install --with-deps chromium
+      # Group 2 runs the font and CSP tests that launch Chromium.
+      - if: steps.changes.outputs.sandbox != 'none' && matrix.group == 2
+        run: pnpm exec playwright install --only-shell --with-deps chromium
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changes.outputs.sandbox != 'none'
         uses: ./.github/actions/tex-image
@@ -210,12 +268,9 @@ jobs:
       - if: steps.shards.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.shards.outputs.run == 'true'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.shards.outputs.run == 'true'
-        run: pnpm exec playwright install --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.shards.outputs.run == 'true'
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       # Every spec, or only those the pull request's changes need (.github/test-areas.yml), each
       # shard taking its share of them.
       - if: steps.shards.outputs.run == 'true'
@@ -349,12 +404,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all'
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all'
-        run: pnpm exec playwright install --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all'
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all'
         run: pnpm e2e --project=e2e --grep @a11y
         env:
@@ -393,12 +445,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        run: pnpm exec playwright install --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
         env:
@@ -415,15 +464,15 @@ jobs:
   # them skip. This job runs every Pages spec except the timing rows, with the switch on, when the
   # run tests everything or the pull request changes Pages. Two workers share the runner. The tests
   # that hold a key's time to a ceiling (@timing) run in the `timing` job below.
-  # Two runners, each with half the tests (Playwright's --shard): it was the last required check
-  # to end on every pull request that changed Pages, about 20 minutes against 6 for the others.
+  # Eight runners split the suite. Each run mode uses recent CI timings to weight shard sizes
+  # in Playwright's test order.
   pages-part:
     runs-on: ubuntu-latest
     strategy:
-      # Ordinary PRs report the first failure. Full runs collect both parts.
+      # Ordinary PRs report the first failure. Full runs collect every shard's result.
       fail-fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -443,12 +492,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm exec playwright install --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         # @extended: the slow typing cadence, the fidelity report's other fixtures and replayed
         # sessions, and the every-word click sweep on the fallback breaker. Each has its like in
@@ -456,8 +502,13 @@ jobs:
         # run on main, nightly, manual and ci:full runs, and in repeat when their spec changes.
         run: |
           args=()
-          if [[ "$ORDINARY_PR" == true ]]; then args+=(--grep-invert=@extended --max-failures=1); fi
-          pnpm e2e --project=e2e --shard=${{ matrix.shard }}/2 tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
+          if [[ "$ORDINARY_PR" == true ]]; then
+            args+=(--grep-invert=@extended --max-failures=1)
+            export PWTEST_SHARD_WEIGHTS=38:24:34:22:46:44:27:34
+          else
+            export PWTEST_SHARD_WEIGHTS=17:47:24:34:58:61:20:22
+          fi
+          pnpm e2e --project=e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }} tests/e2e/pages- tests/e2e/pages.spec.ts "${args[@]}"
         env:
           ORDINARY_PR: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
           PAGES: 1
@@ -470,9 +521,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The name branch protection requires for the Pages tests: it reports what both parts did (a
-  # skipped or cancelled part would otherwise leave it skipped, which counts as passing), and fails
-  # unless both succeeded.
+  # The name branch protection requires for the Pages tests. It fails unless all parts succeeded
+  # because a skipped aggregate check would count as passing.
   pages:
     needs: [pages-part]
     if: always()
@@ -510,12 +560,9 @@ jobs:
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm exec playwright install --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts
         env:
@@ -585,14 +632,11 @@ jobs:
           cache: pnpm
       - if: steps.specs.outputs.any == 'true'
         run: pnpm install --frozen-lockfile
-      - if: steps.specs.outputs.any == 'true'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      - if: steps.specs.outputs.any == 'true'
-        run: pnpm exec playwright install --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - id: tex
         if: steps.specs.outputs.any == 'true'
         uses: ./.github/actions/tex-image
+        with:
+          browser-stack: 'true'
       # Each run below starts its own servers (PAGES, VERSIONS and PAPERWEAVE_PDF_EDIT are read
       # when the web app is built). Once the setup is done, a run that fails does not stop the
       # next: the job reports every one.

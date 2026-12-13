@@ -23,6 +23,7 @@ import type { Bridge, Command, CommandResult } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
+import { reveal } from '../eye';
 import type { SharedNodeView } from '../feature';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import {
@@ -216,12 +217,17 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
     view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(at), -1)).scrollIntoView());
   }
 
+  function focus({ mini, kind, box }: Open) {
+    mini.focus('end');
+    if (kind === 'preamble') reveal(box, box.getBoundingClientRect());
+  }
+
   function openAt(pos: number) {
     const view = env.view();
     const kind = kindAt(view.state.doc, pos);
     if (!kind || view.isDestroyed) return;
     if (open) {
-      if (open.pos === pos) return open.mini.focus('end');
+      if (open.pos === pos) return focus(open);
       leave('blur');
       if (open) return;
     }
@@ -261,7 +267,7 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
     fit();
     place(box, view, pos, kind);
     env.say?.(`Editing ${name.toLowerCase()}.`);
-    mini.focus('end');
+    focus(open);
   }
 
   // ---- the node views -------------------------------------------------------------------------

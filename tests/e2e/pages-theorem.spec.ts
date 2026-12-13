@@ -225,10 +225,22 @@ test('theorems and proofs: heads as printed, bodies typed in as prose, the Enter
   // ---- The head goes only with the whole: Backspace at the start of the body deletes nothing.
   await para(page, 'Every vector space').getByText('Every vector space').click();
   await page.keyboard.press('Home');
+  const toolbar = page.getByRole('toolbar', { name: 'Editor tools' });
+  const rowHeight = () => toolbar.evaluate((el) => el.getBoundingClientRect().height);
+  const height = await rowHeight();
   await page.keyboard.press('Backspace');
-  await expect(page.locator(PAGES_SAID)).toHaveText(
-    'Backspace here would delete the head of Theorem 3, which goes only with the whole of Theorem 3: nothing was deleted. Edit it in Source.',
-  );
+  const said = page.locator(PAGES_SAID);
+  const refusal =
+    'Backspace here would delete the head of Theorem 3, which goes only with the whole of Theorem 3: nothing was deleted. Edit it in Source.';
+  await expect(said).toHaveText(refusal);
+  await said.hover();
+  await expect(said).toHaveAttribute('title', refusal);
+  expect(await rowHeight()).toBe(height);
+  await expect(said).toHaveCSS('opacity', '0', { timeout: 10_000 });
+  await expect(said).toHaveCSS('position', 'absolute');
+  await expect(said).toHaveAttribute('aria-live', 'polite');
+  await expect(said).toHaveText(refusal);
+  expect(await rowHeight()).toBe(height);
   await expect(heads.nth(2)).toHaveText('Theorem 3.');
   expect(await exported(page)).toBe(want);
   expect(await wrong(page)).toEqual([]);

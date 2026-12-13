@@ -82,7 +82,7 @@ export const maths: PagesFeature = {
       const draw = (list: readonly { conflict: boolean }[]) => {
         const words = chipWords(list as readonly HeldEdit[]);
         button.hidden = !words;
-        if (words) button.textContent = words;
+        if (words && words !== button.textContent) button.textContent = words;
       };
       draw(held.list());
       offChip = held.onChange(draw);

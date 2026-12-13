@@ -18,7 +18,7 @@
 // slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { keysArrive, PAGES_SAID, person, pointAfter, run, savedBytes } from './helpers';
+import { keysArrive, PAGES_BAR, PAGES_SAID, person, pointAfter, run, savedBytes } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -164,7 +164,8 @@ const after = (word: string, put: string) => (p: string) => p.replace(word, `${w
 const said = (page: Page) => page.locator(SAID);
 const list = (page: Page) => page.getByRole('listbox', { name: 'LaTeX commands' });
 const keys = (page: Page) => page.getByRole('listbox', { name: 'Keys of the bibliography' });
-const undo = (page: Page) => page.locator(VIEW).getByRole('button', { name: /^Undo: remove / });
+const undo = (page: Page) =>
+  page.locator(PAGES_BAR).getByRole('button', { name: /^Undo: remove / });
 const cite = (page: Page) => page.getByRole('dialog', { name: 'Insert a citation' });
 const KEPT = (word: string) => `Typed as text: ${word}. Undo to remove it`;
 
