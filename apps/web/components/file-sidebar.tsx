@@ -703,9 +703,7 @@ export function FileSidebar({
     const entryContent = (
       <>
         <EntryIcon aria-hidden="true" className="files-icon" />
-        <span className="files-name min-w-0 whitespace-normal [overflow-wrap:anywhere]">
-          {name}
-        </span>
+        <span className="files-name min-w-0 flex-1 truncate">{name}</span>
       </>
     );
 

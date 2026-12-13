@@ -180,6 +180,8 @@ const key = new PluginKey('pages-command-atoms');
 /** Room the open field adds to its text, each side, and the field's least width. */
 const PAD = 4;
 const FIELD_MIN = 24;
+/** The width a field is drawn at, least, over what follows where its line has less room. */
+const FIELD_LEAST = 80;
 /**
  * How far the PDF's width of a command's characters may be from their width in the face drawn
  * before the page says it is drawn otherwise (G1-F27): TeX's design sizes and the served faces
@@ -575,12 +577,38 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       this.show();
     }
 
+    /** What the line counts of the open atom: never more than the room it was laid out with. */
     widthWhileOpen(draft: string) {
+      return Math.min(fieldWidth(draft), this.roomWhileOpen() ?? Infinity);
+    }
+
+    private roomWhileOpen() {
       const tail = this.citationTail;
-      const room = tail
+      return tail
         ? layoutFor(this.node).size * measure(tail.tail, marksOf(this.node))
         : this.open?.room;
-      return Math.min(fieldWidth(draft), room ?? Infinity);
+    }
+
+    /**
+     * The field's width. The sheet holds its line ends while it is open, so the line is counted
+     * at `widthWhileOpen`: a field wider than that would wrap the line onto a row nothing counts,
+     * over the paragraph below. Where the room is less than a field can be used in, the field
+     * stands over what follows, in the room the atom keeps in the line, and inside the column.
+     */
+    private fitField(draft: string) {
+      const o = this.open;
+      if (!o) return;
+      const room = this.roomWhileOpen();
+      const col = this.dom.isConnected
+        ? (this.dom.closest('.pg-b') ?? env.root).getBoundingClientRect().right -
+          this.dom.getBoundingClientRect().left
+        : Infinity;
+      const field = Math.max(
+        this.widthWhileOpen(draft),
+        Math.min(fieldWidth(draft), FIELD_LEAST, Math.floor(col)),
+      );
+      o.mini.dom.style.width = `${field}px`;
+      this.dom.style.width = room !== undefined && field > room ? `${room}px` : '';
     }
 
     private drawn(shown: Shown, marks: readonly string[]) {
@@ -689,7 +717,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
             // Nothing typed here (or what they wrote is what was typed): the field follows them.
             o.base = src;
             o.mini.set(src);
-            o.mini.dom.style.width = `${this.widthWhileOpen(src)}px`;
+            this.fitField(src);
           } else {
             // Typed here: nothing typed is touched, and leaving will find the text changed and
             // refuse to overwrite it.
@@ -700,7 +728,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           }
         }
         // The layout was made for the node that was; ask for it again for this one.
-        if (splitChanged) o.mini.dom.style.width = `${this.widthWhileOpen(o.mini.value())}px`;
+        if (splitChanged) this.fitField(o.mini.value());
         if (was !== node || splitChanged) this.later(() => this.size());
       } else if (this.noteBox) {
         // Its note is open: what is written in it now is drawn there (each key typed in it comes
@@ -816,17 +844,14 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       note.setAttribute('role', 'status');
       note.hidden = true;
       const place = env.bridge.atomCommand(this.view.state, pos, base);
-      // The sheet holds its line ends while the field is open. Keep a fitted monospace
-      // command in its printed room so a longer LaTeX spelling can scroll inside it.
-      const fitted =
-        this.dom.classList.contains('pw-c-box') &&
-        this.dom.classList.contains('pw-c-mono') &&
-        !env.root.hasAttribute('data-reading')
-          ? parseFloat(getComputedStyle(this.dom).width)
-          : 0;
+      // The sheet holds its line ends while the field is open. Keep a command in its printed
+      // room (a box's width, else where it stands) so a longer LaTeX spelling scrolls inside it.
+      const fitted = env.root.hasAttribute('data-reading')
+        ? 0
+        : parseFloat(getComputedStyle(this.dom).width) || this.dom.getBoundingClientRect().width;
       this.open = {
         mini,
-        room: fitted >= FIELD_MIN ? fitted : undefined,
+        room: fitted > 0 ? fitted : undefined,
         base,
         note,
         problem: null,
@@ -847,7 +872,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       dom.removeAttribute('role');
       dom.removeAttribute('aria-label');
       dom.removeAttribute('title');
-      mini.dom.style.width = `${this.widthWhileOpen(base)}px`;
+      this.fitField(base);
       // The selection is the atom itself, so that the editor knows where the caret is.
       if (!(
         this.view.state.selection instanceof NodeSelection && this.view.state.selection.from === pos
@@ -867,7 +892,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       o.refused = false;
       this.dom.classList.remove('pw-held');
       if (o.problem !== null && !o.changed) this.say('');
-      o.mini.dom.style.width = `${this.widthWhileOpen(o.mini.value())}px`;
+      this.fitField(o.mini.value());
       this.size();
     }
 
