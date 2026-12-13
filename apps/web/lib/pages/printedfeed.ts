@@ -193,6 +193,8 @@ export function printedFeed(
         cancel = deps.later(() => ask(build), againIn(deps.now() - askedAt));
         return;
       }
+      // This build has no map to establish its citation labels or forms.
+      if (res.status === 404) return finish(build, { runs: new Map(), cite: null });
       const map = res.status === 200 ? await res.json().catch(() => null) : null;
       if (stopped || asking !== build) return;
       if (!valid(map)) return finish(build);
@@ -206,7 +208,7 @@ export function printedFeed(
     };
     deps.fetch(`${base}/lines`).then(
       (res) =>
-        // Whatever goes wrong in reading it, the page keeps what it has: the keys stand in.
+        // If reading the map fails unexpectedly, the page keeps what it has.
         answered(res).catch(() => {
           if (!stopped && asking === build) finish(build);
         }),

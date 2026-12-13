@@ -77,6 +77,7 @@ type NoteSet = {
   /** Each line as the build printed it, where its lines are the PDF's: its page and baseline. */
   printed: { page: number; x: number; y: number }[] | null;
   slices?: number[];
+  baselines?: number[];
 };
 
 const MARKS: Record<string, string> = { emph: 'i', textit: 'i', textbf: 'b', texttt: 'code' };
@@ -171,6 +172,7 @@ export const feet: PagesFeature = {
             lines,
             printed: all,
             slices: all.map((l) => sliceOf({ page: l.page, x: l.x, y: l.y, width: 0 }, f)),
+            baselines: printed?.sharedSource ? undefined : all.map((l) => l.y * PX - f.y),
           };
       }
       // TeX's lines in the note's type: the face drawn is narrower than TeX's design at this size
@@ -464,7 +466,7 @@ export const feet: PagesFeature = {
       layout: {
         note(atom) {
           const set = setOf(atom);
-          return set && { lines: set.lines.length, ...(set.slices && { slices: set.slices }) };
+          return set && { lines: set.lines.length, slices: set.slices, baselines: set.baselines };
         },
         noteRules: () => rules,
       },

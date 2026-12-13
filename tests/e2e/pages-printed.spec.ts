@@ -24,9 +24,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
 import type { LineMap } from '../../packages/latex/src/linemap.ts';
-import { writeZip } from '../../packages/server/src/archive';
-import { installRecorder, type RecorderApi, type Row } from '../../scripts/pages/feel/record.ts';
-import { atRest, choosePages, keysArrive, person, run, signIn } from './helpers';
+import type { PaperLook } from '../../packages/latex/src/look.ts';
+import { readZip, writeZip } from '../../packages/server/src/archive';
+import { overlaps, OVERLAP_PT, spaces } from '../../scripts/pages/feel/frames.ts';
+import {
+  installRecorder,
+  type Frame,
+  type RecorderApi,
+  type Row,
+} from '../../scripts/pages/feel/record.ts';
+import { atRest, choosePages, keysArrive, person, run, savedBytes, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -92,15 +99,15 @@ if (KIT)
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type Build = { id: string; status: string; stale: boolean };
 
-/** The build of the text as it is now, once it has succeeded. */
-async function built(page: Page): Promise<string> {
+/** The newest build of the saved text, once it has succeeded and differs from `after`. */
+async function built(page: Page, after = ''): Promise<string> {
   let id = '';
   await expect
     .poll(
       async () => {
         const res = await page.request.get(`/projects/${projectOf(page)}/builds`);
         const last = ((await res.json()) as { latest: Build | null }).latest;
-        if (!last) return 'no build';
+        if (!last || last.id === after) return 'waiting for a new build';
         if (last.status === 'queued' || last.status === 'running') return 'building';
         id = last.id;
         return last.stale ? 'stale' : last.status;
@@ -111,20 +118,47 @@ async function built(page: Page): Promise<string> {
   return id;
 }
 
+/** The paper's exact root source, before an edit. */
+const sourceOf = (paper: Pick<Paper, 'root' | 'files'>) =>
+  Buffer.from(paper.files().find((f) => f.path === paper.root)!.bytes).toString();
+
+function insertAfter(source: string, anchor: string, text: string) {
+  const at = source.indexOf(anchor);
+  expect(at, `"${anchor}" is in the source`).toBeGreaterThanOrEqual(0);
+  expect(source.indexOf(anchor, at + 1), `"${anchor}" is unique in the source`).toBe(-1);
+  const end = at + anchor.length;
+  return source.slice(0, end) + text + source.slice(end);
+}
+
+async function savedSource(page: Page, source: string) {
+  await savedBytes(
+    page,
+    source,
+    async () => {
+      const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+      expect(res.status()).toBe(200);
+      const { entries } = await readZip(new Uint8Array(await res.body()));
+      return Buffer.from(entries.find((entry) => entry.path === 'main.tex')!.bytes).toString();
+    },
+    { within: 30_000 },
+  );
+}
+
 type Column = { left: number; right: number };
-/** What a build made that this reads: its line map, its columns and the PDF's text. */
+type PrintedLook = Pick<PaperLook, 'columns' | 'headings'>;
+/** The line map, geometry and text of the build. */
 async function madeOf(page: Page, build: string) {
   const base = `/projects/${projectOf(page)}/builds/${build}`;
   let map: LineMap | null = null;
-  let columns: Column[] | null = null;
+  let look: PrintedLook | null = null;
   await expect
     .poll(
       async () => {
         const l = await page.request.get(`${base}/lines`);
         if (l.status() === 200) map = (await l.json()) as LineMap;
         const k = await page.request.get(`${base}/look`);
-        if (k.status() === 200) columns = ((await k.json()) as { columns: Column[] }).columns;
-        return map && columns ? 'made' : 'making';
+        if (k.status() === 200) look = (await k.json()) as PrintedLook;
+        return map && look ? 'made' : 'making';
       },
       { message: "the build's line map and look", timeout: 120_000, intervals: [500] },
     )
@@ -133,7 +167,7 @@ async function madeOf(page: Page, build: string) {
   const text = (await pdfText(new Uint8Array(await pdf.body())))
     .flatMap((p) => p.items.map((i) => i.str))
     .join(' ');
-  return { map: map! as LineMap, columns: columns! as Column[], text };
+  return { map: map! as LineMap, ...(look! as PrintedLook), text };
 }
 
 /** Open a paper's root in Pages, with the recorder in the page. */
@@ -167,13 +201,12 @@ async function still(page: Page) {
   expect(ok, 'the page stops moving').toBe(true);
 }
 
-/** Every row of text drawn on every sheet. */
-const rowsOf = async (page: Page) =>
-  (
-    await page.evaluate(() =>
-      (window as unknown as { __feel: RecorderApi }).__feel.snapshot('printed'),
-    )
-  ).rows.filter((r) => r.kind === 'line');
+const frameOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __feel: RecorderApi }).__feel.snapshot('printed'));
+
+/** Every row of body text drawn on every sheet. */
+const linesOf = (frame: Frame) => frame.rows.filter((r) => r.kind === 'line');
+const rowsOf = async (page: Page) => linesOf(await frameOf(page));
 
 const squash = (s: string) => s.replace(/\s+/g, '');
 /** The rows of the block whose rows hold `words` (spaces aside). */
@@ -181,6 +214,11 @@ function blockOf(rows: Row[], words: string) {
   const at = rows.find((r) => squash(r.text).includes(squash(words)));
   expect(at, `"${words}" is drawn`).toBeTruthy();
   return rows.filter((r) => r.block === at!.block && r.sheet === at!.sheet);
+}
+function commandRow(rows: Row[], block: Row, command: RegExp) {
+  const found = rows.filter((r) => r.block === block.block && command.test(squash(r.text)));
+  expect(found, `one row of the block carries ${command}`).toHaveLength(1);
+  return found[0]!;
 }
 /** The block of the line map whose LaTeX holds `source`, and how many lines TeX set it on. */
 function texLines(map: LineMap, text: string, source: string) {
@@ -212,6 +250,32 @@ const under = (rows: Row[], all: Row[]) =>
       ),
     )
     .map((o) => o.text.slice(0, 40));
+
+/** Score only pairs involving the target, with the same ink bands as the feel check. */
+const overlapsWith = (frame: Frame, target: Row[], adjacent: Row[]) =>
+  target.flatMap((row) => adjacent.flatMap((other) => overlaps({ ...frame, rows: [row, other] })));
+const sharesWidth = (a: Row, b: Row) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > OVERLAP_PT;
+
+/** Check text at the command's height in the opposite column. */
+function overprintsColumn(frame: Frame, target: Row, columns: Column[]) {
+  expect(columns).toHaveLength(2);
+  const inColumn = (row: Row, column: Column) =>
+    row.left >= column.left - SLACK && row.left < column.right;
+  const own = columns.findIndex((column) => inColumn(target, column));
+  expect(own, 'the command row starts in a column').toBeGreaterThanOrEqual(0);
+  const adjacent = linesOf(frame).filter(
+    (row) =>
+      row.sheet === target.sheet &&
+      row.block !== target.block &&
+      inColumn(row, columns[1 - own]!) &&
+      row.text.trim().length > 0 &&
+      Math.abs(row.base - target.base) <= Math.max(row.size, target.size),
+  );
+  expect(adjacent.length, 'body text opposite the command').toBeGreaterThan(0);
+  return overlapsWith(frame, [target], adjacent);
+}
+
 /**
  * The LaTeX drawn in rows: every control word (`\name`) of their text that the PDF does not print
  * (a `\verb` of a command prints it, and is drawn so).
@@ -224,10 +288,10 @@ const latexIn = (rows: Row[], pdf: string) =>
       .map((w) => `${w} in "${r.text.slice(0, 50)}"`),
   );
 
-/** Where `phrase` is drawn, after its k-th character that is not a space. */
-async function pointIn(page: Page, phrase: string, k: number) {
+/** Where the k-th character of `phrase` is drawn (ignoring spaces). */
+async function pointIn(page: Page, phrase: string, k: number, edge: 'start' | 'end' = 'end') {
   const at = await page.evaluate(
-    ({ GALLEY, phrase, k }) => {
+    ({ GALLEY, phrase, k, edge }) => {
       const gap = /\s/;
       const want = phrase.replace(/\s/g, '');
       const kk = phrase.slice(0, k).replace(/\s/g, '').length;
@@ -250,11 +314,11 @@ async function pointIn(page: Page, phrase: string, k: number) {
         range.setStart(ref.node, ref.i);
         range.setEnd(ref.node, ref.i + 1);
         const r = range.getBoundingClientRect();
-        return { x: r.right - 0.6, y: r.top + r.height / 2 };
+        return { x: edge === 'start' ? r.left : r.right - 0.6, y: r.top + r.height / 2 };
       }
       return null;
     },
-    { GALLEY, phrase, k },
+    { GALLEY, phrase, k, edge },
   );
   expect(at, `"${phrase}" is drawn`).not.toBeNull();
   return at!;
@@ -290,8 +354,31 @@ for (const paper of PAPERS)
     const build = await built(page);
     const made = await madeOf(page, build);
     await landed(page, build);
-    const rows = await rowsOf(page);
+    const frame = await frameOf(page);
+    const rows = linesOf(frame);
     expect(rows.length).toBeGreaterThan(20);
+    const raised = blockOf(rows, paper.raised.drawn);
+    const address = blockOf(rows, paper.address);
+    for (const block of [raised, address])
+      expect(
+        block.some((row) => row.space !== undefined),
+        'word spacing is measured',
+      ).toBe(true);
+    expect(
+      spaces({ ...frame, rows: [...raised, ...address] }),
+      'word spaces stay within TeX’s limits around the raised mark and URL',
+    ).toEqual([]);
+    if (paper !== FIXTURE) {
+      const star = commandRow(rows, raised[0]!, /\*/);
+      const url = commandRow(rows, address[0]!, /https?:\/\//);
+      expect(
+        {
+          superscript: overprintsColumn(frame, star, made.columns),
+          url: overprintsColumn(frame, url, made.columns),
+        },
+        'the commands do not overprint the adjacent column',
+      ).toEqual({ superscript: [], url: [] });
+    }
     // (On main: `\textsuperscript`, `\url` and the citations' keys, drawn as their LaTeX.)
     expect(latexIn(rows, made.text)).toEqual([]);
     // Neither LaTeX nor a key, muted: every command and citation as the PDF prints it, or set by
@@ -301,13 +388,12 @@ for (const paper of PAPERS)
     );
     await expect(otherwise).toHaveCount(0);
     // The raised mark's paragraph, on TeX's rows over nothing, and the address in its column.
-    const raised = blockOf(rows, paper.raised.drawn);
     const tex = paper.files().find((f) => f.path === paper.root)!;
     const text = Buffer.from(tex.bytes).toString();
     expect(raised).toHaveLength(texLines(made.map, text, paper.raised.source));
     expect(outside(raised, made.columns)).toEqual([]);
     expect(under(raised, rows)).toEqual([]);
-    expect(outside(blockOf(rows, paper.address), made.columns)).toEqual([]);
+    expect(outside(address, made.columns)).toEqual([]);
   });
 
 test("the raised mark's paragraph takes TeX's rows and lies over nothing; typed in, it is still drawn as printed", async ({
@@ -319,17 +405,43 @@ test("the raised mark's paragraph takes TeX's rows and lies over nothing; typed 
   const build = await built(page);
   const made = await madeOf(page, build);
   await landed(page, build);
-  const text = Buffer.from(FIXTURE.files().find((f) => f.path === 'main.tex')!.bytes).toString();
-  const rested = async (when: string, map: LineMap, source: string) => {
+  const text = sourceOf(FIXTURE);
+  const rested = async (
+    when: string,
+    build: Awaited<ReturnType<typeof madeOf>>,
+    source: string,
+  ) => {
     const rows = await rowsOf(page);
     const raised = blockOf(rows, FIXTURE.raised.drawn);
-    expect(raised.length, `${when}: its rows`).toBe(texLines(map, source, FIXTURE.raised.source));
-    expect(outside(raised, made.columns), `${when}: rows out of the column`).toEqual([]);
+    const heading = blockOf(rows, 'Marks and Addresses')[0]!;
+    const pitch = build.headings.section?.each?.find((h) => h.key === 'marksandaddresses')?.below;
+    expect(pitch, `${when}: the PDF shows the opening heading’s following pitch`).toEqual(
+      expect.any(Number),
+    );
+    expect(heading.sheet).toBe(raised[0]!.sheet);
+    expect(
+      Math.abs(raised[0]!.base - heading.base - pitch!),
+      `${when}: the opening heading keeps the PDF’s pitch to its first paragraph`,
+    ).toBeLessThanOrEqual(0.5);
+    expect(raised.length, `${when}: its rows`).toBe(
+      texLines(build.map, source, FIXTURE.raised.source),
+    );
+    expect(outside(raised, build.columns), `${when}: rows out of the column`).toEqual([]);
     expect(under(raised, rows), `${when}: rows it lies over`).toEqual([]);
+    return heading;
   };
   // (On main: TeX's rows, but the one with the mark, drawn as its LaTeX, ran 94 points past its
   // column, over the other column.)
-  await rested('at rest', made.map, text);
+  const initialHeading = await rested('at rest', made, text);
+  const expectHeadingToStay = (heading: Row, when: string) => {
+    expect(heading.sheet, `${when}: the opening heading stays on its sheet`).toBe(
+      initialHeading.sheet,
+    );
+    expect(
+      Math.abs(heading.base - initialHeading.base),
+      `${when}: the opening heading keeps its baseline`,
+    ).toBeLessThanOrEqual(0.5);
+  };
   const star = page.locator(`${GALLEY} .pw-raw_inline`, { hasText: /^\*$/ });
   await expect(star).toHaveClass(/\bpw-c-sup\b/);
 
@@ -339,23 +451,43 @@ test("the raised mark's paragraph takes TeX's rows and lies over nothing; typed 
   // breaker's (it is not TeX's): not asked here.
   const release = await holdAfter(page, build);
   const end = 'spread over the rest of the page';
-  await typeAt(page, end, end.length, ' too');
-  await atRest(page, { held: true });
-  await expect(star).toHaveClass(/\bpw-c-sup\b/);
-  const typed = blockOf(await rowsOf(page), FIXTURE.raised.drawn);
-  expect(latexIn(typed, '')).toEqual([]);
-  expect(outside(typed, made.columns)).toEqual([]);
+  const edited = insertAfter(text, end, ' too');
+  try {
+    await typeAt(page, end, end.length, ' too');
+    await atRest(page, { held: true });
+    await still(page);
+    const frame = await frameOf(page);
+    expect(frame.marks.settled, 'the edit is still drawn before its build lands').toBe(build);
+    const rows = linesOf(frame);
+    expectHeadingToStay(blockOf(rows, 'Marks and Addresses')[0]!, 'typed in');
+    const typed = blockOf(rows, FIXTURE.raised.drawn);
+    const paragraph = rows.filter((r) => r.block === typed[0]!.block);
+    const successor = blockOf(rows, 'The block of notes is set')[0]!;
+    const below = rows.filter((r) => r.block === successor.block);
+    expect(squash(paragraph.map((r) => r.text).join(' '))).toContain('restofthepagetoo.');
+    expect(successor.block, 'the following block is drawn').toBeGreaterThan(typed[0]!.block);
+    expect(
+      paragraph.some((r) => r.sheet === successor.sheet && sharesWidth(r, successor)),
+      'the successor shares the sheet and column',
+    ).toBe(true);
+    expect(
+      overlapsWith(frame, paragraph, below),
+      'the held paragraph does not overprint its successor',
+    ).toEqual([]);
+    await expect(star).toHaveClass(/\bpw-c-sup\b/);
+    expect(latexIn(typed, '')).toEqual([]);
+    expect(outside(typed, made.columns)).toEqual([]);
+  } finally {
+    release();
+  }
 
   // Built again: on TeX's rows, over nothing.
-  release();
-  const next = await built(page);
+  await savedSource(page, edited);
+  const next = await built(page, build);
   const again = await madeOf(page, next);
   await landed(page, next);
-  await rested(
-    'built again',
-    again.map,
-    text.replace('rest of the page.', 'rest of the page too.'),
-  );
+  const landedHeading = await rested('built again', again, edited);
+  expectHeadingToStay(landedHeading, 'built again');
 });
 
 test('a \\url line stays inside its column', async ({ browser }) => {
@@ -365,8 +497,20 @@ test('a \\url line stays inside its column', async ({ browser }) => {
   const build = await built(page);
   const made = await madeOf(page, build);
   await landed(page, build);
-  const rows = await rowsOf(page);
+  const frame = await frameOf(page);
+  const rows = linesOf(frame);
   const line = blockOf(rows, FIXTURE.address);
+  const before = blockOf(rows, 'The block of notes is set').at(-1)!;
+  const after = blockOf(rows, 'To build the paper')[0]!;
+  const addressLine = line[0]!;
+  expect(before.block).toBeLessThan(addressLine.block);
+  expect(after.block).toBeGreaterThan(addressLine.block);
+  expect(
+    [before, after].every((r) => r.sheet === addressLine.sheet && sharesWidth(r, addressLine)),
+  ).toBe(true);
+  expect(overlapsWith(frame, line, [before, after]), 'the URL and its neighbouring rows').toEqual(
+    [],
+  );
   // One row, as TeX set it, the address in the typewriter face as wide as the PDF's (its
   // `\verb` showed how wide that sets a character), and inside its column. (On main: its LaTeX,
   // in the galley's face for LaTeX, ran 32 points past the column.)
@@ -374,6 +518,40 @@ test('a \\url line stays inside its column', async ({ browser }) => {
   expect(outside(line, made.columns)).toEqual([]);
   const url = page.locator(`${GALLEY} .pw-raw_inline`, { hasText: 'http://pages.example/v1.2/' });
   await expect(url).toHaveClass(/\bpw-c-mono\b/);
+});
+
+test('double-clicking a fitted URL keeps the source field clear of the next word', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-printed-open-url');
+  await open(page, email, FIXTURE);
+  const build = await built(page);
+  await landed(page, build);
+  const release = await holdAfter(page, build);
+  const address = 'https://example.org';
+  const source = `\\url{${address}}`;
+  const typed = ` ${source} nearby`;
+  try {
+    await typeAt(page, FIXTURE.address, 'Its'.length, typed);
+    const url = page.locator(`${GALLEY} .pw-c-typeset.pw-c-mono`, { hasText: address });
+    await expect(url).toHaveClass(/\bpw-c-box\b/);
+    await url.dblclick();
+    const field = page.getByRole('textbox', { name: 'LaTeX of command' });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(source);
+    await still(page);
+    const { x, y } = await pointIn(page, 'nearby', 1, 'start');
+    const bounds = (await field.boundingBox())!;
+    expect(y).toBeGreaterThan(bounds.y);
+    expect(y).toBeLessThan(bounds.y + bounds.height);
+    expect(bounds.x + bounds.width, 'the URL field ends before the next word').toBeLessThan(x);
+    await field.press('Escape');
+    await expect(url).toHaveClass(/\bpw-c-box\b/);
+    await savedSource(page, insertAfter(sourceOf(FIXTURE), '\n\nIts', typed));
+  } finally {
+    release();
+  }
 });
 
 const START = 'Typing starts here';
@@ -508,6 +686,34 @@ test('a late mono font refits an inferred URL and reevaluates its width guard', 
     await typeAt(page, anchor, anchor.length, ` \\url{${address}} and`);
     const atom = page.locator(`${GALLEY} .pw-c-typeset.pw-c-mono`, { hasText: address });
     await expect(atom).toHaveClass(/\bpw-c-box\b/);
+    await still(page);
+    const faces = await atom.evaluate((el) => {
+      const outer = getComputedStyle(el);
+      const body = getComputedStyle(el.parentElement!);
+      const inner = getComputedStyle(el.querySelector('.pw-c-fit')!);
+      const family = (list: string) => list.split(',')[0]!.replace(/["']/g, '').trim();
+      return {
+        outer: { family: outer.fontFamily, style: outer.fontStyle },
+        body: { family: body.fontFamily, style: body.fontStyle },
+        inner: family(inner.fontFamily),
+        mono: family(inner.getPropertyValue('--pw-font-mono')),
+        pitch: (3 * Number.parseFloat(body.getPropertyValue('--pg-line'))) / 4,
+      };
+    });
+    expect(faces.outer, 'the inferred URL box uses the surrounding row face').toEqual(faces.body);
+    expect(faces.mono, 'the page declares its mono face').not.toBe('');
+    expect(faces.inner, 'the fitted URL letters keep their mono face').toBe(faces.mono);
+    const frame = await frameOf(page);
+    expect(frame.marks.settled, 'the URL was typed while its build was held').toBe(build);
+    const rows = linesOf(frame);
+    const paragraph = blockOf(rows, anchor);
+    const urlRow = commandRow(rows, paragraph[0]!, /https:\/\/example\.org\/fresh/);
+    const adjacent = paragraph.filter((row) => row !== urlRow && sharesWidth(row, urlRow));
+    expect(adjacent.length, 'the URL paragraph spans rows in its column').toBeGreaterThan(0);
+    const pitch = Math.min(...adjacent.map((row) => Math.abs(row.base - urlRow.base)));
+    expect(Math.abs(pitch - faces.pitch), 'the URL row keeps the body pitch').toBeLessThanOrEqual(
+      0.5,
+    );
     const before = await atom.evaluate((el) => {
       const fit = el.querySelector<HTMLElement>('.pw-c-fit')!;
       const scale = fit.style.transform ? new DOMMatrix(fit.style.transform).a : 1;
@@ -565,6 +771,10 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
   // from the build's labels, in the form its \citep's (which the style makes it) print. (On main:
   // its key, muted.)
   const cite = page.locator(CITES, { hasText: 'Quist, 2021' }).filter({ hasNotText: 'Marlow' });
+  const marlow = '(Marlow and Quist, 2019)';
+  const addedCitation = page
+    .locator(`${GALLEY} > p`, { hasText: 'A paragraph to type into sits here' })
+    .locator('.pw-cite', { hasText: 'Marlow and Quist, 2019' });
   const printed = async (when: string) => {
     await expect(cite, when).toHaveText('(Quist, 2021)');
     await expect(cite, when).toHaveClass(/\bpw-c-build\b/);
@@ -574,20 +784,33 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
 
   // Words typed right before it, its builds held back: it stays printed while typed next to.
   const release = await holdAfter(page, build);
-  await typeAt(page, 'after a citation', 'after a citation'.length, ' here');
-  await atRest(page, { held: true });
-  await printed('typed next to');
-  // And a citation typed whole is drawn as the build would print it, not as its key.
-  await typeAt(page, 'before the end', 'before'.length, ' a second \\citep{marlow2019} and');
-  await expect(page.locator(CITES, { hasText: 'Marlow and Quist, 2019' }).last()).toHaveText(
-    '(Marlow and Quist, 2019)',
-  );
-
-  release();
-  const next = await built(page);
-  await madeOf(page, next);
+  const anchor = 'after a citation';
+  const first = insertAfter(sourceOf(FIXTURE), anchor, ' here');
+  const added = ' a second \\citep{marlow2019} and';
+  const last = insertAfter(first, ' and before', added);
+  let intermediate: string;
+  try {
+    await typeAt(page, anchor, anchor.length, ' here');
+    await savedSource(page, first);
+    intermediate = await built(page, build);
+    await atRest(page, { held: true });
+    await printed('typed next to');
+    // And a citation typed whole is drawn as the build would print it, not as its key.
+    await typeAt(page, 'before the end', 'before'.length, added);
+    await expect(addedCitation).toHaveText(marlow);
+    await savedSource(page, last);
+  } finally {
+    release();
+  }
+  const next = await built(page, intermediate);
+  const rebuilt = await madeOf(page, next);
   await landed(page, next);
   await printed('built again');
+  await expect(addedCitation).toHaveText(marlow);
+  const pdf = squash(rebuilt.text.replace(/(?<=\p{L})-\s+(?=\p{L})/gu, ''));
+  expect(pdf, 'the rebuilt PDF prints the inserted citation in its paragraph').toContain(
+    squash(`a second ${marlow} and`),
+  );
 });
 
 // fixtures/pages-bib/far (BIB-FIT, #574) cites nothing in its text: with citations in it, the page
@@ -693,12 +916,18 @@ test('a paper that cites in its text hides no line: before its build, after it, 
 
   // Typed into, as pages-bib-far.spec.ts types (its builds held back), and built again.
   const hold = await holdAfter(page, build);
-  await typeAt(page, 'This paragraph', 'This paragraph'.length, ' long');
-  await atRest(page, { held: true });
-  expect(await coverOf(page), 'rows hidden while typed in').toBe('0');
-  await expect.soft(cites).toHaveText(printed);
-  hold();
-  const next = await built(page);
+  const anchor = 'This paragraph';
+  const edited = insertAfter(sourceOf(CITED), anchor, ' long');
+  try {
+    await typeAt(page, anchor, anchor.length, ' long');
+    await atRest(page, { held: true });
+    expect(await coverOf(page), 'rows hidden while typed in').toBe('0');
+    await expect.soft(cites).toHaveText(printed);
+    await savedSource(page, edited);
+  } finally {
+    hold();
+  }
+  const next = await built(page, build);
   const again = await madeOf(page, next);
   await landed(page, next);
   expect(await coverOf(page), 'rows hidden once built again').toBe('0');
@@ -711,5 +940,8 @@ test('a paper that cites in its text hides no line: before its build, after it, 
       .map((r) => `${r.text.slice(0, 40)} (${r.coveredBy})`),
   ).toEqual([]);
   expect(latexIn(rows, again.text)).toEqual([]);
-  expect(made.text).toContain('Okafor');
+  expect(again.text).toContain('Okafor');
+  expect(squash(again.text), 'the rebuilt PDF includes the typed words').toContain(
+    squash('This paragraph long is the one'),
+  );
 });

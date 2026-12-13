@@ -375,6 +375,34 @@ describe('printedRuns: inline commands that are not citations', () => {
     expect([...got]).toEqual([['\\code{push(q, x)}', { text: 'push(q, x)', mono: true, em: 5 }]]);
   });
 
+  test('a built unstarred verb keeps all literal cells, including its edges', () => {
+    const literal = ' p  q  ';
+    const command = `\\verb|${literal}|`;
+    const src = SRC1.replace('\\method{}', command);
+    const runs = one(src, words1([w('p  q', 1, true, 1.2)]));
+    expect(runs.get(command)).toEqual({ text: 'p  q', mono: true, em: 2.4 });
+    expect(commandShown(command, runs)).toMatchObject({
+      how: 'build',
+      text: literal,
+      mono: true,
+      preserveSpaces: true,
+      em: 4.2,
+    });
+
+    // With literal spaces in the PDF item before its first glyph, there is no exact width.
+    const unmeasured = one(src, words1([w(literal, 1, true, 1.2)]));
+    expect(unmeasured.get(command)).toEqual({ text: 'p  q', mono: true });
+    const natural = commandShown(command, unmeasured);
+    expect(natural).toMatchObject({ how: 'build', text: literal, preserveSpaces: true });
+    expect(natural.em).toBeUndefined();
+    unmeasured.set('\\verb|abc|', { text: 'abc', mono: true, em: 1.8 });
+    expect(commandShown(command, unmeasured).em).toBe(4.2);
+    unmeasured.set('\\verb|abc|', { text: 'abc', mono: true, em: 2.1 });
+    expect(commandShown(command, unmeasured).em).toBe(4.9);
+    unmeasured.delete('\\verb|abc|');
+    expect(commandShown(command, unmeasured).em).toBeUndefined();
+  });
+
   test('a run only partly fixed-pitch is in the body face', () => {
     const got = one(SRC1, words1([w('We', 1, true), w('ave', 1)]));
     expect(got.get('\\method{}')).toEqual({ text: 'We ave', mono: false, em: 3 });

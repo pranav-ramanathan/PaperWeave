@@ -230,11 +230,12 @@ export type BreakOptions = {
    */
   frozen?: readonly Kept[];
   /**
-   * Whether to keep TeX's lines where one is too wide as drawn (`tooWide`), as an overfull line
-   * of TeX's last pass; asked only then. The view keeps them where the width is not the face's
-   * (an atom drawn as its key, or open in a field, wider than what it stands for).
+   * Whether to keep TeX's lines where one is too wide as drawn, asked only then. `canWrap`
+   * reports an overfull line after the frozen prefix with room for a break between words.
    */
-  overfull?: () => boolean;
+  overfull?: (canWrap: boolean) => boolean;
+  /** Whether an overfull retry can start after the lines that already fit. */
+  keepFittingPrefix?: () => boolean;
 };
 
 /** A text block's lines, and how many of them were kept frozen. */
@@ -258,15 +259,25 @@ export function breakText(
 ): Broken {
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
     const tex = texLines(para, set, measure, opts.frozen ?? []);
-    if (!tooWide(para, tex.lines, set) || opts.overfull?.()) return tex;
+    const firstOverfull = tex.lines.findIndex((line, i) => lineTooWide(para, line, set, i));
+    if (firstOverfull < 0) return tex;
+    if (opts.overfull?.(canBreakOverfull(para, tex.lines, set, tex.frozen))) return tex;
     // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
     // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
     // any looseness allowed (`\sloppy`), which never runs a line past its column where another
     // break can be had. Where one still is, after the lines kept frozen, first fit's.
-    const sloppy = texLines(para, set, measure, opts.frozen ?? [], { tolerance: 10000 });
-    if (!tooWide(para, sloppy.lines, set)) return { ...sloppy, loose: true };
-    const kept = tex.lines.slice(0, tex.frozen);
-    return { frozen: kept.length, lines: firstFit(para, set, measure, kept), loose: true };
+    // A wide source command can spoil the line that holds it without spoiling those above it.
+    // Hold those earlier lines for this retry only; the view tracks only the caret's frozen lines.
+    const prefix = opts.keepFittingPrefix?.()
+      ? tex.lines.slice(0, Math.max(tex.frozen, firstOverfull))
+      : null;
+    const sloppy = texLines(para, set, measure, prefix ?? opts.frozen ?? [], {
+      tolerance: 10000,
+    });
+    if (!tooWide(para, sloppy.lines, set))
+      return { ...sloppy, frozen: Math.min(tex.frozen, sloppy.frozen), loose: true };
+    const kept = prefix ?? tex.lines.slice(0, tex.frozen);
+    return { frozen: tex.frozen, lines: firstFit(para, set, measure, kept), loose: true };
   }
   // First fit never breaks inside a word or at a tie: a kept line must end after spaces.
   const kept: Line[] = [];
@@ -594,6 +605,19 @@ export function drawnWidth(para: Para, l: Line): number {
   return (l.fitted ?? l.natural) + l.space * gaps;
 }
 
+const lineTooWide = (para: Para, l: Line, set: Setting, i: number) =>
+  drawnWidth(para, l) > set.width - (i === 0 ? set.indent : 0) + 0.01;
+
+/** Whether an overfull line has a word break after the lines that are to stay in place. */
+export function canBreakOverfull(para: Para, lines: readonly Line[], set: Setting, from = 0) {
+  return lines.some(
+    (line, i) =>
+      i >= from &&
+      lineTooWide(para, line, set, i) &&
+      para.text.slice(line.from, line.to - line.trail).includes(' '),
+  );
+}
+
 /**
  * Whether any of a block's lines is wider than its room even fitted as far as it may be
  * (`fitLine`): the page draws the text wider than TeX's lines or TeX's model of them have it (a
@@ -603,7 +627,7 @@ export function drawnWidth(para: Para, l: Line): number {
  * breaker gives way to first fit (`breakText`). A hundredth of a pixel is rounding, not room.
  */
 export function tooWide(para: Para, lines: readonly Line[], set: Setting): boolean {
-  return lines.some((l, i) => drawnWidth(para, l) > set.width - (i === 0 ? set.indent : 0) + 0.01);
+  return lines.some((l, i) => lineTooWide(para, l, set, i));
 }
 
 /**
@@ -614,14 +638,6 @@ export function tooWide(para: Para, lines: readonly Line[], set: Setting): boole
  */
 export const SHRINK = 1 / 3;
 export const STRETCH = 1;
-
-/**
- * How far a word space may give on a line the page keeps on TeX's lines though they are too wide
- * for it (view.ts: an atom of its block is drawn otherwise than the PDF printed it, or a formula
- * of it is open in its field): as far as the page ever let a space go, so that the line ends at
- * its column rather than past it. A line drawn so tight is counted (`squeezedLine`).
- */
-export const LAST_SHRINK = 3 / 4;
 
 /**
  * How much smaller or larger a line's letters may be drawn where its word spaces cannot take
@@ -640,8 +656,7 @@ export const FIT = 0.03;
  * letters' share of their size (`Line.fit`) and the line's width so drawn before its spacing
  * (`Line.fitted`). Where even that is not enough the spaces stay at their least or most: the line
  * is then wider than its room (`tooWide`), or ends short of it. A line without spaces is only
- * narrowed. With `squeeze` past `SHRINK` (`LAST_SHRINK`), the spaces of a line still too wide with
- * its letters at their least go on giving, down to that share less than the face's.
+ * narrowed.
  */
 export function fitLine(
   sized: number,
@@ -650,10 +665,8 @@ export function fitLine(
   face: number,
   room: number,
   at: (share: number) => number = (share) => share * sized,
-  squeeze = SHRINK,
 ): { space: number; fit: number; drawn: number } {
   const least = (1 - SHRINK) * face;
-  const floor = (1 - Math.max(squeeze, SHRINK)) * face;
   const most = (1 + STRETCH) * face;
   let fit = 1;
   let drawn = sized;
@@ -686,7 +699,7 @@ export function fitLine(
   if (!gaps) return { space: 0, fit, drawn: drawn + fixed };
   const space = (room - drawn - fixed) / gaps;
   return {
-    space: Math.min(most - fit * face, Math.max(floor - fit * face, space)),
+    space: Math.min(most - fit * face, Math.max(least - fit * face, space)),
     fit,
     drawn: drawn + fixed,
   };
@@ -715,8 +728,7 @@ export function atShare(measure: Measure, share: number): Measure {
  * A line of TeX's, `[from, to)` of a block with `trail` spaces at its end, set in `avail`: a
  * justified one (`justify`) fitted to its width as TeX fitted it (`fitLine`), and any line wider
  * than its room fitted into it (TeX shrinks the last line and an unjustified one too). `face` is
- * the space of the block's body face, `squeeze` how far its spaces may give (`fitLine`). Used for
- * TeX's breaks here and for a build's (settle.ts).
+ * the space of the block's body face. Used for TeX's breaks here and for a build's (settle.ts).
  */
 export function texLine(
   para: Para,
@@ -728,7 +740,6 @@ export function texLine(
   justify: boolean,
   measure: Measure,
   face: number,
-  squeeze = SHRINK,
 ): Line {
   const end = to - trail;
   const dash = hyphen ? measure('-', fontAt(para, to)) : 0;
@@ -747,7 +758,7 @@ export function texLine(
   }
   // The letters at a share of their size, measured so: what of the line is not at its own size.
   const at = (share: number) => widthOf(para, from, end, atShare(measure, share)) - fixed + dash;
-  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at, squeeze);
+  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at);
   return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fitted: drawn } : {}) };
 }
 
@@ -791,10 +802,10 @@ function finish(
 }
 
 /**
- * A text block's lines after a change made while an input method is composing: the same line
- * ends, moved with the text (`map`), and only the word spaces worked out again. Breaking afresh
- * could move a line end past the text being composed; the editor would then redraw that text,
- * which ends the composition (spike finding 8). Null if the old ends no longer fit the text.
+ * Hold line ends so they do not redraw text an input method is composing, or an open field.
+ * Composition maps the ends with the text. A field changes only atom widths: with the same node
+ * and setting (`sameNode`), keep the exact fit of the lines whose widths did not change.
+ * Null if the old ends no longer fit the text.
  */
 export function keepLines(
   para: Para,
@@ -802,17 +813,30 @@ export function keepLines(
   map: (offset: number) => number,
   set: Setting,
   measure: Measure,
+  sameNode?: Para,
 ): Line[] | null {
   const { text } = para;
+  const changedAtoms = sameNode?.runs.filter((run, i) => run.atom !== para.runs[i].atom);
   const lines: Line[] = [];
   let from = 0;
   for (let li = 0; li < old.length; li++) {
+    const line = old[li];
     const last = li === old.length - 1;
-    const to = last ? text.length : map(old[li].to);
+    const to = last ? text.length : map(line.to);
     if (to < from || to > text.length) return null;
+    if (
+      changedAtoms &&
+      from === line.from &&
+      to === line.to &&
+      !changedAtoms.some((run) => run.from >= from && run.from < to)
+    ) {
+      lines.push(line);
+      from = to;
+      continue;
+    }
     let trail = 0;
     while (!last && to - trail > from && text[to - trail - 1] === ' ') trail++;
-    const hyphen = !last && old[li].hyphen;
+    const hyphen = !last && line.hyphen;
     const natural =
       widthOf(para, from, to - trail, measure) + (hyphen ? measure('-', fontAt(para, to)) : 0);
     const avail = set.width - (li === 0 ? set.indent : 0);
@@ -1002,27 +1026,35 @@ function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said
  * Widths measured with a canvas in the fonts the page draws with, cached per font for short
  * strings: a paragraph being typed in asks for the same words again at every key.
  */
-export function canvasMeasure(): Measure & { clear(): void } {
+export function canvasMeasure(): Measure & {
+  ascent(text: string, font: FontKey): number;
+  clear(): void;
+} {
   const ctx = document.createElement('canvas').getContext('2d')!;
   const cache = new Map<FontKey, Map<string, number>>();
   // The canvas writes `font` back in its own spelling, so what was set is remembered here.
   let set = '';
-  const measure = ((text: string, font: FontKey) => {
+  const metrics = (text: string, font: FontKey) => {
+    if (set !== font) ctx.font = set = font;
+    ctx.fontKerning = 'normal';
+    // As the page draws its text (pages-view.css): each glyph at its design width, not rounded
+    // to a whole pixel, as TeX's metrics have it.
+    ctx.textRendering = 'geometricPrecision';
+    return ctx.measureText(text);
+  };
+  const measure: Measure = (text, font) => {
     let words = cache.get(font);
     if (!words) cache.set(font, (words = new Map()));
     let w = words.get(text);
     if (w === undefined) {
-      if (set !== font) ctx.font = set = font;
-      ctx.fontKerning = 'normal';
-      // As the page draws its text (pages-view.css): each glyph at its design width, not rounded
-      // to a whole pixel, as TeX's metrics have it.
-      ctx.textRendering = 'geometricPrecision';
-      w = ctx.measureText(text).width;
+      w = metrics(text, font).width;
       // Words come back again and again; a whole line seldom does, and would only fill the cache.
       if (text.length <= 24) words.set(text, w);
     }
     return w;
-  }) as Measure & { clear(): void };
-  measure.clear = () => cache.clear();
-  return measure;
+  };
+  return Object.assign(measure, {
+    ascent: (text: string, font: FontKey) => metrics(text, font).actualBoundingBoxAscent,
+    clear: () => cache.clear(),
+  });
 }

@@ -108,8 +108,8 @@ export default defineConfig({
   globalSetup: './tests/e2e-global-setup.ts',
   timeout: 90_000,
   // One at a time unless E2E_WORKERS says otherwise, so that the timing tests are not competing
-  // with the others for the CPU. With one build worker, 3 let its queue make a test wait longer
-  // than its five seconds for a build; CI's shards run two build workers (E2E_BUILD_WORKERS).
+  // with the others for the CPU. With one build worker, three tests can wait too long for a build.
+  // The general browser shards run two build workers (E2E_BUILD_WORKERS).
   workers: Number(process.env.E2E_WORKERS) || 1,
   reporter: 'list',
   use: {

@@ -2,23 +2,18 @@
 // lines a pinned block is drawn with, and the settler under every order in which builds, maps,
 // keys and edits can arrive, with what the status then says (honest.ts; its own cases are in
 // honest.test.ts).
-import { lineMap, parse, parseSyncTeX } from '@paperweave/latex';
+import { schema } from '@paperweave/bridge';
+import { blockHash, lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { describe, expect, test } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
-import { carry, contentOffset, type Here, printedSpan } from './carry';
+import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
+import { type FeatureEnv, mountFeatures } from './feature';
+import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
-import {
-  ATOM,
-  drawnWidth,
-  FIT,
-  LAST_SHRINK,
-  type Line,
-  type Measure,
-  type Para,
-  type Setting,
-} from './lines';
+import { ATOM, drawnWidth, FIT, type Line, type Measure, type Para, type Setting } from './lines';
 import {
   type Heard,
   heardBuilds,
@@ -32,6 +27,8 @@ import {
   tooWide,
   untilMade,
 } from './settle';
+import { ARTICLE } from './sheets';
+import { partOf } from './view';
 
 // ---------------------------------------------------------------- A build, typeset by hand
 // As linemap.test.ts does it: each line a line box, each word a text item and an `x` record
@@ -89,6 +86,13 @@ const LINES: TLine[] = [
   },
 ];
 const MAP = built(SRC, LINES);
+const LOWER_MAP: LineMap = {
+  ...MAP,
+  blocks: MAP.blocks.map((block) => ({
+    ...block,
+    lines: block.lines.map((line) => ({ ...line, y: line.y + 12 })),
+  })),
+};
 
 /** The text blocks of a source as the view gives them, named by their first word. */
 function here(src: string): Here<string>[] {
@@ -280,10 +284,14 @@ describe('pinnedLines', () => {
     expect(gapOf(fits[0])).toBeLessThan(2.01);
     expect(widthDrawn(p, fits[0])).toBeCloseTo(208 - 0.02, 6);
     expect(tooWide(p, fits, at(208))).toBe(false);
-    // 1 px less room: fitted by all it may be, it is still 0.7 px wider than the column.
-    const over = pinnedLines(p, ends, at(207), measure)!;
-    expect(widthDrawn(p, over[0])).toBeCloseTo(207.7, 6);
-    expect(tooWide(p, over, at(207))).toBe(true);
+    // The tighter columns retain the same fit limits even when the line exceeds their room.
+    for (const width of [207, 205]) {
+      const over = pinnedLines(p, ends, at(width), measure)!;
+      expect(gapOf(over[0])).toBeCloseTo(2, 9);
+      expect(over[0].fit).toBe(1 - FIT);
+      expect(widthDrawn(p, over[0])).toBeCloseTo(207.7, 6);
+      expect(tooWide(p, over, at(width))).toBe(true);
+    }
     // The first line's room is less its indent; the last line too may be too wide.
     expect(tooWide(p, fits, { ...at(208), indent: 14 })).toBe(true);
     const last = pinnedLines(p, [], at(200), measure)!;
@@ -291,29 +299,100 @@ describe('pinnedLines', () => {
     expect(tooWide(p, last, at(260))).toBe(false);
   });
 
-  test('a line kept on TeX’s lines though too wide: its letters at their least, then its spaces down to a quarter of the face’s, so that it ends at its room (line-fit)', () => {
-    // At 207 px (above), fitted as TeX lets it, the line is 0.7 px too wide. A block the page
-    // keeps on TeX's lines even so (view.ts: an atom of it is drawn otherwise than the PDF printed
-    // it, or a formula of it is open in its field) ran past its column by that much, and its last
-    // words were not seen (pages-faces.spec.ts). Its spaces go on giving, as far as the page ever
-    // let them (`LAST_SHRINK`), its letters at their least.
-    const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
-    const ends = [{ to: 33, hyphen: false }];
-    const at = (width: number) => ({ ...set, width, indent: 0 });
-    const [line] = pinnedLines(p, ends, at(207), measure, LAST_SHRINK)!;
-    expect(line.fit).toBe(1 - FIT);
-    expect(gapOf(line)).toBeLessThan(2);
-    expect(gapOf(line)).toBeGreaterThan(0.75);
-    expect(widthDrawn(p, line)).toBeCloseTo(207 - 0.02, 6);
-    expect(tooWide(p, [line], at(207))).toBe(false);
-    // A quarter of a space is the least: 0.97 * 210 + 2 * 0.75 = 205.2 px, too wide for 205.
-    const [over] = pinnedLines(p, ends, at(205), measure, LAST_SHRINK)!;
-    expect(gapOf(over)).toBeCloseTo(0.75, 9);
-    expect(tooWide(p, [over], at(205))).toBe(true);
-    // A line that fits as TeX lets it is fitted as before.
-    expect(pinnedLines(p, ends, at(208), measure, LAST_SHRINK)).toEqual(
-      pinnedLines(p, ends, at(208), measure),
-    );
+  function pinnedPart(node: PMNode, end: number, atomWidth: number) {
+    const parts = mountFeatures([], {} as FeatureEnv);
+    parts.inlineWidth.set('math_inline', () => atomWidth);
+    const ctx: Parameters<typeof partOf>[3] = {
+      f: ARTICLE,
+      measure: Object.assign(measure.bind(null), { ascent: () => 0, clear: () => {} }),
+      fonts: { of: () => 'f', atom: 'f', size: () => 10, families: new Set(), baseline: () => 0 },
+      version: 0,
+      mathsVersion: 0,
+      texts: new WeakMap(),
+      rows: new WeakMap(),
+      units: new WeakMap(),
+      ids: new WeakMap(),
+      next: 0,
+      held: new Set(),
+      policy: 'first-fit',
+      frozen: null,
+      pins: new WeakMap([[node, { build: 'build', ends: [{ to: end, hyphen: false }] }]]),
+      built: new WeakSet([node]),
+      moved: new Set(),
+      parts,
+      wide: new WeakSet(),
+      loose: new WeakSet(),
+      charW: new Map(),
+      boxH: new WeakMap(),
+      sizes: 0,
+      settled: new WeakMap(),
+      provedLines: new WeakMap(),
+      carried: null,
+      boxAt: new WeakMap(),
+    };
+    const at = (width: number) => partOf(node, 1, { ...set, width, indent: 0 }, ctx, null, null);
+    return { ctx, at };
+  }
+
+  test('the view keeps the normal word-space floor on a pinned line with an open field', () => {
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('aaaaa '),
+      schema.nodes.math_inline.create({ src: '$x$' }),
+      schema.text(' bbbbb rest'),
+    ]);
+    const end = node.content.size - 'rest'.length;
+    const { ctx, at } = pinnedPart(node, end, 128);
+    ctx.opened = () => true;
+    // At 198 px the removed retry placed the line inside its column with spaces near 1 px.
+    for (const width of [198, 196]) {
+      const part = at(width);
+      const [line] = part.lines;
+      expect(part.pinned).toBe(true);
+      expect(line.to).toBe(end);
+      expect(line.fit).toBe(1 - FIT);
+      expect(gapOf(line)).toBeCloseTo(2, 9);
+      expect(drawnWidth(part.para, line)).toBeCloseTo(199.9, 6);
+      expect(part.over).toBe(true);
+    }
+    const fits = at(200);
+    expect(fits.pinned).toBe(true);
+    expect(gapOf(fits.lines[0])).toBeGreaterThanOrEqual(2);
+    expect(fits.over).toBe(false);
+
+    ctx.opened = () => false;
+    expect(at(198)).toMatchObject({ pinned: false, wide: true, over: false });
+  });
+
+  test('the view breaks an overfull pin for a closed pending command when its line can break', () => {
+    const atom = schema.nodes.math_inline.create({ src: '$x$' });
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('aa aa '),
+      atom,
+      schema.text(' bb bbbb rest'),
+    ]);
+    const end = node.content.size - 'rest'.length;
+    const { ctx, at } = pinnedPart(node, end, 126);
+    ctx.policy = 'tex';
+    ctx.parts.unlike.push(() => 'waiting for the printed command');
+    ctx.opened = () => true;
+    const held = at(198);
+    expect(held).toMatchObject({ pinned: true, over: true });
+    expect(held.lines[0].to).toBe(end);
+    expect(drawnWidth(held.para, held.lines[0])).toBeCloseTo(201.9, 6);
+
+    ctx.opened = () => false;
+    ctx.texts.delete(node);
+    const broken = at(198);
+    expect(broken).toMatchObject({ pinned: false, wide: true, over: false });
+    expect(broken.lines[0].to).not.toBe(end);
+    expect(tooWide(broken.para, broken.lines, { ...set, width: 198, indent: 0 })).toBe(false);
+
+    const alone = schema.nodes.paragraph.create(null, [atom, schema.text(' rest')]);
+    const unbreakable = pinnedPart(alone, 2, 220);
+    unbreakable.ctx.parts.unlike.push(() => 'waiting for the printed command');
+    const retained = unbreakable.at(198);
+    expect(retained).toMatchObject({ pinned: true, wide: false, over: true });
+    expect(retained.lines[0].to).toBe(2);
   });
 
   test("a loose TeX line: word spaces at most twice the face's, letters at most 3% larger (line-fit)", () => {
@@ -467,6 +546,191 @@ const heard = (latest: Build | null, lastGood: Build | null = latest): Heard => 
   lastGood: lastGood?.status === 'succeeded' ? lastGood : null,
 });
 
+describe('the headings a build saw', () => {
+  const heading = (text: string) => schema.nodes.heading!.create({ level: 1 }, schema.text(text));
+  const doc = (...nodes: PMNode[]) => schema.nodes.doc!.create(null, nodes);
+
+  test('a late map keeps its original heading and leaves a newly inserted heading live', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const existing = heading('Existing heading');
+    const inserted = heading('Inserted heading');
+    const label = schema.nodes.raw_block!.create({ src: '\\label{sec:inserted}' });
+    const edited = doc(existing, inserted, label);
+
+    heardBuilds(heard(build('b1')));
+    proof.heard(doc(existing));
+    textChanged();
+    proof.heard(edited);
+    expect(proof.map('b1')).toBe(true);
+    expect(built.has(existing)).toBe(true);
+    expect(built.has(inserted)).toBe(false);
+
+    heardBuilds(heard(build('b2', { stale: true })));
+    heardBuilds(heard(build('b2', { stale: true })));
+    proof.heard(edited);
+    expect(proof.map('b2')).toBe(true);
+    expect(built.has(existing)).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+  });
+
+  test('a current poll confirms headings for the matching map even after it settled', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const inserted = heading('Heading read by the build');
+    const live = doc(inserted);
+
+    textChanged();
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.map('b1')).toBe(false);
+    expect(proof.promote()).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.promote()).toBe(true);
+    expect(built.has(inserted)).toBe(true);
+    expect(proof.promote()).toBe(false);
+
+    const next = heading('Heading from the next build');
+    textChanged();
+    heardBuilds(heard(build('b2')));
+    proof.heard(doc(next));
+    heardBuilds(heard(build('b2')));
+    proof.heard(doc(next));
+    expect(proof.promote()).toBe(false);
+    expect(built.has(inserted)).toBe(true);
+    expect(built.has(next)).toBe(false);
+    expect(proof.map('b2')).toBe(true);
+    expect(built.has(inserted)).toBe(false);
+    expect(built.has(next)).toBe(true);
+  });
+
+  test.each([false, true])(
+    'a held body pin keeps the heading both builds proved (another heading replaced: %s)',
+    (replaced) => {
+      resetPdf();
+      const built = new WeakSet<PMNode>();
+      const proof = headingProof(built);
+      const existing = heading('Existing heading');
+      const previous = heading('Other heading');
+      const next = heading('Other heading');
+      heardBuilds(heard(build('b1')));
+      proof.heard(replaced ? doc(existing, previous) : doc(existing));
+      expect(proof.map('b1')).toBe(true);
+
+      textChanged();
+      heardBuilds(heard(build('b2')));
+      heardBuilds(heard(build('b2')));
+      proof.heard(doc(existing, next));
+      expect(proof.map('b2', true)).toBe(replaced);
+      expect(built.has(existing)).toBe(true);
+      expect(built.has(previous)).toBe(false);
+      expect(built.has(next)).toBe(false);
+      expect(proof.promote()).toBe(false);
+      expect(proof.map('b2', true)).toBe(false);
+
+      expect(proof.map('b2')).toBe(true);
+      expect(built.has(existing)).toBe(true);
+      expect(built.has(next)).toBe(true);
+    },
+  );
+
+  test('a held map received before confirmation cannot reuse or add heading proof', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const existing = heading('Existing heading');
+    const inserted = heading('Inserted heading');
+    const edited = doc(existing, inserted);
+    heardBuilds(heard(build('b1')));
+    proof.heard(doc(existing));
+    expect(proof.map('b1')).toBe(true);
+
+    textChanged();
+    heardBuilds(heard(build('b2', { stale: true })));
+    proof.heard(edited);
+    expect(proof.map('b2', true)).toBe(true);
+    expect(proof.promote()).toBe(false);
+    expect(built.has(existing)).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+
+    heardBuilds(heard(build('b2')));
+    proof.heard(edited);
+    expect(proof.promote()).toBe(false);
+    expect(proof.map('b2', true)).toBe(false);
+    expect(built.has(existing)).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+    expect(proof.map('b2')).toBe(true);
+    expect(built.has(existing)).toBe(true);
+    expect(built.has(inserted)).toBe(true);
+  });
+
+  test('reopening after a failed build keeps only the headings identified by the last good map', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const existing = heading('Existing heading');
+    const inserted = heading('Inserted heading');
+    const duplicate = heading('Existing heading');
+    const title = blockHash('\\section{Existing heading}');
+    const added = blockHash('\\section{Inserted heading}');
+    const body = carry(MAP.blocks, here(SRC), 'main.tex').map((c) => ({ ...c, from: c.from + 3 }));
+    const from = MAP.blocks[1].from - 10;
+    const archived = [
+      { file: 'main.tex', from, hash: title },
+      { file: 'other.tex', from, hash: added },
+    ];
+    const now = [
+      { node: existing, from: from + 3, hash: title },
+      { node: inserted, from: from + 4, hash: added },
+    ];
+    const good = build('b1', { stale: true });
+    heardBuilds(heard(build('b2', { status: 'failed', hasPdf: false }), good));
+    proof.heard(doc(existing, inserted));
+    expect(proof.map('b1')).toBe(false);
+    expect(proof.map('b1', false, asBuiltHeadings(archived, now, body, 'main.tex'))).toBe(true);
+    expect(built.has(existing)).toBe(true);
+    expect(built.has(inserted)).toBe(false);
+
+    const withDuplicate = [...now, { node: duplicate, from: from + 5, hash: title }];
+    expect(asBuiltHeadings(archived, withDuplicate, body, 'main.tex')).toEqual(new Set());
+    expect(asBuiltHeadings([...archived, archived[0]], now, body, 'main.tex')).toEqual(new Set());
+    expect(
+      asBuiltHeadings(archived, [{ ...now[0], from: body[1].from + 1 }], body, 'main.tex'),
+    ).toEqual(new Set());
+    const shifted = [{ ...now[0], from: now[0].from + 1 }];
+    expect(asBuiltHeadings(archived, shifted, body, 'main.tex')).toEqual(new Set());
+    const crossed = [body[0], { ...body[1], from: now[0].from - 1 }];
+    expect(asBuiltHeadings(archived, now, crossed, 'main.tex')).toEqual(new Set());
+    expect(asBuiltHeadings(archived, now, [], 'main.tex')).toEqual(new Set());
+    expect(asBuiltHeadings(archived, now, body, null)).toBeUndefined();
+  });
+
+  test('a current poll waits for the held body pin before confirming its heading', () => {
+    resetPdf();
+    const built = new WeakSet<PMNode>();
+    const proof = headingProof(built);
+    const inserted = heading('Heading with a held paragraph');
+    const live = doc(inserted);
+    textChanged();
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.map('b1', true)).toBe(false);
+
+    heardBuilds(heard(build('b1')));
+    proof.heard(live);
+    expect(proof.promote()).toBe(false);
+    expect(built.has(inserted)).toBe(false);
+    expect(proof.map('b1', true)).toBe(false);
+    expect(proof.map('b1', false)).toBe(true);
+    expect(built.has(inserted)).toBe(true);
+  });
+});
+
 // ---------------------------------------------------------------- The settler
 
 /** A view, a network and a clock, all moved by hand. */
@@ -479,6 +743,7 @@ function rig(src0 = SRC) {
   const pins = new Map<string, Pin>();
   const applied: { build: string; pinned: string[]; unpinned: string[] }[] = [];
   const builts: string[][] = [];
+  const heldPins: { build: string; held: boolean }[] = [];
   /** The blocks the view knows the build saw, as its layout reads them (features/settle.ts). */
   const known = new Set<string>();
   /** Blocks of the view a map does not have (a heading, a picture): the build saw them too. */
@@ -529,8 +794,9 @@ function rig(src0 = SRC) {
         }
         applied.push({ build: b, pinned, unpinned });
       },
-      built(blocks) {
+      built(blocks, build, held) {
         builts.push([...blocks]);
+        heldPins.push({ build, held });
         const had = known.size;
         for (const node of [...blocks, ...boxes]) known.add(node);
         return known.size > had;
@@ -538,34 +804,47 @@ function rig(src0 = SRC) {
     },
     deps,
   );
+  const flushFrames = () => {
+    const f = frames;
+    frames = [];
+    for (const fn of f) fn();
+  };
+  const network = () => new Promise<void>((r) => setTimeout(r, 0));
   /** Let the network answer and the frames run, the clock moved on by `ms`, timer by timer. */
   const settleDown = async () => {
     for (let i = 0; i < 10; i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      const f = frames;
-      frames = [];
-      for (const fn of f) fn();
+      await network();
+      flushFrames();
     }
+  };
+  const runTimer = (end: number) => {
+    const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) return false;
+    timers = timers.filter((x) => x !== next);
+    t = Math.max(t, next.at);
+    next.fn();
+    return true;
   };
   const run = async (ms = 0) => {
     const end = t + ms;
     await settleDown();
-    for (;;) {
-      const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0];
-      if (!next) break;
-      timers = timers.filter((x) => x !== next);
-      t = Math.max(t, next.at);
-      next.fn();
-      await settleDown();
-    }
+    while (runTimer(end)) await settleDown();
     t = end;
     await settleDown();
+  };
+  const advance = (ms: number) => {
+    const end = t + ms;
+    while (runTimer(end)) {
+      // Frames wait until the test flushes them.
+    }
+    t = end;
   };
   return {
     s,
     pins,
     applied,
     builts,
+    heldPins,
     asked,
     askedAt,
     /** Timers still set. */
@@ -584,6 +863,9 @@ function rig(src0 = SRC) {
     /** The view has a block no map has (a picture, say). */
     box: (name: string) => void boxes.push(name),
     run,
+    advance,
+    network,
+    flushFrames,
     /** What the status says, for a page with nothing else unlike the PDF (honest.ts). */
     status: () =>
       pageStatus({
@@ -729,6 +1011,75 @@ describe('the settler', () => {
     expect(r.s.settled()).toBe('b2');
     r.s.stop();
   });
+
+  describe.each(['quiet', 'hold'] as const)('a queued %s retry', (wait) => {
+    test.each(['before', 'after'] as const)(
+      'the older timer runs %s the newer response reaches the frame queue',
+      async (order) => {
+        const r = rig();
+        r.key('Alpha');
+        r.answer('b1', 200, MAP);
+        heardBuilds(heard(build('b1')));
+        await r.run(wait === 'quiet' ? 0 : QUIET_MS);
+        const applied = r.applied.length;
+        const told = r.heldPins.length;
+
+        if (order === 'before') r.advance(HOLD_MS);
+        r.answer('b2', 200, LOWER_MAP);
+        heardBuilds(heard(build('b2')));
+        await r.network();
+        if (order === 'after') r.advance(HOLD_MS);
+        r.flushFrames();
+
+        expect(r.applied.slice(applied)).toEqual([
+          { build: 'b2', pinned: ['Alpha', 'Next'], unpinned: [] },
+        ]);
+        expect(r.heldPins.slice(told)).toEqual([{ build: 'b2', held: false }]);
+        expect(r.s.settled()).toBe('b2');
+        expect(r.pins.get('Alpha')?.lines?.map((line) => line.y)).toEqual(
+          LOWER_MAP.blocks[0].lines.map((line) => line.y),
+        );
+        r.s.stop();
+      },
+    );
+  });
+
+  test.each(['moves', 'disappears', 'stays the same'] as const)(
+    'a focused pin that %s tells the view whether it is held',
+    async (change) => {
+      const r = rig();
+      r.answer('b1', 200, MAP);
+      heardBuilds(heard(build('b1')));
+      await r.run();
+      const first = r.pins.get('Alpha');
+      const equal = change === 'stays the same';
+      const removed = change === 'disappears';
+      const nextMap: LineMap = removed
+        ? {
+            ...MAP,
+            blocks: [{ ...MAP.blocks[0], confidence: 'partial', lines: [] }, MAP.blocks[1]],
+          }
+        : equal
+          ? MAP
+          : LOWER_MAP;
+
+      r.key('Alpha');
+      r.answer('b2', 200, nextMap);
+      heardBuilds(heard(build('b2')));
+      await r.run(QUIET_MS);
+      expect(r.heldPins.at(-1)).toEqual({ build: 'b2', held: !equal });
+      expect(r.pins.get('Alpha')).toBe(first);
+
+      await r.run(HOLD_MS);
+      expect(r.heldPins.at(-1)).toEqual({ build: 'b2', held: false });
+      if (equal) {
+        expect(r.pins.get('Alpha')).toBe(first);
+        expect(r.applied).toHaveLength(1);
+      } else if (removed) expect(r.pins.has('Alpha')).toBe(false);
+      else expect(r.pins.get('Alpha')?.lines?.[0].y).toBe(nextMap.blocks[0].lines[0].y);
+      r.s.stop();
+    },
+  );
 
   test('the caret block is held back while keys arrive, and pinned once it is left alone', async () => {
     const r = rig();

@@ -27,7 +27,8 @@ import {
   type Rules,
   type Shape,
 } from '@paperweave/layout';
-import type { Frame } from './sheets';
+import { type Frame, q } from './sheets';
+import type { Stacked } from './spacing';
 
 /**
  * Where the paginator's columns are: `f.cols` a sheet, every one alike, less the room at the foot
@@ -122,7 +123,123 @@ export type Placement = {
   blocks: Placed[];
   /** How many slices the text fills: at least one. */
   slices: number;
+  headingFit?: HeadingFit;
 };
+
+type HeadingMeasurement = {
+  stackedAt: (b: number) => Stacked | undefined;
+  paragraphContinues: (b: number) => boolean;
+  fontVersion: number;
+};
+
+type HeadingFit = {
+  index: number;
+  crop: Block;
+  heading: Block;
+  fitted: Block;
+  frame: Frame;
+  fontVersion: number;
+  below: number;
+};
+
+/**
+ * A crop's bottom includes space below its last printed baseline. Where the look measured only
+ * the pitch after the opening heading, read its spacing from the following paragraph's pin.
+ * That same spacing can be used while a change within that paragraph releases its pin.
+ */
+function fitOpeningHeading(
+  blocks: readonly Block[],
+  f: Frame,
+  measure: HeadingMeasurement | undefined,
+  previous: HeadingFit | undefined,
+): HeadingFit | undefined {
+  if (!measure || f.cols !== 1) return;
+  const first = blocks.findIndex((block) => block.kind !== 'box' || block.height || block.space);
+  if (first < 0) return;
+  const index = first + 1;
+  const crop = blocks[first];
+  const heading = blocks[index];
+  const body = blocks[index + 1];
+  const cropAt = crop.at?.[0];
+  if (
+    crop.kind !== 'box' ||
+    !crop.preserveHeight ||
+    crop.changed ||
+    !cropAt ||
+    cropAt.slice !== 0 ||
+    crop.float ||
+    (crop.span ?? 1) > 1 ||
+    crop.whole ||
+    heading?.kind !== 'heading' ||
+    heading.lines !== 1 ||
+    heading.changed ||
+    heading.at ||
+    heading.notes?.length ||
+    heading.whole ||
+    body?.kind !== 'text' ||
+    body.whole ||
+    measure.stackedAt(index + 1)?.kind !== 'text'
+  )
+    return;
+  const style = measure.stackedAt(index);
+  if (style?.kind !== 'heading' || style.key === undefined || style.level === undefined) return;
+  const own = f.heads[style.level]?.own.get(style.key);
+  if (!own || own.above !== null || own.below === null) return;
+  const below = body.space ?? 0;
+  const height = heading.lineHeight ?? 0;
+  if (!(below > 0 && height > 0)) return;
+
+  const same =
+    previous?.index === index &&
+    previous.frame === f &&
+    previous.fontVersion === measure.fontVersion &&
+    previous.crop === crop &&
+    previous.heading === heading &&
+    previous.below === below;
+  const bodyAt = body.at?.[0];
+  if (!bodyAt) {
+    if (body.changed && same && measure.paragraphContinues(index + 1)) return previous;
+    return;
+  }
+  if (bodyAt.slice !== 0 || body.changed) return;
+  // The paragraph's space already accounts for both faces' baselines in the measured pitch.
+  const above = q(bodyAt.top - below - height - (cropAt.top + crop.height!));
+  if (!(above >= 0 && above < (heading.space ?? 0))) return;
+  if (same && previous.fitted.space === above) return previous;
+  return {
+    index,
+    crop,
+    heading,
+    fitted: { ...heading, space: above },
+    frame: f,
+    fontVersion: measure.fontVersion,
+    below,
+  };
+}
+
+function headingFits(fit: HeadingFit, pag: Pagination, blocks: readonly Block[]) {
+  const { index, crop, fitted } = fit;
+  const top = crop.at![0]!.top + crop.height! + fitted.space!;
+  const before = pag.places[index - 1];
+  const heading = pag.places[index];
+  const body = pag.places[index + 1];
+  if (
+    before.slice !== 0 ||
+    before.fixed !== 0 ||
+    before.apart ||
+    heading.slice !== 0 ||
+    heading.fixed !== undefined ||
+    (heading.set !== undefined && heading.set !== top) ||
+    body.slice !== 0 ||
+    (blocks[index + 1].at?.[0] && body.fixed !== 0)
+  )
+    return false;
+  return !pag.places.some((p, i) => {
+    if (!p.apart || p.slice !== 0) return false;
+    const from = blocks[i].at![0]!.top;
+    return from < top + fitted.lineHeight! && from + blocks[i].height! > top;
+  });
+}
 
 /**
  * Cut the galley into pages and place every block on the grid of slices. With `prev` (the
@@ -130,16 +247,36 @@ export type Placement = {
  * the first column the change can have moved.
  */
 export function place(
-  blocks: readonly Block[],
+  original: readonly Block[],
   rules: Rules,
   f: Frame,
   prev?: Placement,
   room?: ReadonlyMap<number, number>,
+  measurement?: HeadingMeasurement,
 ): Placement {
   const shape = shapeOf(f, room);
   // A paginator's run is reused only with the shape it was made with.
   const same = !!prev && sameShape(prev.pag.shape, shape);
-  const pag = paginateSettled(blocks, rules, shape, same ? prev.pag : undefined);
+  let headingFit = fitOpeningHeading(original, f, measurement, same ? prev.headingFit : undefined);
+  let blocks = original;
+  if (headingFit) {
+    const fitted = [...original];
+    fitted[headingFit.index] = headingFit.fitted;
+    blocks = fitted;
+  }
+  const paginate = () =>
+    paginateSettled(
+      blocks,
+      { ...rules, flushBottom: f.flushBottom === true },
+      shape,
+      same ? prev.pag : undefined,
+    );
+  let pag = paginate();
+  if (headingFit && !headingFits(headingFit, pag, blocks)) {
+    headingFit = undefined;
+    blocks = original;
+    pag = paginate();
+  }
   const H = f.colH;
   const out: Placed[] = new Array(blocks.length);
   let g = 0; // the galley's bottom so far
@@ -205,7 +342,12 @@ export function place(
     out[b] = { slice: k, top, pad, height, splits: placed };
     g = top + height;
   }
-  return { pag, blocks: out, slices: Math.max(1, pag.slices.length) };
+  return {
+    pag,
+    blocks: out,
+    slices: Math.max(1, pag.slices.length),
+    ...(headingFit && { headingFit }),
+  };
 }
 
 /**
@@ -214,19 +356,20 @@ export function place(
  * The rows before `fixed` (a block the pages come back in step with partway) flow as any other's.
  */
 function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Rules, f: Frame) {
-  const { slice: k, splits, fixed } = pag.places[b];
+  const { slice: k, splits, fixed, set } = pag.places[b];
   const box = block.kind === 'box';
   const rows = box ? 1 : block.lines!;
   const step = box ? block.height! : (block.lineHeight ?? rules.leading);
-  const at = block.at!;
+  const at = (block.changed ? block.atPrefix : block.at)!;
   const H = f.colH;
   const col = pag.columns[k];
   const starts = col.block === b && col.line === 0;
   const top = g;
   const shownTop = top + offset(k, f).y;
+  const firstTop = fixed === 0 ? at[0]!.top : set;
   const first =
-    fixed === 0
-      ? target(k, f).y + at[0]!.top
+    firstTop !== undefined
+      ? target(k, f).y + firstTop
       : shownTop +
         (starts ? Math.max(0, k * H + (pag.columnHeads?.[k] ?? 0) - g) : (block.space ?? 0));
   const shown = [first];
@@ -248,7 +391,8 @@ function placeSet(block: Block, pag: Pagination, b: number, g: number, rules: Ru
     if (next !== slice) placed.push({ row, slice: next, jump: want - was });
     // A row of the part the build set always has its jump, if only of nothing: its line ends in a
     // block of its own, never where the browser would wrap.
-    jumps.push(row >= fixed! || want !== was || next !== slice ? want - was : undefined);
+    const set = row >= fixed! && row < at.length;
+    jumps.push(set || want !== was || next !== slice ? want - was : undefined);
     shown.push(want);
     slice = next;
   }

@@ -2,7 +2,7 @@
 // build's labels say it prints, else a placeholder: PRINTED-INLINE), which command text may
 // replace one, and how the feed asks each build what it printed.
 import { model, projector, schema } from '@paperweave/bridge';
-import { type LineMap, mathMacros, parse } from '@paperweave/latex';
+import { type LineMap, macroRegistry, mathMacros, parse } from '@paperweave/latex';
 import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
@@ -472,6 +472,104 @@ describe('any other inline command (G1)', () => {
     });
   });
 
+  test.each(['constructor', 'toString'])('a paper macro named %s expands as defined', (name) => {
+    const nameInTex = `\\${name}`;
+    const runs = new Map<string, Run>();
+    const macros = (definition: string) =>
+      mathMacros(
+        {
+          'main.tex': `\\documentclass{article}\n${definition}\n\\begin{document}\n\\end{document}`,
+        },
+        'main.tex',
+      );
+    const argument = `${nameInTex}{tail}`;
+    const alias = '\\reportword{tail}';
+    const parameterized = macros(
+      `\\newcommand{${nameInTex}}[1]{Prefix #1}\n\\newcommand{\\reportword}[1]{${nameInTex}{#1}}`,
+    );
+    for (const source of [alias, argument])
+      expect(commandShown(source, runs, parameterized)).toStrictEqual({
+        text: 'Prefix tail',
+        how: 'typeset',
+        says: source,
+        face: {},
+      });
+
+    const plain = macros(`\\newcommand{${nameInTex}}{Inferred text}`);
+    for (const source of [nameInTex, `${nameInTex}{}`])
+      expect(commandShown(source, runs, plain)).toStrictEqual({
+        text: 'Inferred text',
+        how: 'typeset',
+        says: source,
+        face: {},
+      });
+
+    for (const source of [nameInTex, argument, alias])
+      expect(commandShown(source, runs)).toStrictEqual({
+        text: source,
+        how: 'source',
+        says: source,
+      });
+  });
+
+  test('paper definitions replace built-in command text until the PDF supplies its own', () => {
+    const paper = String.raw`\documentclass{article}
+\renewcommand{\S}{Section}
+\renewcommand{\appendix}{Appendix}
+\renewcommand{\LaTeX}{Our formatter}
+\renewcommand{\textsf}[1]{#1}
+\newcommand{\sectionword}{\S}
+\begin{document}
+See \sectionword{} and \appendix{} in \LaTeX{}.
+\end{document}`;
+    const macros = mathMacros({ 'main.tex': paper }, 'main.tex');
+    const runs = new Map<string, Run>();
+    for (const [source, text] of [
+      ['\\S', 'Section'],
+      ['\\sectionword{}', 'Section'],
+      ['\\appendix{}', 'Appendix'],
+      ['\\LaTeX{}', 'Our formatter'],
+      ['\\textsf{Words}', 'Words'],
+    ]) {
+      expect(commandShown(source, runs, macros), source).toMatchObject({ text, how: 'typeset' });
+      expect(commandShown(source, runs, macros).face, source).toEqual({});
+      const built = new Map([[source, { text: `${text} in print`, mono: false, em: 9 }]]);
+      expect(commandShown(source, built, macros), source).toMatchObject({
+        text: `${text} in print`,
+        how: 'build',
+        em: 9,
+      });
+    }
+  });
+
+  test('opaque or unreadable paper overrides do not print the stock command', () => {
+    const paper = String.raw`\documentclass{article}
+\renewcommand{\S}[1][4]{Section #1}
+\renewcommand{\appendix}{\contentsname}
+\renewcommand{\textsf}[2][x]{#2}
+\newcommand{\sectionword}{\S}
+\begin{document}
+See \sectionword{} and \appendix{}.
+\end{document}`;
+    const { macros, opaque } = macroRegistry({ 'main.tex': paper }, 'main.tex');
+    const opaqueMacros = new Set(opaque);
+    const runs = new Map<string, Run>();
+    for (const source of ['\\S', '\\sectionword{}', '\\appendix{}', '\\textsf{Words}'])
+      expect(commandShown(source, runs, macros, undefined, false, opaqueMacros), source).toEqual({
+        text: source,
+        how: 'source',
+        says: source,
+      });
+    const source = '\\textsf{Words}';
+    runs.set(source, { text: 'Words', mono: false, em: 3 });
+    expect(commandShown(source, runs, macros, undefined, false, opaqueMacros)).toMatchObject({
+      text: 'Words',
+      how: 'build',
+      em: 3,
+      face: null,
+    });
+  });
+
   test('inferred roman punctuation is available to Find, while literal text stays literal', () => {
     const runs = new Map<string, Run>();
     const macros = { '\\dashword': 'A--B---C' };
@@ -816,6 +914,54 @@ describe('the feed', () => {
     expect(r.feed.cite('\\citet{l}')).toBeUndefined();
     expect(r.feed.get().get('\\citet{k}')).toBe('Knuth (1984)');
     expect(r.differed).toEqual([true, false, true, true]);
+  });
+
+  test('a terminal missing map clears both kinds of citation evidence but keeps the reference', async () => {
+    const direct = '\\citet{k}';
+    const inferred = '\\citet{l}';
+    const ref = '\\ref{a}';
+    const map = {
+      ...MAP,
+      cites: {
+        k: { number: '1', year: '1984', short: 'Knuth' },
+        l: { number: '2', year: '2014', short: 'Larson' },
+      },
+    };
+    let status = 200;
+    const r = rig({ fetch: async () => ({ status, json: async () => map }) });
+    const shown = (src: string) => citeShown(src, r.feed.get(), NONE, r.feed.cite);
+    answers.push(
+      new Map([
+        [direct, run('Knuth (1984)')],
+        [ref, run('2')],
+      ]),
+    );
+    r.hear(heard('a'));
+    await settled();
+    const readings = () => [shown(direct).text, shown(inferred).text, r.feed.get().get(ref)];
+    expect(readings()).toEqual(['Knuth (1984)', 'Larson (2014)', '2']);
+    expect(r.feed.runs().has(inferred)).toBe(false);
+
+    r.hear({ ...heard('a'), latest: build('failed', { status: 'failed' }) });
+    await settled();
+    expect(readings()).toEqual(['Knuth (1984)', 'Larson (2014)', '2']);
+    status = 202;
+    r.hear(heard('b'));
+    await settled();
+    expect(readings()).toEqual(['Knuth (1984)', 'Larson (2014)', '2']);
+    expect(r.told).toEqual(['a']);
+
+    status = 404;
+    r.tasks.shift()!.fn();
+    await settled();
+    expect([...r.feed.runs()]).toEqual([[ref, run('2')]]);
+    expect([...r.feed.get()]).toEqual([[ref, '2']]);
+    expect(r.feed.cite(inferred)).toBeUndefined();
+    expect(shown(direct)).toMatchObject({ how: 'pending', text: '…' });
+    expect(shown(inferred)).toMatchObject({ how: 'pending', text: '…' });
+    expect(r.told).toEqual(['a', 'b']);
+    expect(r.differed).toEqual([true, true]);
+    expect(r.tasks).toEqual([]);
   });
 
   test('asks a build with a PDF once, and says when it has what it printed', async () => {

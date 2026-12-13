@@ -174,15 +174,22 @@ const before = (a: Row, b: Row, g: Geometry) => {
   return s1 !== s2 ? s1 < s2 : c1 !== c2 ? c1 < c2 : y1 < y2 - 1;
 };
 
-/** Each row of `now` with the row of `then` that has its text (the nearest, where several do). */
-export function follow(then: Row[], now: Row[]) {
+function byText(rows: Row[]) {
   const by = new Map<string, Row[]>();
-  for (const r of then) {
+  for (const r of rows) {
     if (!isText(r)) continue;
     const k = norm(r.text);
     if (!k) continue;
-    by.set(k, [...(by.get(k) ?? []), r]);
+    const group = by.get(k);
+    if (group) group.push(r);
+    else by.set(k, [r]);
   }
+  return by;
+}
+
+/** Each row of `now` with the row of `then` that has its text (the nearest, where several do). */
+export function follow(then: Row[], now: Row[]) {
+  const by = byText(then);
   return now
     .filter((r) => isText(r) && norm(r.text))
     .map((r) => {
@@ -273,10 +280,11 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
     const above: string[] = [];
     const below: string[] = [];
     const shown = new Set(rest.sheets.filter((n) => f.sheets.includes(n)));
+    let currentText: ReturnType<typeof byText> | undefined;
     for (const was of above0) {
       if (!shown.has(was.sheet)) continue;
-      const now = f.rows.filter((r) => isText(r) && norm(r.text) === norm(was.text));
-      if (!now.length) {
+      const now = (currentText ??= byText(f.rows)).get(norm(was.text));
+      if (!now) {
         above.push(`p${was.sheet} broken anew above the caret: "${was.text.slice(0, 40)}"`);
         continue;
       }

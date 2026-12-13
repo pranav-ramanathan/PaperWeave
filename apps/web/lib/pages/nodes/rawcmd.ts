@@ -43,16 +43,15 @@ export const isCommandNode = (node: PMNode) =>
  * build proved how wide it set a command in it (`Run.em`: `\verb|--draft|`, 4.2 em for seven
  * characters): a fixed-pitch face sets every character as wide. The middle of those it proved.
  */
-const advances = new WeakMap<ReadonlyMap<string, Run>, number | null>();
 export function monoAdvance(runs: ReadonlyMap<string, Run>): number | undefined {
-  if (!advances.has(runs)) {
-    const each = [...runs.values()]
-      .filter((r) => r.mono && r.em !== undefined && [...r.text].length >= 3)
-      .map((r) => r.em! / [...r.text].length)
-      .sort((a, b) => a - b);
-    advances.set(runs, each.length ? each[(each.length - 1) >> 1]! : null);
+  const each: number[] = [];
+  for (const { text, mono, em } of runs.values()) {
+    if (!mono || em === undefined) continue;
+    const count = [...text].length;
+    if (count >= 3) each.push(em / count);
   }
-  return advances.get(runs) ?? undefined;
+  each.sort((a, b) => a - b);
+  return each.length ? each[Math.floor((each.length - 1) / 2)] : undefined;
 }
 
 /**
@@ -69,8 +68,8 @@ export function commandShown(
   opaqueMacros?: ReadonlySet<string>,
 ): Shown {
   const run = runs.get(src);
-  const set = typeset(src, macros, !inTypewriter);
-  const face = set?.face ?? commandFace(src, macros);
+  const set = typeset(src, macros, !inTypewriter, opaqueMacros);
+  const face = set?.face ?? commandFace(src, macros, opaqueMacros);
   if (!run) {
     // A command that prints nothing where it stands: no room (`\newpage`).
     if (set && !set.text) return { text: '', how: 'quiet', says: src };
@@ -101,14 +100,32 @@ export function commandShown(
   }
   // A logo's raised and lowered letters are off its line, so the PDF's line has "LTEX" for
   // `\LaTeX`: its spelling is known, and it is drawn as the kernel sets it (logo.ts).
-  const logo = logoOf(src)?.replace(/2e$/, '2ε');
-  const shown: Shown = { text: logo ?? run.text, how: 'build', says: src, mono: run.mono };
+  const stockLogo = logoOf(src)?.replace(/2e$/, '2ε');
+  const logo = set?.logo && set.text === stockLogo ? stockLogo : undefined;
+  const literal =
+    set?.preserveSpaces &&
+    set.text !== run.text &&
+    set.text.replace(/\s/g, '') === run.text.replace(/\s/g, '')
+      ? set.text
+      : undefined;
+  const shown: Shown = {
+    text: logo ?? literal ?? run.text,
+    how: 'build',
+    says: src,
+    mono: run.mono,
+  };
   if (logo) shown.logo = true;
   if (set?.preserveSpaces) shown.preserveSpaces = true;
   // Raised or lowered by its LaTeX (the PDF's line holds it only where TeX left it on the line).
   if (set?.sup) shown.sup = true;
   else if (set?.sub) shown.sub = true;
-  else if (run.em !== undefined) shown.em = run.em;
+  else if (literal === undefined) {
+    if (run.em !== undefined) shown.em = run.em;
+  } else if (run.mono) {
+    // The PDF width stops at the outermost visible glyphs. Count the verb's edge cells too.
+    const advance = run.em === undefined ? monoAdvance(runs) : run.em / [...literal.trim()].length;
+    if (advance !== undefined) shown.em = Math.round(advance * [...literal].length * 1e4) / 1e4;
+  }
   if (face !== undefined) shown.face = face;
   return shown;
 }

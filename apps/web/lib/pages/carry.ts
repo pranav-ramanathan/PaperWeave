@@ -14,7 +14,7 @@
 // would hash differently, and the block would only not be pinned: never pinned wrongly.
 //
 // Pure: no DOM, no editor. view.ts gives the text blocks as the bridge's model has them.
-import type { BlockLines, Piece } from '@paperweave/latex';
+import type { BlockLines, LineMap, Piece } from '@paperweave/latex';
 import { blockHash } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
@@ -81,7 +81,9 @@ export type Here<T> = {
 export type End = { to: number; hyphen: boolean };
 
 /** A block of the map carried to the text as it is now. */
-export type Carried<T> = { node: T; block: BlockLines; ends: End[] };
+export type Carried<T> = { node: T; block: BlockLines; ends: End[]; from: number };
+
+export type HereHeading<T> = { node: T; from: number; hash: string };
 
 /**
  * The blocks of a line map that can be pinned in the text as it is now, with their line ends in
@@ -118,7 +120,7 @@ export function carry<T>(
     found.forEach(({ h, from }, i) => {
       const block = built[i];
       const ends = endsOf(block, from - block.from, h);
-      if (ends) out.push({ node: h.node, block, ends });
+      if (ends) out.push({ node: h.node, block, ends, from });
     });
   }
   return out;
@@ -141,6 +143,50 @@ export function asBuilt<T>(
     const span = printedSpan(h.text, h.pieces, h.start);
     if (span && hashes.has(blockHash(h.text.slice(span.from - h.start, span.to - h.start))))
       out.add(h.node);
+  }
+  return out;
+}
+
+/** Recover unchanged headings when only the last good map is available. */
+export function asBuiltHeadings<T>(
+  records: LineMap['headings'],
+  here: readonly HereHeading<T>[],
+  carried: readonly Pick<Carried<unknown>, 'block' | 'from'>[],
+  file: string | null,
+): Set<T> | undefined {
+  if (!file || !Array.isArray(records)) return;
+  const built = records
+    .filter(
+      (h) =>
+        h?.file === file &&
+        typeof h.hash === 'string' &&
+        Number.isSafeInteger(h.from) &&
+        h.from >= 0,
+    )
+    .sort((a, b) => a.from - b.from);
+  const counts = <R extends { hash: string }>(rows: readonly R[]) => {
+    const count = new Map<string, number>();
+    for (const { hash } of rows) count.set(hash, (count.get(hash) ?? 0) + 1);
+    return count;
+  };
+  const seen = counts(built);
+  const liveCount = counts(here);
+  const live = new Map(here.map((h) => [h.hash, h]));
+  const body = carried
+    .filter((c) => c.block.file === file)
+    .sort((a, b) => a.block.from - b.block.from);
+  const out = new Set<T>();
+  let right = 0;
+  for (const heading of built) {
+    if (seen.get(heading.hash) !== 1 || liveCount.get(heading.hash) !== 1) continue;
+    const now = live.get(heading.hash)!;
+    while (right < body.length && body[right].block.from < heading.from) right++;
+    const before = body[right - 1];
+    const after = body[right];
+    if ((before && before.from >= now.from) || (after && after.from <= now.from)) continue;
+    // An unchanged heading is still the same distance from at least one neighboring prose pin.
+    const shift = now.from - heading.from;
+    if ([before, after].some((c) => c && c.from - c.block.from === shift)) out.add(now.node);
   }
   return out;
 }

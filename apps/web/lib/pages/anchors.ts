@@ -12,7 +12,7 @@ import type { Anchor } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Pin } from './settle';
 import { type Frame, PX, q } from './sheets';
-import { target } from './slices';
+import { type Placed, target } from './slices';
 
 /**
  * A line of a pinned block as the build set it: its page (1 is the first), its box's left edge,
@@ -74,9 +74,75 @@ export type Settled = {
   width?: number;
   /** A single line with a measured first-glyph offset beyond its paragraph indent. */
   firstLineInset?: number;
+  /** A changed list's unchanged items before the start of the next column. */
+  prefix?: ListPrefix;
   /** It is not as the settled build saw it: edited, or new. */
   changed: boolean;
 };
+
+type ListPrefix = {
+  at: Anchor[];
+  items: { shift: number; width: number }[];
+};
+
+/**
+ * The built items before a key in the first item of the right column. The preceding layout must
+ * have used the build's cut, and each retained item must still be on those same pinned rows.
+ * Carry that evidence through subsequent keys and relayouts until a build sees the edited list,
+ * even if its line map cannot pin the edited item.
+ */
+export function listPrefixOf(
+  node: PMNode,
+  parts: readonly LaidText[],
+  settled: Settled,
+  previous: { node: PMNode; settled: Settled },
+  placed: Placed,
+  typing: PMNode | undefined,
+  pins: WeakMap<PMNode, Pin>,
+  set: SetAs,
+): ListPrefix | undefined {
+  if (!settled.changed) return undefined;
+  const f = set.f;
+  if (f.cols !== 2 || placed.slice % 2 !== 0 || !node.sameMarkup(previous.node)) return undefined;
+  const was = previous.settled;
+  const split = placed.splits[0];
+  const cut = was.prefix?.at.length ?? split?.row;
+  const at = was.prefix?.at ?? was.at;
+  if (!cut || !at || !placed.shown || parts.length !== previous.node.childCount) return undefined;
+  if (!was.prefix && (split?.slice !== placed.slice + 1 || at[cut]?.slice !== split.slice))
+    return undefined;
+
+  let row = 0;
+  const prefix: ListPrefix = { at: [], items: [] };
+  for (const [i, part] of parts.entries()) {
+    const old = previous.node.child(i);
+    if (row === cut) {
+      if (part.pinned || !part.node.sameMarkup(old)) return undefined;
+      if (part.node !== old ? part.node !== typing : !was.prefix) return undefined;
+    } else if (part.node !== old) return undefined;
+    if (row < cut) {
+      const pin = part.pinned ? pins.get(part.node)?.lines : undefined;
+      if (!pin?.length || pin.length !== part.lines.length || row + pin.length > cut)
+        return undefined;
+      const first = pin[0];
+      const width = pxOf(first.width);
+      if (!(width > 0 && width <= f.colW)) return undefined;
+      const inset = set.inset * (1 + (part.node.attrs.depth ?? 0));
+      const shift = shiftOf(first, f, inset);
+      if (!Number.isFinite(shift)) return undefined;
+      prefix.items.push({ shift, width });
+      for (const line of pin) {
+        const a = anchorOf(line, f, set.baseline);
+        if (a.slice !== placed.slice || a.slice !== at[row]?.slice || a.top !== at[row]?.top)
+          return undefined;
+        if (line.x !== first.x || line.width !== first.width) return undefined;
+        prefix.at.push(a);
+        row++;
+      }
+    } else row += part.lines.length;
+  }
+  return row > cut && prefix.at.length === cut ? prefix : undefined;
+}
 
 /**
  * Whether a document block is set where the build set it, or changed since the build. `parts` are

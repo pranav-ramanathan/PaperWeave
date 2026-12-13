@@ -728,6 +728,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
       dom.className = `pw-c pw-${this.kind.type} pw-open`;
+      dom.style.width = '';
       // (A placeholder's room around its mark is not the field's.)
       dom.style.paddingLeft = dom.style.paddingRight = '';
       dom.replaceChildren(mini.dom, note);

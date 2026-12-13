@@ -91,7 +91,8 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   await expect(page.locator(CITES)).toHaveText(['…', '…', '…']);
   const larson = page.locator(CITES).nth(1);
   await expect(larson).toHaveAttribute('aria-label', 'citation, not built yet: larson2014');
-  await expect(larson).not.toHaveCSS('color', MUTED);
+  const textColor = await larson.evaluate((el) => getComputedStyle(el.parentElement!).color);
+  await expect(larson).toHaveCSS('color', textColor);
 
   const build = await firstBuild(page);
   await expect

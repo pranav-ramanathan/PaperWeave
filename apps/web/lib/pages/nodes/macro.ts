@@ -189,8 +189,9 @@ function inner(
   macros: Readonly<Record<string, string>>,
   depth: number,
   roman: boolean,
+  opaqueMacros?: ReadonlySet<string>,
 ) {
-  return words(tex, roman) ?? set(tex.trim(), macros, depth + 1, roman);
+  return words(tex, roman) ?? set(tex.trim(), macros, depth + 1, roman, opaqueMacros);
 }
 
 /** An argument written between two equal characters (`\verb|x|`), or null. */
@@ -206,13 +207,23 @@ function set(
   macros: Readonly<Record<string, string>>,
   depth: number,
   roman: boolean,
+  opaqueMacros?: ReadonlySet<string>,
 ): Typeset | null {
   if (depth > DEPTH) return null;
-  const logo = logoOf(src);
-  if (logo) return { text: logo.replace(/2e$/, '2ε'), logo: true };
   const m = /^\\([a-zA-Z]+)(\*?)/.exec(src);
   if (!m) return null;
   const [, name, star] = m;
+  const command = `\\${name}`;
+  if (opaqueMacros?.has(command)) return null;
+  if (Object.hasOwn(macros, command)) {
+    const body = expand(src, macros);
+    if (body === null) return null;
+    const plain = words(body, roman, true);
+    if (plain !== null) return plain.text ? plain : null;
+    return set(body, macros, depth + 1, roman, opaqueMacros);
+  }
+  const logo = logoOf(src);
+  if (logo) return { text: logo.replace(/2e$/, '2ε'), logo: true };
   const rest = src.slice(m[0].length);
   if (name === 'verb') {
     const body = delimited(rest);
@@ -231,7 +242,7 @@ function set(
   if (name === 'href') {
     const got = groupsOf(rest, 2);
     if (!got || got.rest) return null;
-    return inner(got.args[1]!, macros, depth, roman);
+    return inner(got.args[1]!, macros, depth, roman, opaqueMacros);
   }
   if (name === 'lstinline' || name === 'mintinline') {
     let r = rest;
@@ -253,7 +264,7 @@ function set(
   if (name === 'textsuperscript' || name === 'textsubscript') {
     const got = groupsOf(rest, 1);
     if (!got || got.rest) return null;
-    const got1 = inner(got.args[0]!, macros, depth, roman);
+    const got1 = inner(got.args[0]!, macros, depth, roman, opaqueMacros);
     if (!got1 || got1.sup || got1.sub || got1.logo) return null;
     return { ...got1, ...(name === 'textsuperscript' ? { sup: true } : { sub: true }) };
   }
@@ -265,7 +276,7 @@ function set(
       name === 'textrm' ||
       name === 'textnormal' ||
       (roman && name !== 'texttt' && name !== 'textsf');
-    const got1 = inner(got.args[0]!, macros, depth, inRoman);
+    const got1 = inner(got.args[0]!, macros, depth, inRoman, opaqueMacros);
     return (
       got1 && {
         ...got1,
@@ -278,15 +289,11 @@ function set(
     // `\pagebreak[4]` takes how much it asks for; nothing else may follow.
     return rest.replace(/^(?:\[[0-4]\]|\{\})/, '').trim() ? null : { text: '' };
   }
-  if (SYMBOLS[name] !== undefined) {
+  if (Object.hasOwn(SYMBOLS, name)) {
     if (rest.replace(/^\{\}/, '').trim()) return null;
     return { text: SYMBOLS[name] };
   }
-  const body = expand(src, macros);
-  if (body === null) return null;
-  const plain = words(body, roman, true);
-  if (plain !== null) return plain.text ? plain : null;
-  return set(body, macros, depth + 1, roman);
+  return null;
 }
 
 /**
@@ -297,8 +304,9 @@ export function typeset(
   src: string,
   macros: Readonly<Record<string, string>> = {},
   roman = true,
+  opaqueMacros?: ReadonlySet<string>,
 ): Typeset | null {
-  return set(src.trim(), macros, 0, roman);
+  return set(src.trim(), macros, 0, roman, opaqueMacros);
 }
 
 /**
