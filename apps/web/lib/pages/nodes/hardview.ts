@@ -100,7 +100,7 @@ import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
 import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
-import { isFootnoteText, unprintedOf } from '../pageone';
+import { findPrintedText, isFootnoteText, unprintedOf } from '../pageone';
 import { type PdfDocLike, PdfDocs } from '../pdfdoc';
 import { escapedWords, escapePercents, percentWords, strayPercent } from '../percent';
 import {
@@ -935,6 +935,8 @@ export function createHard(env: HardEnv): Hards {
     }
     if (j >= 0 && arriveAt(view, j, dir)) return;
     const sel =
+      findPrintedText($at, dir) ??
+      findPrintedText($at, dir > 0 ? -1 : 1) ??
       Selection.findFrom($at, dir, true) ??
       Selection.findFrom($at, dir > 0 ? -1 : 1, true) ??
       Selection.near($at, dir);

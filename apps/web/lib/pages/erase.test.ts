@@ -11,7 +11,9 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test } from 'vitest';
+import { replica } from '../../../../packages/bridge/src/harness';
 import { type AtomSaid, atomBeside, eraseKey, erasePlugin, namedBySource } from './erase';
+import { unprintedOf } from './pageone';
 
 const n = schema.nodes;
 const p = (...content: (PMNode | string)[]) =>
@@ -172,6 +174,42 @@ test('what the page does not show is not selected and not deleted: the key is re
   expect(e.heard[0]).toBe(
     'Backspace here would delete \\label{sec:method}, which the page does not show: nothing was deleted. Edit it in Source.',
   );
+});
+
+test.each([
+  ['Backspace', 'a neighboring caret'],
+  ['Delete', 'a neighboring caret'],
+  ['Backspace', 'a node selection'],
+  ['Delete', 'a node selection'],
+])('repeated %s from %s preserves the unmarked footnote source', (key, from) => {
+  const src = 'A{\\let\\thefootnote\\relax\\footnotetext{A notice.}}B';
+  const paper = replica(src);
+  const at = key === 'Backspace' ? 3 : 2;
+  if (from === 'a node selection')
+    paper.dispatch(paper.state.tr.setSelection(NodeSelection.create(paper.state.doc, 2)));
+  else paper.select(at);
+  const heard: string[] = [];
+  const view = {
+    get state() {
+      return paper.state;
+    },
+    dom: { ownerDocument: { getSelection: () => null } },
+    dispatch: paper.dispatch,
+  } as unknown as EditorView;
+  const event = { key, preventDefault() {} } as KeyboardEvent;
+  const env = {
+    editable: () => true,
+    say: (message: string) => heard.push(message),
+    atom: (node: PMNode) => ({ name: namedBySource(node), hidden: !!unprintedOf(node) }),
+  };
+  expect(eraseKey(view, event, env)).toBe(true);
+  expect(eraseKey(view, event, env)).toBe(true);
+  expect(paper.src).toBe(src);
+  expect(paper.state.selection).toBeInstanceOf(TextSelection);
+  expect(paper.state.selection.head).toBe(at);
+  const name = namedBySource(paper.state.doc.nodeAt(2)!);
+  const refused = `${key} here would delete ${name}, which the page does not show: nothing was deleted. Edit it in Source.`;
+  expect(heard).toEqual([refused, refused]);
 });
 
 test("a theorem's head goes only with the whole: the key beside it is refused, in words (P32)", () => {

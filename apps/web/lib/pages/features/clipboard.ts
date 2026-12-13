@@ -17,6 +17,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { PagesFeature } from '../feature';
+import { hasInlineNotice } from '../pageone';
 
 const key = new PluginKey('pages-clipboard');
 
@@ -127,8 +128,13 @@ export const clipboard: PagesFeature = {
       const latex = data.getData(LATEX_TYPE) || latexOfHtml(data.getData('text/html'));
       if (!latex || !pasteable(latex)) return false;
       readScreen(view);
+      const { state } = view;
+      if (hasInlineNotice(state.doc, state.selection.from, state.selection.to)) {
+        bridge.onReject();
+        return true;
+      }
       source.undo.stopCapturing();
-      const end = bridge.pasteSource(view.state, latex);
+      const end = bridge.pasteSource(state, latex);
       source.undo.stopCapturing();
       if (end === null) return false;
       // The caret just after what was put in: the editor follows the shared text at once.

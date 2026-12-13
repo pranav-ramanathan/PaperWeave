@@ -1,10 +1,15 @@
+import { Bridge, LATEX_TYPE, schema } from '@paperweave/bridge';
 import { baseKeymap } from '@tiptap/pm/commands';
-import type { Transaction } from '@tiptap/pm/state';
-import { describe, expect, test } from 'vitest';
+import { Slice } from '@tiptap/pm/model';
+import { EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
+import { describe, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
 import { replica } from '../../../../packages/bridge/src/harness';
+import type { FeatureEnv } from './feature';
+import { clipboard } from './features/clipboard';
 import { readPara, type Line } from './lines';
-import { restoredLines, typingOf } from './view';
+import { pageEditGuard, restoredLines, typingOf } from './view';
 
 function paragraphs() {
   const editor = replica('aa bbb\n\ncc dddd\n\nNext.\n');
@@ -55,6 +60,119 @@ test.each(['start', 'end'])(
     expect(typing?.from).toBe(first);
   },
 );
+
+describe('edits around an unmarked notice', () => {
+  const notice = '{\\let\\thefootnote\\relax\\footnotetext{A notice.}}';
+  const src = `A${notice}B`;
+
+  function guardedPaper() {
+    const ydoc = new Y.Doc();
+    const ytext = ydoc.getText('paper');
+    ytext.insert(0, src);
+    const bridge = new Bridge(ytext, schema);
+    let state = EditorState.create({
+      doc: bridge.doc(),
+      plugins: [pageEditGuard(bridge, () => true)],
+    });
+    const dispatch = (tr: Transaction) => {
+      const next = state.applyTransaction(tr);
+      if (!next.transactions.length) return false;
+      state = next.state;
+      bridge.applied(tr);
+      return true;
+    };
+    bridge.attach({ getState: () => state, dispatch });
+    return {
+      ydoc,
+      ytext,
+      bridge,
+      dispatch,
+      get state() {
+        return state;
+      },
+      select(from: number, to = from) {
+        dispatch(state.tr.setSelection(TextSelection.create(state.doc, from, to)));
+      },
+    };
+  }
+
+  test('typing over a notice selected by a horizontal arrow preserves its source', () => {
+    const paper = guardedPaper();
+    expect(
+      paper.dispatch(paper.state.tr.setSelection(NodeSelection.create(paper.state.doc, 2))),
+    ).toBe(true);
+    const filter = vi.spyOn(paper.bridge, 'filter');
+    const typed = paper.dispatch(paper.state.tr.insertText('x'));
+    expect(paper.ytext.toString()).toBe(src);
+    expect(typed).toBe(false);
+    expect(filter).not.toHaveBeenCalled();
+  });
+
+  test('Delete over a notice selected by Shift and a horizontal arrow preserves its source', () => {
+    const paper = guardedPaper();
+    paper.select(2, 3);
+    const filter = vi.spyOn(paper.bridge, 'filter');
+    expect(baseKeymap.Delete(paper.state, paper.dispatch)).toBe(true);
+    expect(paper.ytext.toString()).toBe(src);
+    expect(filter).not.toHaveBeenCalled();
+  });
+
+  test('typing on either side and replacing nearby text still edits the source', () => {
+    const paper = guardedPaper();
+    paper.select(2);
+    expect(paper.dispatch(paper.state.tr.insertText('x'))).toBe(true);
+    paper.select(4);
+    expect(paper.dispatch(paper.state.tr.insertText('y'))).toBe(true);
+    paper.select(4, 5);
+    expect(paper.dispatch(paper.state.tr.insertText('z'))).toBe(true);
+    expect(paper.ytext.toString()).toBe(`Ax${notice}zB`);
+  });
+
+  test.each([
+    { place: 'over', from: 2, to: 3, expected: src },
+    { place: 'before', from: 2, to: 2, expected: `A\\emph{x}${notice}B` },
+    { place: 'after', from: 3, to: 3, expected: `A${notice}\\emph{x}B` },
+  ])('pasting LaTeX $place a notice preserves the notice source', ({ from, to, expected }) => {
+    const paper = guardedPaper();
+    paper.select(from, to);
+    const undo = new Y.UndoManager(paper.ytext);
+    const plugin = clipboard.mount({
+      bridge: paper.bridge,
+      editable: () => true,
+      source: { undo },
+    } as FeatureEnv).plugins![0];
+    const view = {
+      get state() {
+        return paper.state;
+      },
+      dispatch: paper.dispatch,
+      domObserver: { forceFlush() {}, flush() {} },
+    } as unknown as EditorView;
+    const event = {
+      clipboardData: { getData: (type: string) => (type === LATEX_TYPE ? '\\emph{x}' : '') },
+    } as ClipboardEvent;
+    const handled = plugin.props.handlePaste!.call(plugin, view, event, Slice.empty);
+    undo.destroy();
+    expect(paper.ytext.toString()).toBe(expected);
+    expect(handled).toBe(true);
+  });
+
+  test('a source edit and its undo and redo can still remove and restore the notice', () => {
+    const paper = guardedPaper();
+    const origin = Symbol('source editor');
+    const undo = new Y.UndoManager(paper.ytext, { trackedOrigins: new Set([origin]) });
+    paper.ydoc.transact(() => paper.ytext.delete(1, notice.length), origin);
+    expect(paper.state.doc.firstChild?.childCount).toBe(1);
+    expect(paper.state.doc.textContent).toBe('AB');
+    undo.undo();
+    expect(paper.ytext.toString()).toBe(src);
+    expect(paper.state.doc.nodeAt(2)?.attrs.src).toBe(notice);
+    undo.redo();
+    expect(paper.ytext.toString()).toBe('AB');
+    expect(paper.state.doc.firstChild?.childCount).toBe(1);
+    undo.destroy();
+  });
+});
 
 describe('inverse paragraph join layout', () => {
   const src = 'The first $8$ pages matter most.\nHere is a summary.\n\nNext.\n';

@@ -96,7 +96,7 @@ import {
 } from './anchors';
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf } from './indent';
-import { unprintedOf } from './pageone';
+import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
@@ -1729,6 +1729,42 @@ export interface PagesOptions {
   marked?: HTMLElement;
 }
 
+/** A replace step can take a notice that the browser included in its selection without drawing it. */
+function replacesInlineNotice(tr: Transaction): boolean {
+  return tr.mapping.maps.some((map, i) => {
+    let found = false;
+    map.forEach((from, to) => {
+      if (!found) found = hasInlineNotice(tr.docs[i], from, to);
+    });
+    return found;
+  });
+}
+
+export function pageEditGuard(bridge: Bridge, editable: () => boolean): Plugin {
+  return new Plugin({
+    filterTransaction(tr, state) {
+      if (tr.getMeta('projection')) return true;
+      if (tr.docChanged) {
+        if (!editable()) return false;
+        if (replacesInlineNotice(tr)) {
+          bridge.onReject();
+          return false;
+        }
+      }
+      // A key that only moves the selection must not leave the caret where nothing can be typed
+      // (between blocks). A selected atom is still allowed.
+      if (
+        !tr.docChanged &&
+        tr.selectionSet &&
+        ((tr.selection instanceof TextSelection && !tr.selection.$head.parent.inlineContent) ||
+          (tr.selection instanceof NodeSelection && !tr.selection.node.isAtom))
+      )
+        return false;
+      return bridge.filter(tr, state);
+    },
+  });
+}
+
 export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOptions): Mounted {
   const f = opts.frame ?? ARTICLE;
   const { undo } = source;
@@ -2257,23 +2293,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
   });
 
-  const guard = new Plugin({
-    filterTransaction(tr, state) {
-      if (!editable && tr.docChanged && !tr.getMeta('projection')) return false;
-      // A key that only moves the selection must not leave the caret where nothing can be typed
-      // (between blocks). A selected atom is still allowed.
-      if (
-        !tr.docChanged &&
-        tr.selectionSet &&
-        !tr.getMeta('projection') &&
-        ((tr.selection instanceof TextSelection && !tr.selection.$head.parent.inlineContent) ||
-          (tr.selection instanceof NodeSelection && !tr.selection.node.isAtom))
-      )
-        return false;
-      return bridge.filter(tr, state);
-    },
-  });
-
   /**
    * Keep the eye still through a change of the layout (G1-F28). Whatever moves the lines (a build
    * settling, a page laid out after the keys, someone else's edit, the person's own key moving a
@@ -2412,10 +2431,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // The caret before the first text, where a person starts. ProseMirror's own start selects
       // the first block whole when it is an atom (the preamble), and the view toggle carried that
       // to Source: the preamble selected, never chosen, with the selection's menu over the toolbar.
-      selection: Selection.findFrom(opening.resolve(0), 1, true) ?? undefined,
+      selection: textAtEdge(opening) ?? undefined,
       plugins: [
         layout,
-        guard,
+        pageEditGuard(bridge, () => editable),
         ...parts.plugins,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,

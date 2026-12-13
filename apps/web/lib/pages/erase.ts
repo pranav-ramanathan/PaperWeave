@@ -32,7 +32,7 @@
 // The features say how their atoms are named (`MountedFeature.atom`); what none names is named by
 // its LaTeX.
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
 /** What a feature says of an atom it draws, for the keys that would delete it. */
@@ -114,6 +114,9 @@ function caretOf(view: EditorView): number | null {
   }
 }
 
+const hiddenWarning = (key: string, name: string) =>
+  `${key} here would delete ${name}, which the page does not show: nothing was deleted. Edit it in Source.`;
+
 /**
  * Backspace or Delete, pressed with no modifier: taken where it would delete an atom whole (see
  * the head of this file), and said. False where the key is the editor's.
@@ -126,6 +129,13 @@ export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv):
     if (!selection.node.isAtom) return false;
     const said = env.atom(selection.node, selection.from);
     event.preventDefault();
+    // A horizontal arrow can select a hidden inline atom before an erase key reaches it.
+    if (said.hidden && selection.node.isInline) {
+      const at = key === 'Backspace' ? selection.to : selection.from;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, at)).scrollIntoView());
+      env.say?.(hiddenWarning(key, said.name));
+      return true;
+    }
     if (said.more) {
       env.say?.(
         `${said.name} is not deleted with ${key}: nothing was deleted. Press Enter to edit its LaTeX, or delete it in Source.`,
@@ -151,9 +161,7 @@ export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv):
     return true;
   }
   if (said.hidden || !NodeSelection.isSelectable(node)) {
-    env.say?.(
-      `${key} here would delete ${said.name}, which the page does not show: nothing was deleted. Edit it in Source.`,
-    );
+    env.say?.(hiddenWarning(key, said.name));
     return true;
   }
   view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, pos)).scrollIntoView());

@@ -7,6 +7,7 @@ import { schema } from '@paperweave/bridge';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test, vi } from 'vitest';
+import { replica } from '../../../../packages/bridge/src/harness';
 import { type KeyLayout, pagesKeys, type Row } from './keys';
 import { BOX, check, doc, name, P0, P2, P3 } from './keys.fixture';
 import type { Line } from './lines';
@@ -356,6 +357,46 @@ test('Mod+Home and Mod+End go to the ends of the text, with Shift they select', 
   expect(sel(view)).toEqual({ anchor: P3 + 29, head: P3 + 29 });
   expect(keys.down(view, key('Home', { mod: true, shift: true }))).toBe(true);
   expect(sel(view)).toEqual({ anchor: P3 + 29, head: P0 });
+});
+
+test.each([1, 2])('the title and document edges skip %i grouped notices', (count) => {
+  const notice = '{\\let\\thefootnote\\relax\\footnotetext{A notice.}}';
+  const notices = Array.from({ length: count }, () => notice).join('\n');
+  const src = [
+    '\\begin{document}',
+    '\\maketitle',
+    notices,
+    'Body.',
+    notices,
+    '\\end{document}',
+  ].join('\n\n');
+  const paper = replica(src);
+  const { doc } = paper.state;
+  const blocks: { start: number; node: PMNode }[] = [];
+  doc.forEach((node, start) => blocks.push({ start, node }));
+  const view = {
+    get state() {
+      return paper.state;
+    },
+    dispatch: paper.dispatch,
+  } as unknown as EditorView;
+  const keys = pagesKeys({
+    ...L,
+    count: () => blocks.length,
+    block: (i) => blocks[i],
+    rowAt: (pos) => ({ b: blocks.findLastIndex(({ start }) => start <= pos), row: 0 }),
+  });
+  const title = blocks.find(({ node }) => node.attrs.label === 'maketitle')!;
+  expect(paper.dispatch(paper.state.tr.setSelection(NodeSelection.create(doc, title.start)))).toBe(
+    true,
+  );
+  expect(keys.down(view, key('ArrowDown'), true)).toBe(true);
+  expect(paper.state.selection.$head.parent.textContent).toBe('Body.');
+  expect(keys.down(view, key('Home', { mod: true }))).toBe(true);
+  expect(paper.dispatch(paper.state.tr.insertText('New '))).toBe(true);
+  expect(keys.down(view, key('End', { mod: true }))).toBe(true);
+  expect(paper.dispatch(paper.state.tr.insertText(' Revised.'))).toBe(true);
+  expect(paper.src).toBe(src.replace('Body.', 'New Body. Revised.'));
 });
 
 test('nothing is taken while an input method composes, or with other modifiers', () => {
