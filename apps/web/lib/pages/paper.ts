@@ -37,6 +37,7 @@ import {
   route,
   toPaper,
   watchSaved,
+  wholeSpans,
 } from '@paperweave/bridge';
 import type { RestoreNote } from '@paperweave/server';
 import * as Y from 'yjs';
@@ -52,6 +53,7 @@ import {
   TRY_AGAIN,
 } from '../syncwords';
 import type { HardBuild, HardFeed } from './hardfeed';
+import { heldEdits } from './held';
 import { papers } from './nodes/filemark';
 import { readsSubfiles } from './opens';
 import type { PagesHandle, PagesPlace } from './PagesView';
@@ -130,6 +132,31 @@ const splice = (t: Y.Text, e: Edit) => {
   if (e.insert) t.insert(e.from, e.insert);
 };
 
+/** The items of each file's history that one step of the page made: what its undo takes back. */
+type StackItem = Y.UndoManager['undoStack'][number];
+type Group = Map<Y.Text, StackItem>;
+
+/**
+ * Takes back (`undo`) or does again exactly `item`, which is the top of its stack: nothing more,
+ * and nothing where it changes nothing. Returns the item that now does it the other way round.
+ */
+function only(history: Y.UndoManager, undo: boolean, item: StackItem) {
+  const [from, to] = undo
+    ? [history.undoStack, history.redoStack]
+    : [history.redoStack, history.undoStack];
+  if (from.at(-1) !== item) return undefined;
+  // What is beneath `item` is not this step's: Yjs may not reach it.
+  const beneath = from.splice(0, from.length - 1);
+  const had = to.length;
+  try {
+    if (undo) history.undo();
+    else history.redo();
+  } finally {
+    from.unshift(...beneath);
+  }
+  return to.length > had ? to.at(-1) : undefined;
+}
+
 /**
  * The page's undo for a paper of several files. Undone in the paper's text, a stretch deleted
  * across two files would come back as one insert, which goes to one file (`route`): the bytes
@@ -137,12 +164,17 @@ const splice = (t: Y.Text, e: Edit) => {
  * to it, and the page's undo takes the last step back in each file it touched, exactly; the
  * paper's text follows the files. Steps less than `captureTimeout` apart are one, as the editor's
  * own undo has them, unless `stopCapturing` says the next is new.
+ *
+ * Each file's history has one item for each such step, as the editor's own has (`wholeSpans`: what
+ * a co-author wrote into it goes with it, never a piece of a word). The step holds the items it
+ * made, and takes back exactly those: Yjs passes over an item that changes nothing (a co-author
+ * took out all it made) and takes the one beneath it, which is an earlier step's.
  */
 export class PaperUndo extends Y.UndoManager {
   private files = new Map<Y.Text, { history: Y.UndoManager; unwatch(): void }>();
   private listeners = new Set<(text: Y.Text, delta: Y.YTextEvent['delta']) => void>();
-  private done: Y.Text[][][] = [];
-  private undone: Y.Text[][][] = [];
+  private done: Group[] = [];
+  private undone: Group[] = [];
   private last = 0;
   private readonly paper: () => Paper;
   private readonly texts: ReadonlyMap<string, Y.Text>;
@@ -187,56 +219,65 @@ export class PaperUndo extends Y.UndoManager {
     );
   }
 
-  /** The page is about to change these files' texts, each in a transaction of its own, `UNDOABLE`. */
-  step(texts: Y.Text[]) {
+  /** The page changes these files' texts, each in a transaction of its own, `UNDOABLE`, in `make`. */
+  step(texts: Y.Text[], make: () => void) {
+    const now = Date.now();
+    const more = !!this.done.length && !!this.last && now - this.last < this.captureTimeout;
     for (const t of texts) {
       if (this.files.has(t)) continue;
-      const history = new Y.UndoManager(t, {
-        trackedOrigins: new Set([UNDOABLE]),
-        captureTimeout: 0,
-      });
+      const history = wholeSpans(
+        new Y.UndoManager(t, { trackedOrigins: new Set([UNDOABLE]), captureTimeout: Infinity }),
+      );
       const changed = (event: Y.YTextEvent, tr: Y.Transaction) => {
         if (tr.origin === history) for (const hear of this.listeners) hear(t, event.delta);
       };
       t.observe(changed);
       this.files.set(t, { history, unwatch: () => t.unobserve(changed) });
     }
-    const now = Date.now();
-    if (this.done.length && this.last && now - this.last < this.captureTimeout)
-      this.done.at(-1)!.push(texts);
-    else this.done.push([texts]);
+    // A step less than `captureTimeout` after the last is made into its item; else a new item.
+    if (!more) for (const { history } of this.files.values()) history.stopCapturing();
+    const group: Group = more ? this.done.at(-1)! : new Map();
+    const was = new Map(texts.map((t) => [t, this.files.get(t)!.history.undoStack.at(-1)]));
+    // Each file's undo is there before its change is made, to hear of it.
+    make();
+    for (const t of texts) {
+      const item = this.files.get(t)!.history.undoStack.at(-1);
+      if (item && (item !== was.get(t) || group.has(t))) group.set(t, item);
+    }
+    if (!more) this.done.push(group);
     this.last = now;
     this.undone = [];
   }
 
   // While a step is taken it says so (`undoing`, `redoing`), as Yjs's own does: the page shows
-  // the step's change once it is over (selection.ts, `showChange`).
+  // the step's change once it is over (selection.ts, `showChange`). A step that changes nothing
+  // any more is passed over, as Yjs's own is.
   override undo() {
-    const steps = this.done.pop();
-    if (!steps) return null;
-    this.undoing = true;
-    try {
-      for (const texts of [...steps].reverse())
-        for (const t of texts) this.files.get(t)!.history.undo();
-    } finally {
-      this.undoing = false;
-    }
-    this.undone.push(steps);
-    this.last = 0;
-    return null;
+    return this.take(this.done, this.undone, true);
   }
 
   override redo() {
-    const steps = this.undone.pop();
-    if (!steps) return null;
-    this.redoing = true;
-    try {
-      for (const texts of steps) for (const t of texts) this.files.get(t)!.history.redo();
-    } finally {
-      this.redoing = false;
+    return this.take(this.undone, this.done, false);
+  }
+
+  private take(from: Group[], to: Group[], undo: boolean) {
+    for (let group = from.pop(); group; group = from.pop()) {
+      if (undo) this.undoing = true;
+      else this.redoing = true;
+      try {
+        for (const [t, item] of group) {
+          const next = only(this.files.get(t)!.history, undo, item);
+          if (next) group.set(t, next);
+          else group.delete(t);
+        }
+      } finally {
+        this.undoing = this.redoing = false;
+      }
+      if (!group.size) continue;
+      to.push(group);
+      this.last = 0;
+      return null;
     }
-    this.done.push(steps);
-    this.last = 0;
     return null;
   }
 
@@ -308,12 +349,14 @@ export function paperText(root: string, texts: Map<string, Y.Text>): PaperText {
           if (real.length) each.set(t, [...(each.get(t) ?? []), ...real]);
         }
       const origin = undo.tracks(tr.origin) ? UNDOABLE : TO_FILES;
-      // Each file's undo is there before its change is made, to hear of it.
-      if (origin === UNDOABLE && each.size) undo.step([...each.keys()]);
-      for (const [t, list] of each)
-        t.doc!.transact(() => {
-          for (const e of [...list].reverse()) splice(t, e);
-        }, origin);
+      const make = () => {
+        for (const [t, list] of each)
+          t.doc!.transact(() => {
+            for (const e of [...list].reverse()) splice(t, e);
+          }, origin);
+      };
+      if (origin === UNDOABLE && each.size) undo.step([...each.keys()], make);
+      else make();
       const next = read();
       // The edit changed which files are read: the paper's text is made the files' once the
       // change is over (made now, the page would be told of it before it heard of its own).
@@ -505,15 +548,27 @@ export function runHere(ytext: Y.Text, c: Command): CommandResult {
 /** What the page edits for a paper of several files, from what it edits for the open file alone. */
 function paperSource(own: PagesSource, text: PaperText, places: Places): PagesSource {
   const say = own.say;
+  const run = async (c: Command) => runHere(text.ytext, c);
   return {
     ...own,
     ytext: text.ytext,
     undo: text.undo,
     // Settled on the blocks of every file of the build (settle.ts reads the path to keep to one).
     path: undefined,
-    // The held edits are kept by places in the open file's text (held.ts): not for the paper.
-    held: undefined,
-    run: async (c) => runHere(text.ytext, c),
+    // The held edits are kept by places in the paper's text, which follow the text through every
+    // file's changes; "Use mine" is made there, and reaches the file the text is in (held.ts).
+    held: heldEdits({
+      ytext: text.ytext,
+      run,
+      showSource(from) {
+        const file = text.paper().runs.find((r) => r.at <= from && from <= r.at + r.to - r.from);
+        say?.(`That is in ${file?.file ?? 'the paper'}. Open that file in Source to see it.`);
+      },
+      say: (message) => say?.(message),
+      // Not kept through a reload: the paper's text is made again, and its places with it.
+      changed: () => {},
+    }),
+    run,
     tool:
       own.tool &&
       ((what, over, cancelled) => {

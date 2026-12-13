@@ -207,6 +207,56 @@ test("the page's undo takes its edit back out of the files", () => {
   expect(paper.ytext.toString()).toBe(paperOf(contents(texts), 'main.tex').text);
 });
 
+test("the page's undo takes back its own step only: a file a co-author left nothing of does not take an earlier step's", () => {
+  const texts = opened(FILES);
+  const paper = paperText('main.tex', texts);
+  const { undo } = paper;
+  undo.addTrackedOrigin(PAGE);
+  edit(paper.ytext, 0, 0, 'X');
+  undo.stopCapturing();
+  // One step, in two files: Y in the middle file and Z in the root.
+  const y = paper.ytext.toString().indexOf('words');
+  edit(paper.ytext, y, y, 'Y');
+  const z = paper.ytext.toString().indexOf('Root closes');
+  edit(paper.ytext, z, z, 'Z');
+  // A co-author takes Z out: the root's part of the step has nothing left to undo.
+  const main = texts.get('main.tex')!;
+  main.doc!.transact(() => main.delete(main.toString().indexOf('Z'), 1), 'elsewhere');
+  undo.undo();
+  expect(contents(texts)).toEqual({ ...FILES, 'main.tex': `X${FILES['main.tex']}` });
+  expect(paper.ytext.toString()).toBe(paperOf(contents(texts), 'main.tex').text);
+  // Redone, it is Y again and nothing else; undone twice, the earlier step goes too.
+  undo.redo();
+  expect(contents(texts)).toEqual({
+    ...FILES,
+    'main.tex': `X${FILES['main.tex']}`,
+    'mid.tex': 'middle Ywords\n',
+  });
+  undo.undo();
+  undo.undo();
+  expect(contents(texts)).toEqual(FILES);
+  paper.destroy();
+});
+
+test("the page's undo of words typed in an included file takes the letters a co-author grew onto them, as one file's does", () => {
+  const files = { 'main.tex': 'Intro.\n\n\\input{sec}\n', 'sec.tex': 'Result. Next.\n' };
+  const texts = opened(files);
+  const paper = paperText('main.tex', texts);
+  paper.undo.addTrackedOrigin(PAGE);
+  const at = paper.ytext.toString().indexOf('Result.') + 'Result.'.length;
+  [...' One seed.'].forEach((c, i) => edit(paper.ytext, at + i, at + i, c));
+  const sec = texts.get('sec.tex')!;
+  expect(sec.toString()).toBe('Result. One seed. Next.\n');
+  // A co-author makes "seed" "seeds".
+  sec.doc!.transact(() => sec.insert(sec.toString().indexOf('seed') + 4, 's'), 'elsewhere');
+  paper.undo.undo();
+  expect(contents(texts)).toEqual(files);
+  expect(paper.ytext.toString()).toBe(paperOf(files, 'main.tex').text);
+  paper.undo.redo();
+  expect(sec.toString()).toBe('Result. One seeds. Next.\n');
+  paper.destroy();
+});
+
 test('random edits of the paper, and of the files, keep the paper the files read', () => {
   for (let seed = 1; seed <= 40; seed++) {
     const r = rng(seed);
@@ -698,5 +748,31 @@ test('a paper of as many files as Pages opens, all arrived, is shown whole with 
   expect(told[0]!.whole).toBe(true);
   expect(told[0]!.source.alone).toBeUndefined();
   expect(connected).toHaveLength(MAX_FILES - 1);
+  stop();
+});
+
+test('a draft the page cannot write is held for a paper of several files, where its text is in the paper', async () => {
+  arriveAll(FILES);
+  const { told, stop } = openAt(FILES);
+  await vi.waitFor(() => expect(told).toHaveLength(1));
+  const { ytext, held } = told[0]!.source;
+  expect(held).toBeDefined();
+  // A formula in deep.tex, refused: its draft is held, by its place in the paper's text.
+  const doc = ytext.doc!;
+  const a = ytext.toString().indexOf('Deep');
+  const from = Y.createRelativePositionFromTypeIndex(ytext, a, 0);
+  const to = Y.createRelativePositionFromTypeIndex(ytext, a + 'Deep'.length, -1);
+  const key = {};
+  held!.hold(key, { what: 'formula', draft: 'Dark', conflict: true, from, to }, null);
+  expect(held!.list().map((h) => h.draft)).toEqual(['Dark']);
+  expect(held!.stranded()).toHaveLength(1);
+  // Text typed before it moves the place with it.
+  doc.transact(() => ytext.insert(0, 'So '), { name: 'the page' });
+  const now = ytext.toString().indexOf('Deep');
+  expect(held!.placeOf(key)).toEqual({ a: now, b: now + 'Deep'.length });
+  // "Use mine" with no field on the page writes it into the file the text is in.
+  await held!.mine(key);
+  expect(held!.list()).toEqual([]);
+  expect(ytext.toString()).toContain('Dark text.');
   stop();
 });
