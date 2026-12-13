@@ -93,7 +93,7 @@ export type PartOptions = {
   now(): Note | null;
   editable(): boolean;
   say?(message: string): void;
-  undo?: { undo(): void; redo(): void };
+  undo?: { undo(): void; redo(): void; stop?(): void };
   /** Its accessible name and class. */
   label: string;
   className: string;
@@ -198,6 +198,9 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
       },
     },
   );
+  // Leaving by a click closes its undo step too, as the keys that leave do: the text typed next is
+  // another step, not the same one.
+  view.dom.addEventListener('blur', () => o.undo?.stop?.());
   return {
     view,
     sync() {
