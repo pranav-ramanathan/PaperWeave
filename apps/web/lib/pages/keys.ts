@@ -40,11 +40,11 @@
 // place on it and taking the nearest: that holds in a line that runs right to left in part, where
 // a search by halves would not.
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { scrollBy, scrollerOf, sight } from './eye';
 import { ATOM, type Line, wordEnd } from './lines';
-import { textAtEdge, unprintedOf } from './pageone';
+import { findPrintedText, textAtEdge, unprintedOf } from './pageone';
 import { target } from './slices';
 import type { Frame } from './sheets';
 
@@ -178,10 +178,35 @@ export function pagesKeys(
     return best;
   };
 
+  /** A valid inline text position at `pos`, or the nearest one in `dir` when `pos` is not inline. */
+  const inlinePos = (doc: PMNode, pos: number, dir: 1 | -1): number | null => {
+    const $at = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
+    if ($at.parent.inlineContent) return $at.pos;
+    return findPrintedText($at, dir)?.head ?? Selection.findFrom($at, dir, true)?.head ?? null;
+  };
+
   /** Put the selection's head at `to` (keeping its anchor with Shift), and the caret in view. */
   const go = (view: EditorView, to: number, shift: boolean, scroll = true) => {
     const { doc, selection } = view.state;
-    const sel = TextSelection.create(doc, shift ? selection.anchor : to, to);
+    const head = inlinePos(doc, to, to >= selection.head ? 1 : -1);
+    if (head === null) return false;
+    let anchor = head;
+    if (shift) {
+      if (selection instanceof NodeSelection) {
+        const up = head <= selection.from;
+        const resolved = inlinePos(doc, up ? selection.to : selection.from, up ? 1 : -1);
+        if (resolved === null) return true;
+        anchor = resolved;
+      } else {
+        const resolved = inlinePos(doc, selection.anchor, head <= selection.anchor ? -1 : 1);
+        if (resolved === null) return false;
+        anchor = resolved;
+      }
+    }
+    const $anchor = doc.resolve(anchor);
+    const $head = doc.resolve(head);
+    if (!$anchor.parent.inlineContent || !$head.parent.inlineContent) return false;
+    const sel = TextSelection.create(doc, anchor, head);
     const tr = view.state.tr.setSelection(sel);
     view.dispatch(scroll ? tr.scrollIntoView() : tr);
     return true;
@@ -249,8 +274,9 @@ export function pagesKeys(
     if (!next0) return stop(view, dir, shift);
     let next: Row | null = next0;
     const from = L.shown(here.b, here.row);
-    if (!skipped && from.slice === L.shown(next.b, next.row).slice) return false;
     const { selection } = view.state;
+    const box = selection instanceof NodeSelection && selection.node.isBlock;
+    if (!skipped && !box && from.slice === L.shown(next.b, next.row).slice) return false;
     const x = caretX(view, here, selection.head);
     if (!L.line(next.b, next.row)) {
       const { node, start } = L.block(next.b);

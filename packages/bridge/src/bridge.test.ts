@@ -404,12 +404,51 @@ describe('preserving the separator on an immediate backward join', () => {
     expect(r.src).toBe(left + right);
   });
 
-  test('Delete from the left still uses the ordinary join', () => {
+  test('Delete from the left preserves the separator too, and restores the caret', () => {
     const r = open('\n');
     const [paragraph] = textblocks(r);
     r.select(paragraph.start + paragraph.size);
+    const changes: Y.YTextEvent['delta'][] = [];
+    r.ytext.observe((event) => changes.push(event.delta));
     expect(joinForward(r.state, r.dispatch)).toBe(true);
-    expect(r.src).toBe(left + right);
+    expect(r.src).toBe(left + '\n' + right);
+    expect(changes).toEqual([[{ retain: left.length + 1 }, { delete: 2 }]]);
+    r.check();
+  });
+
+  test.each([' ', '  ', '\n   '])(
+    'Enter before %j then moving to the first paragraph end and pressing Delete preserves original whitespace',
+    (separator) => {
+      const source = `foo${separator}bar\n`;
+      const r = replica(source, undefined, { preserveSplitSeparator: true });
+      const [paragraph] = textblocks(r);
+      const caret = paragraph.start + 'foo'.length;
+      r.select(caret);
+      expect(splitBlock(r.state, r.dispatch)).toBe(true);
+      expect(r.src).toBe(`foo\n\n${separator}bar\n`);
+      // Selection-only movement to the end of the first paragraph must not clear the split.
+      const [first] = textblocks(r);
+      r.select(first.start + first.size);
+      expect(joinForward(r.state, r.dispatch)).toBe(true);
+      expect(r.src).toBe(source);
+      expect(r.state.selection.from).toBe(caret);
+      r.check();
+    },
+  );
+
+  test('an existing break or a source edit before Delete still uses the ordinary join', () => {
+    const existing = replica(left + '\n\n\n' + right, undefined, { preserveSplitSeparator: true });
+    const [first] = textblocks(existing);
+    existing.select(first.start + first.size);
+    expect(joinForward(existing.state, existing.dispatch)).toBe(true);
+    expect(existing.src).toBe(left + right);
+
+    const edited = open('\n');
+    edited.ydoc.transact(() => edited.ytext.insert(0, 'X'));
+    const [p] = textblocks(edited);
+    edited.select(p.start + p.size);
+    expect(joinForward(edited.state, edited.dispatch)).toBe(true);
+    expect(edited.src).toBe('X' + left + right);
   });
 });
 
@@ -1268,6 +1307,67 @@ describe('a selection across blocks that are not all paragraphs', () => {
     r = replica(HEAD + '\\section{Delta echo}\n' + TAIL);
     r.select(pos(r, 'Delta', 'before'), pos(r, 'Delta'));
     expect(r.bridge.mayCut(r.state)).toBe(true);
+  });
+
+  test('multi-paragraph paste across a heading, equation, label or list preserves paragraph breaks', () => {
+    const paste = (r: Replica, from: number, to: number, ...paras: string[]) => {
+      const p = (t: string) => schema.nodes.paragraph.create(null, t ? schema.text(t) : null);
+      const slice = new Slice(Fragment.from(paras.map(p)), 1, 1);
+      return r.dispatch(r.state.tr.replace(from, to, slice));
+    };
+    for (const [label, mid] of [
+      ['heading', '\\section{Head}'],
+      ['equation', '\\[ x = 1 \\]'],
+      ['label', '\\section{Head}\\label{sec:h}'],
+      ['list', '\\begin{itemize}\n  \\item one\n  \\item two\n\\end{itemize}'],
+    ] as const) {
+      const src = HEAD + `abc\n\n${mid}\n\nxyz\n` + TAIL;
+      const r = replica(src);
+      const from = pos(r, 'a', 'after');
+      const to = pos(r, 'z', 'before');
+      r.select(from, to);
+      expect(paste(r, from, to, 'First', 'Second'), label).toBe(true);
+      expect(r.src, label).toBe(HEAD + 'aFirst\n\nSecondz\n' + TAIL);
+      r.check();
+    }
+    // Unsupported block slices (e.g. a heading, list, or styled text) are refused cleanly before writing.
+    const src = HEAD + 'abc\n\n\\[ x = 1 \\]\n\nxyz\n' + TAIL;
+    const r = replica(src);
+    const from = pos(r, 'a', 'after');
+    const to = pos(r, 'z', 'before');
+    r.select(from, to);
+    const badSlices = [
+      new Slice(
+        Fragment.from([
+          schema.nodes.paragraph.create(null, schema.text('First')),
+          schema.nodes.heading.create({ level: 1 }, schema.text('Second')),
+        ]),
+        1,
+        1,
+      ),
+      new Slice(
+        Fragment.from([
+          schema.nodes.paragraph.create(null, schema.text('First', [schema.marks.emph.create()])),
+          schema.nodes.paragraph.create(null, schema.text('Second')),
+        ]),
+        1,
+        1,
+      ),
+      new Slice(
+        Fragment.from([
+          schema.nodes.list.create({ ordered: false }, [
+            schema.nodes.list_item.create(null, schema.text('First')),
+          ]),
+        ]),
+        0,
+        0,
+      ),
+    ];
+    for (const badSlice of badSlices) {
+      expect(r.dispatch(r.state.tr.replace(from, to, badSlice))).toBe(false);
+      expect(r.src).toBe(src);
+    }
+    r.check();
   });
 
   test('a paragraph just opened with Enter refuses it', () => {
@@ -3154,6 +3254,38 @@ describe('cut and paste of a stretch of source', () => {
     const was = r.src;
     expect(r.bridge.pasteSource(r.state, '\\emph{half')).toBeNull();
     expect(r.src).toBe(was);
+  });
+
+  test('pasteSource and insertCommand(over=true) refuse to delete protected macro definitions while copy stays allowed', () => {
+    for (const def of [
+      '\\newcommand{\\todo}[1]{\\textbf{#1}}',
+      '\\renewcommand{\\foo}{bar}',
+      '\\def\\eg#1{e.g.}',
+    ]) {
+      // Inline macro definition inside a paragraph.
+      const inlineSrc = `Before ${def} after.\n`;
+      const r = replica(inlineSrc);
+      const tb = textblocks(r)[0];
+      r.select(tb.start, tb.start + tb.size);
+      expect(r.bridge.sourceOf(r.state), def).toBe(inlineSrc.trimEnd());
+      expect(r.bridge.pasteSource(r.state, '\\emph{ok}'), def).toBeNull();
+      expect(r.src, def).toBe(inlineSrc);
+      expect(r.bridge.insertCommand(r.state, '\\ref{a}', undefined, true), def).toBeNull();
+      expect(r.src, def).toBe(inlineSrc);
+      r.check();
+
+      // Standalone macro definition block between paragraphs.
+      const blockSrc = `Alpha.\n\n${def}\n\nBravo.\n`;
+      const b = replica(blockSrc);
+      const tbs = textblocks(b);
+      b.select(tbs[0].start, tbs[1].start + tbs[1].size);
+      expect(b.bridge.sourceOf(b.state), def).toBe(blockSrc.trimEnd());
+      expect(b.bridge.pasteSource(b.state, 'Replaced'), def).toBeNull();
+      expect(b.src, def).toBe(blockSrc);
+      expect(b.bridge.insertCommand(b.state, '\\ref{a}', undefined, true), def).toBeNull();
+      expect(b.src, def).toBe(blockSrc);
+      b.check();
+    }
   });
 
   test('an insert over a selection replaces it, naming the text it expects', () => {

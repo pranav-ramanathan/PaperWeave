@@ -13,11 +13,11 @@
 // escaped (translate.ts), and the HTML of another app is never read as LaTeX. Pasting into Source
 // is the source view's (FileEditor.tsx): it reads `LATEX_TYPE` too.
 import { LATEX_TYPE, fromSrc, pasteable } from '@paperweave/bridge';
-import type { Node as PMNode } from '@tiptap/pm/model';
+import { Fragment, type Node as PMNode, Slice } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { PagesFeature } from '../feature';
-import { hasInlineNotice } from '../pageone';
+import { hasInlineNotice, hiddenInline, unprintedOf } from '../pageone';
 
 const key = new PluginKey('pages-clipboard');
 
@@ -41,9 +41,30 @@ function printedAtom(view: EditorView, node: PMNode, pos: number): string {
   // A formula's printed text is its LaTeX (a drawn formula has no words of its own).
   if (node.type.name === 'math_inline') return src;
   const dom = view.nodeDOM(pos);
-  return dom instanceof HTMLElement
+  return typeof HTMLElement !== 'undefined' && dom instanceof HTMLElement
     ? (dom.getAttribute('data-citation-text') ?? dom.textContent ?? src)
     : src;
+}
+
+const isHidden = (node: PMNode) => !!unprintedOf(node) || (node.isInline && hiddenInline(node));
+
+function filterFragment(fragment: Fragment): Fragment {
+  const out: PMNode[] = [];
+  fragment.forEach((node) => {
+    if (isHidden(node)) return;
+    out.push(node.content.size ? node.copy(filterFragment(node.content)) : node);
+  });
+  return Fragment.fromArray(out);
+}
+
+/** A clipboard slice with unprinted blocks and hidden inline commands stripped for external apps. */
+function printedSlice(slice: Slice): Slice {
+  if (!slice.content.childCount) return slice;
+  const keptFirst = !isHidden(slice.content.firstChild!);
+  const keptLast = !isHidden(slice.content.lastChild!);
+  const content = filterFragment(slice.content);
+  if (!content.childCount) return Slice.empty;
+  return new Slice(content, keptFirst ? slice.openStart : 0, keptLast ? slice.openEnd : 0);
 }
 
 /** The words of a stretch of the document as a reader sees them; blocks a blank line apart. */
@@ -51,6 +72,7 @@ export function printedText(view: EditorView, from: number, to: number): string 
   let out = '';
   let first = true;
   view.state.doc.nodesBetween(from, to, (node, pos) => {
+    if (isHidden(node)) return false;
     if (node.isText) {
       out += node.text!.slice(Math.max(0, from - pos), to - pos);
       return false;
@@ -96,25 +118,25 @@ export const clipboard: PagesFeature = {
       const { selection } = view.state;
       if (selection.empty) return false;
       const latex = bridge.sourceOf(view.state);
+      const { dom } = view.serializeForClipboard(printedSlice(selection.content()));
+      const plain = printedText(view, selection.from, selection.to);
       // No LaTeX that stands alone (half of an `\emph`): the words and the HTML, as the editor
       // would have put them, and a cut is the editor's own (the bridge refuses what it must).
       if (latex === null) {
-        const { dom } = view.serializeForClipboard(selection.content());
         event.preventDefault();
         data.clearData();
         data.setData('text/html', dom.innerHTML);
-        data.setData('text/plain', printedText(view, selection.from, selection.to));
+        data.setData('text/plain', plain);
         if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView());
         return true;
       }
-      const { dom } = view.serializeForClipboard(selection.content());
       event.preventDefault();
       data.clearData();
       data.setData(
         'text/html',
         `<div ${ATTRIBUTE}="${escapeAttribute(latex)}">${dom.innerHTML}</div>`,
       );
-      data.setData('text/plain', printedText(view, selection.from, selection.to));
+      data.setData('text/plain', plain);
       data.setData(LATEX_TYPE, latex);
       if (cut) {
         source.undo.stopCapturing();
@@ -131,7 +153,10 @@ export const clipboard: PagesFeature = {
       if (!latex || !pasteable(latex)) return false;
       readScreen(view);
       const { state } = view;
-      if (hasInlineNotice(state.doc, state.selection.from, state.selection.to)) {
+      if (
+        hasInlineNotice(state.doc, state.selection.from, state.selection.to) ||
+        bridge.protectsSelection(state)
+      ) {
         bridge.onReject();
         return true;
       }

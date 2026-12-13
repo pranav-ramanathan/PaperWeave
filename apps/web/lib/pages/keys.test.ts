@@ -522,3 +522,91 @@ test('End on a line that ends inside a word goes to the end of the word, on the 
   expect(keys.down(second, key('End'))).toBe(true);
   expect(sel(second).head).toBe(1 + 20);
 });
+
+test('Shift+Up and Shift+Down from a selected block produce a valid TextSelection containing the block', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const keys = pagesKeys(L);
+    // Shift+Up from the selected box (BOX = 31..32) extends into b0 while keeping the box inside.
+    const up = viewAt(BOX, BOX, true);
+    expect(keys.down(up, key('ArrowUp', { shift: true }))).toBe(true);
+    expect(up.state.selection).toBeInstanceOf(TextSelection);
+    expect(up.state.selection.$anchor.parent.inlineContent).toBe(true);
+    expect(up.state.selection.$head.parent.inlineContent).toBe(true);
+    expect(up.state.selection.from).toBeLessThan(BOX);
+    expect(up.state.selection.to).toBeGreaterThanOrEqual(BOX + 1);
+    expect(up.state.selection.anchor).toBe(P2);
+
+    // Shift+Down from the selected box (same slice as b2) extends into b2 while keeping the box inside.
+    const down = viewAt(BOX, BOX, true);
+    expect(keys.down(down, key('ArrowDown', { shift: true }))).toBe(true);
+    expect(down.state.selection).toBeInstanceOf(TextSelection);
+    expect(down.state.selection.$anchor.parent.inlineContent).toBe(true);
+    expect(down.state.selection.$head.parent.inlineContent).toBe(true);
+    expect(down.state.selection.from).toBeLessThanOrEqual(BOX);
+    expect(down.state.selection.to).toBeGreaterThan(BOX);
+    expect(down.state.selection.anchor).toBe(P0 + 29);
+
+    // Same in the reading layout (laidOut = true).
+    const upLaid = viewAt(BOX, BOX, true);
+    expect(keys.down(upLaid, key('ArrowUp', { shift: true }), true)).toBe(true);
+    expect(upLaid.state.selection).toBeInstanceOf(TextSelection);
+    expect(upLaid.state.selection.$anchor.parent.inlineContent).toBe(true);
+    expect(upLaid.state.selection.$head.parent.inlineContent).toBe(true);
+    expect(upLaid.state.selection.from).toBeLessThan(BOX);
+    expect(upLaid.state.selection.to).toBeGreaterThanOrEqual(BOX + 1);
+
+    const downLaid = viewAt(BOX, BOX, true);
+    expect(keys.down(downLaid, key('ArrowDown', { shift: true }), true)).toBe(true);
+    expect(downLaid.state.selection).toBeInstanceOf(TextSelection);
+    expect(downLaid.state.selection.$anchor.parent.inlineContent).toBe(true);
+    expect(downLaid.state.selection.$head.parent.inlineContent).toBe(true);
+    expect(downLaid.state.selection.from).toBeLessThanOrEqual(BOX);
+    expect(downLaid.state.selection.to).toBeGreaterThan(BOX);
+
+    // Extending from an edge box (no text on its outer side) never emits an invalid TextSelection.
+    const edgeDoc = schema.node('doc', null, [
+      schema.node('raw_block', { src: '\\begin{figure}\\end{figure}', label: 'figure' }),
+      schema.node('paragraph', null, [schema.text('aaaaaaaaa')]),
+      schema.node('raw_block', { src: '\\begin{table}\\end{table}', label: 'table' }),
+    ]);
+    const edgeStarts = [0, 1, 12];
+    const edgeKeys = pagesKeys({
+      ...L,
+      count: () => 3,
+      rows: () => 1,
+      rowAt: (pos) => ({ b: Math.max(0, edgeStarts.filter((s) => s <= pos).length - 1), row: 0 }),
+      line: (b) => (b === 1 ? { pos: 2, li: 0, lines: [LINES[0]] } : null),
+      shown: (b) => ({ slice: 0, x: 50, y: 40 + b * 10, h: 10 }),
+      block: (b) => ({ start: edgeStarts[b], node: edgeDoc.child(b) as PMNode }),
+    });
+    const edgeAt = (pos: number) => {
+      let state = EditorState.create({
+        doc: edgeDoc,
+        selection: NodeSelection.create(edgeDoc, pos),
+      });
+      return {
+        get state() {
+          return state;
+        },
+        composing: false,
+        dispatch: (tr: Parameters<EditorView['dispatch']>[0]) => (state = state.apply(tr)),
+        dom: {
+          getBoundingClientRect: () => ({ left: 0, top: 0 }),
+          ownerDocument: { getSelection: () => null },
+        },
+        coordsAtPos: (p: number) => ({ left: 50 + p, top: 0, bottom: 10 }),
+      } as unknown as EditorView & { state: EditorState };
+    };
+    const firstBox = edgeAt(0);
+    expect(edgeKeys.down(firstBox, key('ArrowDown', { shift: true }))).toBe(true);
+    expect(firstBox.state.selection).toBeInstanceOf(NodeSelection);
+    const lastBox = edgeAt(12);
+    expect(edgeKeys.down(lastBox, key('ArrowUp', { shift: true }))).toBe(true);
+    expect(lastBox.state.selection).toBeInstanceOf(NodeSelection);
+
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    warn.mockRestore();
+  }
+});

@@ -18,7 +18,13 @@ import {
 } from '@paperweave/latex';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { ReplaceAroundStep, ReplaceStep } from '@tiptap/pm/transform';
-import { type EditorState, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import {
+  type EditorState,
+  NodeSelection,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { formulaText, needs, pasteable } from './clipboard.ts';
 import {
@@ -40,6 +46,8 @@ import {
   type Edit,
   emphEdit,
   guard,
+  hasProtectedSource,
+  plainSlice,
   translate,
   type Translation,
 } from './translate.ts';
@@ -229,13 +237,21 @@ export class Bridge {
       step.to >= sel.to - sel.$to.depth &&
       step.to <= sel.$to.after(1)
     ) {
-      let text = '';
-      let words = true;
-      step.slice.content.descendants((n) => {
-        if (n.isText) text += n.text;
-        if (n.isLeaf && (!n.isText || n.marks.length)) words = false;
-      });
-      if (words) across = { from: sel.from, to: sel.to, text };
+      let paras: string[] | null = null;
+      if (step instanceof ReplaceStep) {
+        paras = plainSlice(step.slice);
+      } else {
+        let text = '';
+        let blocks = 0;
+        let words = true;
+        step.slice.content.descendants((n) => {
+          if (n.isTextblock) blocks++;
+          if (n.isText) text += n.text;
+          if (n.isLeaf && (!n.isText || n.marks.length)) words = false;
+        });
+        if (words && blocks <= 1) paras = text ? [text] : [];
+      }
+      if (paras) across = { from: sel.from, to: sel.to, paras };
     }
     // Enter: one cut through a text block and nothing else.
     const split =
@@ -246,13 +262,13 @@ export class Bridge {
       step.slice.openEnd === 1
         ? step.from
         : undefined;
-    const backspace =
+    const join =
       hint?.size === 0 &&
       hint.to - hint.from === 2 &&
       sel instanceof TextSelection &&
       sel.empty &&
-      sel.from === hint.to;
-    const inverse = backspace ? this.split : undefined;
+      (sel.from === hint.to || sel.from === hint.from);
+    const inverse = join ? this.split : undefined;
     const t: Pending | null = translate(
       this.model,
       state.doc,
@@ -318,7 +334,7 @@ export class Bridge {
   applied = (tr: Transaction) => {
     if (tr.getMeta('projection')) return;
     const t = this.pending.get(tr);
-    if (t || tr.selectionSet) this.split = undefined;
+    if (t) this.split = undefined;
     // A just-opened empty paragraph lasts only while the caret is in it.
     let phantom = t ? t.phantom : this.model.phantom;
     const $head = tr.doc.resolve(tr.selection.head);
@@ -672,6 +688,26 @@ export class Bridge {
     return need === 'item' ? place === 'item' : need === 'block' ? place !== null : true;
   }
 
+  /** Whether replacing the selection would delete a protected macro definition or block. */
+  protectsSelection(state: EditorState): boolean {
+    const { selection, doc } = state;
+    if (selection.empty) return false;
+    const span = this.sourceSpan(state);
+    if (span) return hasProtectedSource(this.model, span.a, span.b);
+    if (selection instanceof NodeSelection && selection.node.isBlock) {
+      const i = doc.resolve(selection.from).index(0);
+      const { phantom, blocks } = this.model;
+      if (phantom && i === phantom.index) return false;
+      const blk = blocks[phantom && i > phantom.index ? i - 1 : i];
+      return !!blk && hasProtectedSource(this.model, blk.start, blk.start + blk.body.text.length);
+    }
+    return hasProtectedSource(
+      this.model,
+      toSrc(this.model, doc, selection.from, 1),
+      toSrc(this.model, doc, selection.to, -1),
+    );
+  }
+
   /**
    * Build the command that inserts LaTeX where the caret is (at the end of the selection, if
    * there is one), or null if the caret is not in running text. The place is fixed now: text
@@ -688,15 +724,18 @@ export class Bridge {
     const spot = locate(this.model, state.doc, state.selection.to);
     // A paragraph just opened with Enter is not in the source yet: there is no place to name.
     if (!spot || spot.block < 0) return null;
-    const span = over && !state.selection.empty && at === undefined ? this.sourceSpan(state) : null;
-    if (span)
-      return {
-        key: crypto.randomUUID(),
-        from: Y.createRelativePositionFromTypeIndex(this.ytext, span.a, -1),
-        to: Y.createRelativePositionFromTypeIndex(this.ytext, span.b),
-        expected: textOf(this.ytext).slice(span.a, span.b),
-        replacement,
-      };
+    if (over && !state.selection.empty && at === undefined) {
+      if (this.protectsSelection(state)) return null;
+      const span = this.sourceSpan(state);
+      if (span)
+        return {
+          key: crypto.randomUUID(),
+          from: Y.createRelativePositionFromTypeIndex(this.ytext, span.a, -1),
+          to: Y.createRelativePositionFromTypeIndex(this.ytext, span.b),
+          expected: textOf(this.ytext).slice(span.a, span.b),
+          replacement,
+        };
+    }
     const i = at ?? toSrc(this.model, state.doc, state.selection.to, -1);
     if (inPair(this.model.parsed.src, i)) return null;
     // One anchor on each side of the caret, so that if the text around it is deleted the
@@ -932,7 +971,7 @@ export class Bridge {
       a = b = toSrc(this.model, state.doc, state.selection.to, -1);
     } else {
       const span = this.sourceSpan(state);
-      if (!span) return null;
+      if (!span || hasProtectedSource(this.model, span.a, span.b)) return null;
       ({ a, b } = span);
     }
     if (inPair(src, a) || inPair(src, b)) return null;
