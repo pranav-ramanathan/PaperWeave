@@ -700,11 +700,17 @@ export function FileSidebar({
     const EntryIcon = fileIcon(f.path);
     const canMakeRoot = canWrite && !f.readonly && TEX_EXT.test(f.path) && !isRoot;
 
+    const nameParts = name.split(/(?<=[_./-])/);
     const entryContent = (
       <>
         <EntryIcon aria-hidden="true" className="files-icon" />
-        <span className="files-name min-w-0 whitespace-normal [overflow-wrap:anywhere]">
-          {name}
+        <span className="files-name min-w-0 flex-1 whitespace-normal [overflow-wrap:break-word]">
+          {nameParts.map((part, i) => (
+            <span key={i}>
+              {part}
+              {i < nameParts.length - 1 ? <wbr /> : null}
+            </span>
+          ))}
         </span>
       </>
     );
