@@ -40,11 +40,11 @@
 // place on it and taking the nearest: that holds in a line that runs right to left in part, where
 // a search by halves would not.
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { scrollBy, scrollerOf, sight } from './eye';
 import { ATOM, type Line, wordEnd } from './lines';
-import { unprintedOf } from './pageone';
+import { textAtEdge, unprintedOf } from './pageone';
 import { target } from './slices';
 import type { Frame } from './sheets';
 
@@ -223,10 +223,7 @@ export function pagesKeys(
   };
 
   /** The first (`dir` -1) or last place of the text. */
-  const edgeOf = (view: EditorView, dir: 1 | -1) => {
-    const { doc } = view.state;
-    return Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
-  };
+  const edgeOf = (view: EditorView, dir: 1 | -1) => textAtEdge(view.state.doc, dir > 0);
 
   /**
    * The caret has no further to go that way (no row, not even a box, lies beyond): it goes to the
@@ -310,7 +307,7 @@ export function pagesKeys(
     const pages = Math.ceil(L.slices() / f.cols);
     const pageOf = (r: Row) => target(L.shown(r.b, r.row).slice, f).page;
     // At the edge of the text already: that is the end of the paper, and nothing moves.
-    const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
+    const edge = edgeOf(view, dir);
     if (edge && edge.head === selection.head) return stop(view, dir, shift);
     // Where the caret is drawn in the window, before the view moves.
     const caret = view.coordsAtPos(selection.head);
@@ -335,7 +332,9 @@ export function pagesKeys(
     const at = (top: number) => {
       if (top < shown.top || top > shown.bottom) return null;
       const hit = view.posAtCoords({ left: caret.left, top });
-      return hit && doc.resolve(hit.pos).parent.inlineContent ? hit.pos : null;
+      if (!hit) return null;
+      const { parent } = doc.resolve(hit.pos);
+      return parent.inlineContent && !unprintedOf(parent) ? hit.pos : null;
     };
     const y = (caret.top + caret.bottom) / 2;
     const span = shown.bottom - shown.top;
@@ -371,8 +370,7 @@ export function pagesKeys(
     }
     if (to === null) {
       // From the last page on, the end of the text.
-      const { doc } = view.state;
-      const edge = Selection.findFrom(doc.resolve(dir > 0 ? doc.content.size : 0), -dir, true);
+      const edge = edgeOf(view, dir);
       if (!edge) return false;
       to = edge.head;
     }
@@ -394,6 +392,7 @@ export function pagesKeys(
     goal = null;
     // Native End can leave the caret in place on macOS. Use the paragraph's end explicitly.
     if (end && at.li === at.lines.length - 1) return go(view, at.pos + line.to, shift);
+    if (end && line.citation) return go(view, at.pos + line.to + 1, shift);
     // A line that ends inside a word (its hyphen is the style sheet's) ends, for End, where the
     // word does, on the line below (G1-F31): the browser's End put the caret after "dura", and
     // what was typed went into "durability".
@@ -407,8 +406,7 @@ export function pagesKeys(
 
   /** Mod+Home and Mod+End: the first and last place of the text. */
   const textEdge = (view: EditorView, end: boolean, shift: boolean) => {
-    const { doc } = view.state;
-    const edge = Selection.findFrom(doc.resolve(end ? doc.content.size : 0), end ? -1 : 1, true);
+    const edge = textAtEdge(view.state.doc, end);
     if (!edge) return false;
     goal = null;
     return go(view, edge.head, shift);

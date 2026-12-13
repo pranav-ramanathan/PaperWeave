@@ -6,7 +6,14 @@ import { importZip, listFiles } from './import.ts';
 import { labelIndex } from '@paperweave/latex';
 import { readZip } from './archive.ts';
 import { exportZip } from './import.ts';
-import { labelReport, paperMacros, paperProse, proposeLabelRename, renameLabel } from './labels.ts';
+import {
+  labelReport,
+  paperMacroRegistry,
+  paperMacros,
+  paperProse,
+  proposeLabelRename,
+  renameLabel,
+} from './labels.ts';
 import { WEB_EDIT_SMALL_FLOOR } from './limits.ts';
 import { acceptInvitation, invite } from './projects.ts';
 import { editFile } from './sync.ts';
@@ -384,6 +391,7 @@ test("paperMacros reads in TeX's order and the project's own packages, and only 
       'main.tex': [
         '\\documentclass{article}',
         '\\input{defs}',
+        '\\usepackage{natbib}',
         '\\usepackage{local}',
         '\\renewcommand{\\R}{\\mathbb{Q}}',
         '\\newcommand{\\hide}[1]{}',
@@ -393,22 +401,32 @@ test("paperMacros reads in TeX's order and the project's own packages, and only 
         '',
       ].join('\n'),
       'defs.tex': '\\newcommand{\\R}{\\mathbb{R}}\n',
-      'local.sty': '\\newcommand{\\norm}[1]{\\lVert #1\\rVert}\n',
+      'local.sty':
+        '\\newcommand{\\norm}[1]{\\lVert #1\\rVert}\n' +
+        '\\renewcommand{\\citet}[2][]{\\citep{#2}}\n',
       'unused.sty': '\\newcommand{\\unused}{u}\n',
     }).map(([path, text]) => ({ path, bytes: Buffer.from(text) })),
   );
   const [project] = await importZip(t.pool, store, owner.id, zip, 'Macros');
-  expect(await paperMacros(t.pool, store, owner.id, project.id)).toEqual({
+  const macros = {
     '\\R': '\\mathbb{Q}',
     '\\norm': '\\lVert #1\\rVert',
     '\\hide': '\\@secondoftwo{#1}{}',
+  };
+  expect(await paperMacros(t.pool, store, owner.id, project.id)).toEqual(macros);
+  expect(await paperMacroRegistry(t.pool, store, owner.id, project.id)).toEqual({
+    macros,
+    opaque: ['\\citet'],
   });
   const files = await listFiles(t.pool, owner.id, project.id);
   const sty = files.find((f) => f.path === 'local.sty')!;
   await editFile(t.pool, store, sty.id, owner.id, (text) =>
-    text.insert(0, '\\newcommand{\\fresh}{f}\n'),
+    text.insert(text.length, '\\newcommand{\\fresh}{f}\n\\renewcommand{\\citet}[1]{\\citep{#1}}\n'),
   );
-  expect(await paperMacros(t.pool, store, owner.id, project.id)).toHaveProperty(['\\fresh'], 'f');
+  expect(await paperMacroRegistry(t.pool, store, owner.id, project.id)).toEqual({
+    macros: { ...macros, '\\fresh': 'f', '\\citet': '\\citep{#1}' },
+    opaque: [],
+  });
   await expect(paperMacros(t.pool, store, outsider.id, project.id)).rejects.toMatchObject({
     code: 'not_found',
   });

@@ -27,28 +27,48 @@ import { type Bridge, type Command, type CommandResult } from '@paperweave/bridg
 import { parse } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
-import type { EditorView, NodeView } from '@tiptap/pm/view';
+import type { Decoration, EditorView, NodeView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import type { HeldEdits } from '../held';
 import { faceClasses, type MacroFace } from '../macroface';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { LOGO_CSS, logoNodes } from '../logo';
+import type { CitationPieces } from '../printed';
 import { NOTE_CSS, type NoteBox, openNote } from './footnote';
 
 /** What an atom shows, and where that came from. */
 export type Shown = {
   text: string;
-  /** `build`: printed by the build; `key`: not yet, the key stands in; `unknown`: the build or the
-   * bibliography knows no such thing; `quiet`: it prints nothing; `source`: not yet, its LaTeX
-   * stands in, drawn and measured as the page draws LaTeX (a command only). */
-  how: 'build' | 'key' | 'unknown' | 'quiet' | 'source';
+  /** The font's shaped punctuation in the text made available to Find and screen readers. */
+  printedText?: string;
+  /** The run preserves each space, including adjacent spaces. */
+  preserveSpaces?: boolean;
+  /** `build`: printed by the build; `typeset`: set by the page as TeX sets it, from its LaTeX
+   * alone (macro.ts: `\url`, `\textsuperscript`, ...); `key`: not yet, the key stands in;
+   * `pending`: a citation not built yet, a neutral mark as wide as its print is likely to be, in
+   * the text's colour (cite.ts); `unknown`: the build or the bibliography knows no such thing;
+   * `quiet`: it prints nothing; `source`: not yet, its LaTeX stands in, drawn and measured as the
+   * page draws LaTeX (a command only). */
+  how: 'build' | 'typeset' | 'key' | 'pending' | 'unknown' | 'quiet' | 'source';
   /** For a screen reader: what it names. */
   says: string;
+  /** A raw command that forwards to a citation. */
+  citation?: boolean;
   /** The build set it in a fixed-pitch face: it is drawn in the galley's monospaced one. */
   mono?: boolean;
   /** It is raised and small, as a footnote's mark (G1-F8). */
   sup?: boolean;
-  /** How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18). */
+  /** It is lowered and small (`\textsubscript`). */
+  sub?: boolean;
+  /**
+   * A text it is as wide as, drawn in the middle of that width (a citation not built yet: as wide
+   * as another the build printed, cite.ts).
+   */
+  room?: string;
+  /**
+   * How wide the build set it, in ems of its size (printed.ts `Run.em`, G1-F18); for one set by
+   * the page in the typewriter face, as wide as the build sets those characters (rawcmd.ts).
+   */
   em?: number;
   /** It is one of TeX's logos: drawn as the kernel sets it (logo.ts), spelled as `text`. */
   logo?: boolean;
@@ -59,6 +79,13 @@ export type Shown = {
    */
   face?: MacroFace | null;
 };
+
+/** Raised (a footnote's mark, `\textsuperscript`), lowered (`\textsubscript`), or on the line. */
+type Lift = '' | 'sup' | 'sub';
+const liftOf = (shown: Pick<Shown, 'sup' | 'sub'>): Lift =>
+  shown.sup ? 'sup' : shown.sub ? 'sub' : '';
+const boxEm = (shown: Shown) =>
+  shown.how === 'build' || shown.how === 'typeset' ? shown.em : undefined;
 
 /** One kind of atom: its node type and what it shows for its command. */
 export type Kind = {
@@ -113,18 +140,31 @@ export type Atoms = {
   /** The node views for the types this owns. */
   nodeViews: Record<
     string,
-    (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView
+    (
+      node: PMNode,
+      view: EditorView,
+      getPos: () => number | undefined,
+      decos?: readonly Decoration[],
+    ) => NodeView
   >;
   plugin: Plugin;
   /** The width of an atom as drawn, by node type, for the types this owns (`size`: its block's
    * text size over the body's, at which what is drawn in the text's size is measured). */
-  widths: Record<string, (node: PMNode, size?: number) => number>;
+  widths: Record<string, (node: PMNode, size?: number, available?: number) => number>;
   /** The same for a type that is shared: undefined for a node of it that this does not draw. */
-  sharedWidths: Record<string, (node: PMNode, size?: number) => number | undefined>;
+  sharedWidths: Record<
+    string,
+    (node: PMNode, size?: number, available?: number) => number | undefined
+  >;
   /** The node views for a type that is shared: undefined for a node this does not draw. */
   sharedNodeViews: Record<
     string,
-    (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView | undefined
+    (
+      node: PMNode,
+      view: EditorView,
+      getPos: () => number | undefined,
+      decos?: readonly Decoration[],
+    ) => NodeView | undefined
   >;
   /** What an atom shows has changed (a build, the bibliography): draw them all again. */
   redraw(): void;
@@ -190,6 +230,7 @@ const CSS = `
 .pw-c-probe strong{font-weight:700}
 .pw-c-probe code{font-family:var(--pw-font-mono),monospace}
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
+.pw-c.pw-c-spaces{white-space:pre;tab-size:1}
 /* What the build printed, in every face, unhinted (BOX-FIT): its advances are the face's own at
    every size. An atom is measured once, in the probe at the body's size: a box's fit is that
    width over the box's, and an atom in a block of another size is given that width times the
@@ -213,6 +254,8 @@ const CSS = `
 /* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
    height and a smaller size, its box reached below the line's and made its row 1.5 pt taller. */
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em;line-height:0}
+/* \textsubscript: small, and lowered as TeX lowers a subscript of text. */
+.pw-c.pw-c-sub{font-size:.7em;position:relative;top:.2em;line-height:0}
 .pw-c.pw-c-box{display:inline-block;vertical-align:baseline}
 .pw-c-fit{display:inline-block;transform-origin:0 50%}
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
@@ -234,6 +277,10 @@ const CSS = `
    wide as it is drawn, never a box of the PDF's width that its letters wrap inside. */
 .pg-root[data-reading] .pw-c.pw-c-box{width:auto!important;overflow-wrap:normal}
 .pg-root[data-reading] .pw-c-fit{transform:none!important}
+/* A citation not built yet: its mark in the text's colour, inline as a citation by its key was,
+   in the middle of the room its print is likely to take, the room on either side as padding
+   (show). In the reading layout, which wraps to the window, its mark alone. */
+.pg-root[data-reading] .pw-c.pw-c-room{padding:0!important}
 .pw-c-quiet{display:inline-block;width:0;overflow:visible}
 .pw-c-quiet::before{content:'\\00b7';color:${MUTED};position:absolute;left:0}
 /* On the sheets a citation that prints nothing (\\nocite) draws nothing, as the PDF: its dot is
@@ -282,6 +329,8 @@ export const oneCommand = (next: string) =>
 
 type OpenState = {
   mini: Mini;
+  /** Room reserved by a fitted command in the sheet's running text. */
+  room?: number;
   /** The command as it was when opened: what the edit must find. */
   base: string;
   note: HTMLElement;
@@ -336,23 +385,24 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const measure = (
     text: string,
     marks: readonly string[],
-    mono = false,
-    sup = false,
-    em?: number,
+    shown: Pick<Shown, 'mono' | 'sup' | 'sub' | 'logo' | 'preserveSpaces'> = {},
     face: readonly string[] = [],
-    logo = false,
+    em?: number,
   ) => {
+    const { mono, logo, preserveSpaces } = shown;
+    const lift = liftOf(shown);
     const v = env.version();
     if (v !== sizesFor) {
       sizes.clear();
       sizesFor = v;
     }
-    const k = `${marks.join(',')}${mono ? ',mono' : ''}${sup ? ',sup' : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}|${text}`;
+    const k = `${marks.join(',')}${mono ? ',mono' : ''}${lift ? `,${lift}` : ''}${em === undefined ? '' : `,${em}em`}${face.length ? `,${face.join(',')}` : ''}${logo ? ',logo' : ''}${preserveSpaces ? ',spaces' : ''}|${text}`;
     let n = sizes.get(k);
     if (n === undefined) {
       const holder = document.createElement('span');
-      holder.className = sup ? 'pw-c pw-c-sup' : 'pw-c';
+      holder.className = lift ? `pw-c pw-c-${lift}` : 'pw-c';
       holder.classList.add(...face);
+      if (preserveSpaces) holder.classList.add('pw-c-spaces');
       holder.replaceChildren(...lettersOf(text, face, logo));
       if (em !== undefined) {
         holder.classList.add('pw-c-box');
@@ -387,12 +437,60 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
    * at (half again as wide, or less than two thirds): they are then as wide as they are.
    */
   const boxOf = (shown: Shown, marks: readonly string[]) => {
-    if (shown.em === undefined || shown.how !== 'build') return null;
+    const em = boxEm(shown);
+    if (em === undefined) return null;
     const face = classesOf(shown.face, marks);
-    const natural = measure(shown.text, marks, shown.mono, shown.sup, undefined, face, shown.logo);
-    const width = measure(shown.text, marks, shown.mono, shown.sup, shown.em, face, shown.logo);
+    const natural = measure(shown.text, marks, shown, face);
+    const width = measure(shown.text, marks, shown, face, em);
     const fit = width / natural;
-    return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em: shown.em, width, fit } : null;
+    return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em, width, fit } : null;
+  };
+  const isCitation = (kind: Kind, shown: Shown) => kind.noun === 'citation' || shown.citation;
+  const layout = new WeakMap<PMNode, { size: number; available: number }>();
+  const layoutFor = (node: PMNode) => layout.get(node) ?? { size: 1, available: env.colW };
+  const moved = new Set<PMNode>();
+  const rememberLayout = (node: PMNode, size: number, available: number) => {
+    const was = layout.get(node);
+    if (was?.size === size && was.available === available) return;
+    layout.set(node, { size, available });
+    if (!live.size) return;
+    // An unchanged atom can keep its node view when its containing block changes width.
+    if (!moved.size)
+      queueMicrotask(() => {
+        for (const a of live) if (moved.has(a.node) && !a.open && !a.noteBox) a.refit();
+        moved.clear();
+      });
+    moved.add(node);
+  };
+  const inColumn = (
+    kind: Kind,
+    shown: Shown,
+    marks: readonly string[],
+    { size, available }: ReturnType<typeof layoutFor>,
+  ): Shown => {
+    if (!isCitation(kind, shown)) return shown;
+    if (shown.how === 'build') {
+      const natural =
+        boxOf(shown, marks)?.width ??
+        measure(shown.text, marks, shown, classesOf(shown.face, marks));
+      // A citation is one editable box even when TeX broke it across rows.
+      if (size * natural >= available)
+        return { ...shown, text: '…', printedText: shown.printedText ?? shown.text, em: undefined };
+    }
+    if (shown.room !== undefined && size * measure(shown.room, marks) >= available)
+      return { ...shown, room: undefined };
+    return shown;
+  };
+  /** The placeholder's full width at body size and the padding on each side in ems. */
+  const pendingRoom = (shown: Shown, marks: readonly string[]) => {
+    if (shown.room === undefined) return null;
+    const mark = measure(shown.text, marks);
+    const fontSize = parseFloat(getComputedStyle(probe).fontSize);
+    if (!(fontSize > 0)) return { width: mark, padding: 0 };
+    // The mark can be wider than the sample ("[…]" and "[1]"). Keep the whole mark, and add
+    // padding only where the sample is wider. The breaker reserves that same full width.
+    const side = Math.max(0, (measure(shown.room, marks) - mark) / 2);
+    return { width: mark + 2 * side, padding: side / fontSize };
   };
   /** The transform that fits a box's letters to it: none within 0.2%. */
   const fitOf = (fit: number) => (Math.abs(fit - 1) > 0.002 ? `scaleX(${fit.toFixed(4)})` : '');
@@ -402,22 +500,28 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const kindOf = (node: PMNode) => {
     return byType.get(node.type.name)?.find((k) => !k.draws || k.draws(node));
   };
-  const width = (node: PMNode, size = 1) => {
+  const width = (node: PMNode, size?: number, available?: number) => {
     const kind = kindOf(node);
     if (!kind) return undefined;
+    const original = kind.shown(node.attrs.src, node);
+    const was = layoutFor(node);
+    const at = { size: size ?? was.size, available: available ?? was.available };
+    if (available !== undefined && isCitation(kind, original))
+      rememberLayout(node, at.size, available);
     if (current && current.node === node && current.open)
-      return fieldWidth(current.open.mini.value());
-    const shown = kind.shown(node.attrs.src, node);
+      return current.widthWhileOpen(current.open.mini.value());
+    const marks = marksOf(node);
+    const shown = inColumn(kind, original, marks, at);
     // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
     if (shown.how === 'source') return env.source(shown.text);
     if (shown.how === 'quiet') return 0;
     // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
-    const box = boxOf(shown, marksOf(node));
-    if (box) return size * box.width;
-    const face = classesOf(shown.face, marksOf(node));
-    return (
-      size * measure(shown.text, marksOf(node), shown.mono, shown.sup, undefined, face, shown.logo)
-    );
+    const box = boxOf(shown, marks);
+    if (box) return at.size * box.width;
+    const room = pendingRoom(shown, marks);
+    if (room) return at.size * room.width;
+    const face = classesOf(shown.face, marks);
+    return at.size * measure(shown.text, marks, shown, face);
   };
   /**
    * Why an atom the build printed is not drawn as the PDF has it (G1-F27), or null: a face its
@@ -432,7 +536,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     if (current && current.node === node && current.open) return null;
     const shown = kind.shown(node.attrs.src, node);
     if (shown.how !== 'build') return null;
-    const box = boxOf(shown, marksOf(node));
+    const marks = marksOf(node);
+    if (inColumn(kind, shown, marks, layoutFor(node)) !== shown)
+      return `${node.attrs.src} is too wide to draw as one citation`;
+    const box = boxOf(shown, marks);
     if (shown.face === null || (box && Math.abs(box.fit - 1) > FIT))
       return `${node.attrs.src} is drawn in another face or size than in the PDF`;
     return null;
@@ -449,26 +556,61 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     private readonly view: EditorView;
     private readonly getPos: () => number | undefined;
     private readonly kind: Kind;
+    private citationTail?: CitationPieces;
 
-    constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
+    constructor(
+      node: PMNode,
+      view: EditorView,
+      getPos: () => number | undefined,
+      decos?: readonly Decoration[],
+    ) {
       this.view = view;
       this.getPos = getPos;
       this.node = node;
       this.kind = kindOf(node)!;
+      this.citationTail = decos?.find((d) => d.spec.citationTail)?.spec.citationTail;
       this.dom = document.createElement('span');
       byDom.set(this.dom, this);
       live.add(this);
       this.show();
     }
 
-    /**
-     * Fitted again, where a box's fit is not what its letters now measure: drawn again then (a
-     * face it is drawn in has arrived since it was drawn in the face's stand-in).
-     */
+    widthWhileOpen(draft: string) {
+      const tail = this.citationTail;
+      const room = tail
+        ? layoutFor(this.node).size * measure(tail.tail, marksOf(this.node))
+        : this.open?.room;
+      return Math.min(fieldWidth(draft), room ?? Infinity);
+    }
+
+    private drawn(shown: Shown, marks: readonly string[]) {
+      const tail = this.citationTail;
+      if (tail && shown.how === 'build' && shown.text === tail.text)
+        return { ...shown, text: tail.tail, printedText: tail.text, em: undefined };
+      return inColumn(this.kind, shown, marks, layoutFor(this.node));
+    }
+
+    private classes(classes: string) {
+      const outside = this.dom.className
+        .split(/\s+/)
+        .filter((name) => name && !name.startsWith('pw-'));
+      this.dom.className = [...outside, classes].join(' ');
+    }
+
+    /** Refit a box or recalculate placeholder padding when its face arrives. */
     refit() {
-      const shown = this.kind.shown(this.node.attrs.src, this.node);
-      if (shown.how !== 'build' || shown.em === undefined) return;
-      const box = boxOf(shown, marksOf(this.node));
+      const original = this.kind.shown(this.node.attrs.src, this.node);
+      const marks = marksOf(this.node);
+      const shown = this.drawn(original, marks);
+      if (
+        original.room !== undefined ||
+        (isCitation(this.kind, shown) && shown.text !== this.dom.textContent)
+      ) {
+        this.show();
+        return;
+      }
+      if (boxEm(shown) === undefined) return;
+      const box = boxOf(shown, marks);
       const fit = this.dom.querySelector<HTMLElement>(':scope > .pw-c-fit');
       if (!box || !fit) {
         if (!box !== !fit) this.show();
@@ -480,19 +622,28 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     /** The atom drawn: what the build printed, or its key. */
     show() {
       const src: string = this.node.attrs.src;
-      const shown = this.kind.shown(src, this.node);
+      const marks = marksOf(this.node);
+      const shown = this.drawn(this.kind.shown(src, this.node), marks);
       const dom = this.dom;
       // Its LaTeX stands in as every raw atom has been drawn: by the galley's atom style.
-      dom.className =
+      this.classes(
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
-          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${shown.sup ? ' pw-c-sup' : ''}`;
-      const face = classesOf(shown.face, marksOf(this.node));
-      if (shown.how === 'build') dom.classList.add(...face);
+          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${liftOf(shown) ? ` pw-c-${liftOf(shown)}` : ''}`,
+      );
+      const face = classesOf(shown.face, marks);
+      if (shown.how === 'build' || shown.how === 'typeset') dom.classList.add(...face);
+      if (shown.preserveSpaces) dom.classList.add('pw-c-spaces');
       // At the width the build set it, where it said (G1-F18): one box, its characters across it.
-      const box = boxOf(shown, marksOf(this.node));
+      const box = boxOf(shown, marks);
+      // A citation not built yet: its mark in the middle of the room its print is likely to take.
+      const room = pendingRoom(shown, marks);
       dom.style.width = box ? `${box.em}em` : '';
-      if (box) {
+      dom.style.paddingLeft = dom.style.paddingRight = room?.padding ? `${room.padding}em` : '';
+      if (room) {
+        dom.classList.add('pw-c-room');
+        dom.replaceChildren(shown.text);
+      } else if (box) {
         dom.classList.add('pw-c-box');
         const fit = document.createElement('span');
         fit.className = 'pw-c-fit';
@@ -509,18 +660,25 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       dom.setAttribute('role', 'group');
       dom.setAttribute(
         'aria-label',
-        shown.how === 'build'
-          ? `${this.kind.noun} ${shown.text}: ${shown.says}`
-          : shown.how === 'quiet'
-            ? `${this.kind.noun}, not printed: ${shown.says}`
-            : `${this.kind.noun} ${shown.says}`,
+        shown.how === 'build' || shown.how === 'typeset'
+          ? `${this.kind.noun} ${shown.printedText ?? shown.text}: ${shown.says}`
+          : shown.how === 'pending'
+            ? `${this.kind.noun}, not built yet: ${shown.says}`
+            : shown.how === 'quiet'
+              ? `${this.kind.noun}, not printed: ${shown.says}`
+              : `${this.kind.noun} ${shown.says}`,
       );
     }
 
-    update(node: PMNode) {
+    update(node: PMNode, decos?: readonly Decoration[]) {
       if (node.type !== this.node.type || (this.kind.draws && !this.kind.draws(node))) return false;
       const was = this.node;
       this.node = node;
+      const previousTail = this.citationTail;
+      this.citationTail = decos?.find((d) => d.spec.citationTail)?.spec.citationTail;
+      const splitChanged =
+        previousTail?.text !== this.citationTail?.text ||
+        previousTail?.tail !== this.citationTail?.tail;
       const o = this.open;
       const src: string = node.attrs.src;
       if (o) {
@@ -531,7 +689,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
             // Nothing typed here (or what they wrote is what was typed): the field follows them.
             o.base = src;
             o.mini.set(src);
-            o.mini.dom.style.width = `${fieldWidth(src)}px`;
+            o.mini.dom.style.width = `${this.widthWhileOpen(src)}px`;
           } else {
             // Typed here: nothing typed is touched, and leaving will find the text changed and
             // refuse to overwrite it.
@@ -542,7 +700,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           }
         }
         // The layout was made for the node that was; ask for it again for this one.
-        if (was !== node) this.later(() => this.size());
+        if (splitChanged) o.mini.dom.style.width = `${this.widthWhileOpen(o.mini.value())}px`;
+        if (was !== node || splitChanged) this.later(() => this.size());
       } else if (this.noteBox) {
         // Its note is open: what is written in it now is drawn there (each key typed in it comes
         // back so, and is drawn already; an undo or a co-author's change is not). The mark is
@@ -551,7 +710,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           this.later(() => {
             if (this.noteBox && !this.noteBox.sync()) this.closeNote('blur');
           });
-      } else if (node.attrs.src !== was.attrs.src) this.show();
+      } else if (!node.sameMarkup(was) || splitChanged) this.show();
       return true;
     }
 
@@ -657,8 +816,17 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       note.setAttribute('role', 'status');
       note.hidden = true;
       const place = env.bridge.atomCommand(this.view.state, pos, base);
+      // The sheet holds its line ends while the field is open. Keep a fitted monospace
+      // command in its printed room so a longer LaTeX spelling can scroll inside it.
+      const fitted =
+        this.dom.classList.contains('pw-c-box') &&
+        this.dom.classList.contains('pw-c-mono') &&
+        !env.root.hasAttribute('data-reading')
+          ? parseFloat(getComputedStyle(this.dom).width)
+          : 0;
       this.open = {
         mini,
+        room: fitted >= FIELD_MIN ? fitted : undefined,
         base,
         note,
         problem: null,
@@ -671,12 +839,15 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       };
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
-      dom.className = `pw-c pw-${this.kind.type} pw-open`;
+      this.classes(`pw-c pw-${this.kind.type} pw-open`);
+      dom.style.width = '';
+      // (A placeholder's room around its mark is not the field's.)
+      dom.style.paddingLeft = dom.style.paddingRight = '';
       dom.replaceChildren(mini.dom, note);
       dom.removeAttribute('role');
       dom.removeAttribute('aria-label');
       dom.removeAttribute('title');
-      mini.dom.style.width = `${fieldWidth(base)}px`;
+      mini.dom.style.width = `${this.widthWhileOpen(base)}px`;
       // The selection is the atom itself, so that the editor knows where the caret is.
       if (!(
         this.view.state.selection instanceof NodeSelection && this.view.state.selection.from === pos
@@ -696,7 +867,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       o.refused = false;
       this.dom.classList.remove('pw-held');
       if (o.problem !== null && !o.changed) this.say('');
-      o.mini.dom.style.width = `${fieldWidth(o.mini.value())}px`;
+      o.mini.dom.style.width = `${this.widthWhileOpen(o.mini.value())}px`;
       this.size();
     }
 
@@ -883,18 +1054,28 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const shared = [...new Set(kinds.filter((k) => k.draws).map((k) => k.type))];
   return {
     nodeViews: Object.fromEntries(
-      owned.map((k) => [k.type, (node, view, getPos) => new AtomView(node, view, getPos)]),
+      owned.map((k) => [
+        k.type,
+        (node, view, getPos, decos) => new AtomView(node, view, getPos, decos),
+      ]),
     ),
     sharedNodeViews: Object.fromEntries(
       shared.map((type) => [
         type,
-        (node: PMNode, view: EditorView, getPos: () => number | undefined) =>
-          kindOf(node) ? new AtomView(node, view, getPos) : undefined,
+        (
+          node: PMNode,
+          view: EditorView,
+          getPos: () => number | undefined,
+          decos?: readonly Decoration[],
+        ) => (kindOf(node) ? new AtomView(node, view, getPos, decos) : undefined),
       ]),
     ),
     plugin,
     widths: Object.fromEntries(
-      owned.map((k) => [k.type, (node: PMNode, size?: number) => width(node, size) ?? 0]),
+      owned.map((k) => [
+        k.type,
+        (node: PMNode, size?: number, available?: number) => width(node, size, available) ?? 0,
+      ]),
     ),
     sharedWidths: Object.fromEntries(shared.map((type) => [type, width])),
     redraw() {

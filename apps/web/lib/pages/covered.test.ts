@@ -77,17 +77,21 @@ describe('hiddenRows', () => {
   });
 });
 
-describe('what the status says of a hidden line', () => {
+describe('what is said of a hidden line', () => {
   const hidden = [{ page: 2, text: RESULTS[3]!, pos: 1200 }];
 
-  test('it is named by its page and first words', () => {
+  // Said on the page's root for tests (`data-hidden`), never to the person, and never with a
+  // reload: a hidden line is a fault for the tests to catch, not a state to explain (the owner's
+  // decision of 9 December: notes leave the sheet).
+  test('it is named by its page and first words, and nobody is told to reload', () => {
     expect(rowWords(RESULTS[3]!)).toBe('“largest for lung tumours, where…”');
     expect(hiddenWords(hidden)).toBe(
-      'A line is hidden on page 2: “largest for lung tumours, where…”. Reload the page to see it.',
+      'A line is hidden on page 2: “largest for lung tumours, where…”.',
     );
     expect(hiddenWords([...hidden, { page: 3, text: 'Another line of it.', pos: 1500 }])).toBe(
-      '2 lines are hidden, the first on page 2: “largest for lung tumours, where…”. Reload the page to see them.',
+      '2 lines are hidden, the first on page 2: “largest for lung tumours, where…”.',
     );
+    expect(hiddenWords(hidden)).not.toMatch(/reload/i);
   });
 
   const facts = (more: Partial<PageFacts>): PageFacts => ({
@@ -105,31 +109,26 @@ describe('what the status says of a hidden line', () => {
     what: 'the paragraph “Table 1 reports the…” may break its lines differently',
   };
 
-  test('never counted as "Approximate": the status is in its own state, and says the line', () => {
+  test('never counted as "Approximate", and the status is not taken over by it', () => {
     // As the tester's page was: one part approximate, and a line hidden.
     expect(pageStatus(facts({ unlike: [part] }))).toEqual({
       state: 'approximate',
       words: approximately(1),
     });
-    expect(pageStatus(facts({ unlike: [part], hidden }))).toEqual({
-      state: 'covered',
-      words: hiddenWords(hidden),
+    expect(pageStatus({ ...facts({ unlike: [part] }), hidden } as PageFacts)).toEqual({
+      state: 'approximate',
+      words: approximately(1),
     });
   });
 
-  test('said in every state of the build: ahead of the PDF, building, and after a failed build', () => {
+  test('in every state of the build, the status says what it says without it', () => {
     expect(pageStatus(facts({ pdf: 'ahead' })).words).toBe(AHEAD);
     expect(pageStatus(facts({ pdf: 'failed' })).words).toBe(FAILED);
-    for (const pdf of ['ahead', 'building', 'failed', 'none', 'unknown'] as const)
-      expect(pageStatus(facts({ pdf, hidden })), pdf).toEqual({
-        state: 'covered',
-        words: hiddenWords(hidden),
-      });
-  });
-
-  test('none hidden, or the reading layout (the browser sets the text there): the status is as it was', () => {
-    expect(pageStatus(facts({ hidden: [] })).state).toBe('matches');
-    expect(pageStatus(facts({ reading: true, hidden })).state).toBe('reading');
+    for (const pdf of ['ahead', 'building', 'failed', 'none', 'unknown', 'current'] as const)
+      expect(pageStatus({ ...facts({ pdf }), hidden } as PageFacts), pdf).toEqual(
+        pageStatus(facts({ pdf })),
+      );
+    expect(pageStatus(facts({ reading: true })).state).toBe('reading');
   });
 });
 

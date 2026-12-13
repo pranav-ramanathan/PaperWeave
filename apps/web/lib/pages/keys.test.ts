@@ -7,6 +7,7 @@ import { schema } from '@paperweave/bridge';
 import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test, vi } from 'vitest';
+import { replica } from '../../../../packages/bridge/src/harness';
 import { type KeyLayout, pagesKeys, type Row } from './keys';
 import { BOX, check, doc, name, P0, P2, P3 } from './keys.fixture';
 import type { Line } from './lines';
@@ -83,10 +84,12 @@ const L: KeyLayout = {
 };
 
 /** A stand-in for the editor: its state, and where a place is drawn. */
-function viewAt(anchor: number, head = anchor, node = false) {
+function viewAt(anchor: number, head = anchor, node = false, source = doc) {
   let state = EditorState.create({
-    doc,
-    selection: node ? NodeSelection.create(doc, anchor) : TextSelection.create(doc, anchor, head),
+    doc: source,
+    selection: node
+      ? NodeSelection.create(source, anchor)
+      : TextSelection.create(source, anchor, head),
   });
   const view = {
     get state() {
@@ -349,6 +352,35 @@ test('Home and End go to the ends of the line as shown; End stops before the spa
   expect(keys.down(viewAt(BOX, BOX, true), key('Home'))).toBe(false);
 });
 
+test('End on a row that ends inside a citation moves past the whole atom', () => {
+  const before = 'See also ';
+  const after = ', for details.';
+  const cite = schema.node('cite', { src: '\\cite{work}' });
+  const paragraph = schema.node('paragraph', null, [schema.text(before), cite, schema.text(after)]);
+  const source = schema.node('doc', null, [paragraph]);
+  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)', tailWidth: 20 };
+  const lines: Line[] = [
+    { ...LINES[0], from: 0, to: before.length, trail: 0, citation },
+    { ...LINES[0], from: before.length, to: paragraph.content.size, trail: 0 },
+  ];
+  const keys = pagesKeys({
+    ...L,
+    count: () => 1,
+    rows: () => lines.length,
+    rowAt: (pos) => ({ b: 0, row: pos < P0 + before.length ? 0 : 1 }),
+    line: (_, row) => ({ pos: P0, li: row, lines }),
+    block: () => ({ start: 0, node: paragraph }),
+  });
+  const view = viewAt(P0 + 3, P0 + 3, false, source);
+  expect(keys.down(view, key('End'))).toBe(true);
+  const end = P0 + before.length + cite.nodeSize;
+  expect(sel(view)).toEqual({ anchor: end, head: end });
+  view.dispatch(view.state.tr.insertText('!'));
+  const updated = view.state.doc.firstChild!;
+  expect(updated.child(1)).toBe(cite);
+  expect(updated.child(2).text).toBe('!' + after);
+});
+
 test('Mod+Home and Mod+End go to the ends of the text, with Shift they select', () => {
   const keys = pagesKeys(L);
   const view = viewAt(P2 + 5);
@@ -356,6 +388,46 @@ test('Mod+Home and Mod+End go to the ends of the text, with Shift they select', 
   expect(sel(view)).toEqual({ anchor: P3 + 29, head: P3 + 29 });
   expect(keys.down(view, key('Home', { mod: true, shift: true }))).toBe(true);
   expect(sel(view)).toEqual({ anchor: P3 + 29, head: P0 });
+});
+
+test.each([1, 2])('the title and document edges skip %i grouped notices', (count) => {
+  const notice = '{\\let\\thefootnote\\relax\\footnotetext{A notice.}}';
+  const notices = Array.from({ length: count }, () => notice).join('\n');
+  const src = [
+    '\\begin{document}',
+    '\\maketitle',
+    notices,
+    'Body.',
+    notices,
+    '\\end{document}',
+  ].join('\n\n');
+  const paper = replica(src);
+  const { doc } = paper.state;
+  const blocks: { start: number; node: PMNode }[] = [];
+  doc.forEach((node, start) => blocks.push({ start, node }));
+  const view = {
+    get state() {
+      return paper.state;
+    },
+    dispatch: paper.dispatch,
+  } as unknown as EditorView;
+  const keys = pagesKeys({
+    ...L,
+    count: () => blocks.length,
+    block: (i) => blocks[i],
+    rowAt: (pos) => ({ b: blocks.findLastIndex(({ start }) => start <= pos), row: 0 }),
+  });
+  const title = blocks.find(({ node }) => node.attrs.label === 'maketitle')!;
+  expect(paper.dispatch(paper.state.tr.setSelection(NodeSelection.create(doc, title.start)))).toBe(
+    true,
+  );
+  expect(keys.down(view, key('ArrowDown'), true)).toBe(true);
+  expect(paper.state.selection.$head.parent.textContent).toBe('Body.');
+  expect(keys.down(view, key('Home', { mod: true }))).toBe(true);
+  expect(paper.dispatch(paper.state.tr.insertText('New '))).toBe(true);
+  expect(keys.down(view, key('End', { mod: true }))).toBe(true);
+  expect(paper.dispatch(paper.state.tr.insertText(' Revised.'))).toBe(true);
+  expect(paper.src).toBe(src.replace('Body.', 'New Body. Revised.'));
 });
 
 test('nothing is taken while an input method composes, or with other modifiers', () => {

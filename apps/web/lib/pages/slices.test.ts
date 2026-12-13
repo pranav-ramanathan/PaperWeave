@@ -3,6 +3,7 @@ import { model, projector, schema } from '@paperweave/bridge';
 import { parse } from '@paperweave/latex';
 import { type Block, sliceOfLine } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { Transform } from '@tiptap/pm/transform';
 import { expect, test } from 'vitest';
 import { breakLines, keepLines, type Measure, type Para, widthOf } from './lines';
 import { ARTICLE, columnSwitch, columnTurns, type Frame, q, wholeOf } from './sheets';
@@ -17,6 +18,8 @@ import {
   sliceOfRow,
   target,
 } from './slices';
+import { spaceBetween, type Stacked } from './spacing';
+import { keepsParagraph } from './view';
 
 // A font where every character is 7 px wide and a space 3 px: widths are easy to check.
 const measure: Measure = (text) => [...text].reduce((w, c) => w + (c === ' ' ? 3 : 7), 0);
@@ -102,6 +105,156 @@ function paper(n: number, seed: number, f: Frame): Block[] {
 }
 
 const rules = { leading: ARTICLE.lineH, club: 150, widow: 150 };
+
+test('an edited paragraph keeps its heading fit while a later paragraph is edited', () => {
+  const paragraph = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
+  const opening = paragraph('Opening paragraph.');
+  const doc = schema.nodes.doc.create(null, [opening, paragraph('Later paragraph.')]);
+  const first = new Transform(doc).insert(1, schema.text('The '));
+  const held = { node: first.doc.child(0), start: 0 };
+  expect(keepsParagraph({ node: opening, start: 0 }, held, first.mapping)).toBe(true);
+
+  const second = new Transform(first.doc).insert(held.node.nodeSize + 1, schema.text('A '));
+  const after = { node: second.doc.child(0), start: 0 };
+  expect(after.node).toBe(held.node);
+  expect(keepsParagraph(held, after, second.mapping)).toBe(true);
+
+  const prefix = paragraph('Inserted paragraph.');
+  const shifted = new Transform(second.doc).insert(0, prefix);
+  const moved = { node: shifted.doc.child(1), start: prefix.nodeSize };
+  expect(moved.node).toBe(held.node);
+  expect(keepsParagraph(after, moved, shifted.mapping)).toBe(false);
+});
+
+test('a heading after a fixed crop keeps the pitch to the next fixed paragraph', () => {
+  const style: Stacked = { kind: 'heading', key: 'opening', level: 1, base: 15, depth: 5 };
+  const bodyStyle: Stacked = { kind: 'text', base: 14, depth: 4 };
+  const frameWithGap = (above: number | null, below: number | null): Frame => ({
+    ...ARTICLE,
+    heads: {
+      ...ARTICLE.heads,
+      1: { ...ARTICLE.heads[1], own: new Map([['opening', { above, below }]]) },
+    },
+  });
+  const f = frameWithGap(null, 24);
+  const crop: Block = {
+    id: 'crop',
+    kind: 'box',
+    preserveHeight: true,
+    height: 67,
+    at: [{ slice: 0, top: 10 }],
+  };
+  const heading: Block = { id: 'heading', kind: 'heading', lines: 1, lineHeight: 20, space: 31 };
+  const body: Block = {
+    id: 'body',
+    kind: 'text',
+    lines: 2,
+    at: [
+      { slice: 0, top: 129 },
+      { slice: 0, top: 147 },
+    ],
+    space: spaceBetween(style, bodyStyle, f),
+  };
+  const blocks = [crop, heading, body];
+  const measurement = {
+    fontVersion: 0,
+    stackedAt: (b: number) => (b === 1 ? style : b === 2 ? bodyStyle : undefined),
+    paragraphContinues: (b: number) => b === 2,
+  };
+  const noHeadingPitch = place(blocks, rules, f);
+  const placed = place(blocks, rules, f, undefined, undefined, measurement);
+  expect(placed.blocks[0].shown).toEqual(noHeadingPitch.blocks[0].shown);
+  expect(placed.blocks[2].shown).toEqual(noHeadingPitch.blocks[2].shown);
+  const headingBaseOf = (layout: typeof placed) =>
+    rowBox(layout.blocks[1], 0, 20, f).y + style.base;
+  const headingBase = headingBaseOf(placed);
+  const bodyBase = placed.blocks[2].shown![0] + bodyStyle.base;
+  expect(bodyBase - headingBase).toBe(24);
+
+  const edited = [...blocks.slice(0, 2), { ...body, id: 'edited', changed: true, at: undefined }];
+  const held = place(edited, rules, f, placed, undefined, measurement);
+  expect(headingBaseOf(held)).toBe(headingBase);
+  const landed = place(blocks, rules, f, held, undefined, measurement);
+  expect(headingBaseOf(landed)).toBe(headingBase);
+  expect(landed.blocks[2].shown![0] + bodyStyle.base - headingBaseOf(landed)).toBe(24);
+
+  const picture: Block = {
+    id: 'float',
+    kind: 'box',
+    float: true,
+    height: 2,
+    at: [{ slice: 0, top: 105 }],
+  };
+  const taller = [{ ...crop, height: 95 }, { ...heading, space: 2 }, body];
+  const tight = place(taller, rules, f);
+  expect(tight.pag.places[0].fixed).toBe(0);
+  expect(tight.pag.places[1].set).toBeUndefined();
+  expect(tight.pag.places[2].fixed).toBe(0);
+  const cases: { description: string; blocks: Block[]; frame: Frame }[] = [
+    { description: 'no measured following pitch', blocks, frame: frameWithGap(null, null) },
+    { description: 'a measured preceding pitch', blocks, frame: frameWithGap(30, 24) },
+    {
+      description: 'no fixed paragraph',
+      blocks: [crop, heading, { ...body, at: undefined }],
+      frame: f,
+    },
+    {
+      description: 'an intervening column break',
+      blocks: [crop, heading, { ...body, at: body.at!.map((a) => ({ ...a!, slice: 1 })) }],
+      frame: f,
+    },
+    { description: 'a taller crop', blocks: taller, frame: f },
+    { description: 'a held picture above the heading', blocks: [...blocks, picture], frame: f },
+  ];
+  for (const control of cases) {
+    const before = place(control.blocks, rules, control.frame);
+    const after = place(control.blocks, rules, control.frame, undefined, undefined, measurement);
+    expect(after.blocks, control.description).toEqual(before.blocks);
+  }
+
+  const levelThree = { ...f, heads: { ...f.heads, 3: f.heads[1] } };
+  const levelFour = {
+    ...measurement,
+    stackedAt: (b: number) => (b === 1 ? { ...style, level: 4 } : measurement.stackedAt(b)),
+  };
+  expect(place(blocks, rules, levelThree, undefined, undefined, levelFour).blocks).toEqual(
+    place(blocks, rules, levelThree).blocks,
+  );
+  const list = {
+    ...measurement,
+    stackedAt: (b: number) =>
+      b === 2 ? { ...bodyStyle, kind: 'list' as const } : measurement.stackedAt(b),
+  };
+  expect(place(blocks, rules, f, undefined, undefined, list).blocks).toEqual(noHeadingPitch.blocks);
+
+  const unmeasuredEdit = place(edited, rules, f);
+  const structuralEdit = { ...measurement, paragraphContinues: () => false };
+  const newFont = { ...measurement, fontVersion: 1 };
+  expect(headingBaseOf(place(edited, rules, f, placed, undefined, structuralEdit))).toBe(
+    headingBaseOf(unmeasuredEdit),
+  );
+  expect(headingBaseOf(place(edited, rules, f, placed, undefined, newFont))).toBe(
+    headingBaseOf(unmeasuredEdit),
+  );
+  expect(headingBaseOf(place(edited, rules, { ...f }, placed, undefined, measurement))).toBe(
+    headingBaseOf(unmeasuredEdit),
+  );
+  const changedCrop = [{ ...crop, height: crop.height! + 1 }, ...edited.slice(1)];
+  expect(place(changedCrop, rules, f, placed, undefined, measurement).blocks).toEqual(
+    place(changedCrop, rules, f).blocks,
+  );
+  const nextParagraph: Block = {
+    id: 'next',
+    kind: 'text',
+    lines: 1,
+    at: [{ slice: 0, top: 190 }],
+  };
+  const editedWithPicture = [...edited, nextParagraph, picture];
+  expect(place(editedWithPicture, rules, f).pag.places.at(-1)?.apart).toBe(true);
+  expect(place(editedWithPicture, rules, f, placed, undefined, measurement).blocks).toEqual(
+    place(editedWithPicture, rules, f).blocks,
+  );
+});
 
 test('a heading that flows to a column head keeps the PDF baseline and the pitch below it', () => {
   const f = { ...ARTICLE, cols: 2, colH: 157.25, lineH: 16 };

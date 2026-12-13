@@ -215,13 +215,14 @@ function shapeOf(tokens: Token[], keys: number, notes: { pre: boolean; post: boo
 }
 
 /** What is known of one command's form: each piece, or `false` where proven citations disagree. */
-type Form = {
+export type Form = {
   base?: { open: string; fields: string[]; inner: string[]; close: string } | false;
   between?: string | false;
   beforeKeys?: string | false;
   afterKeys?: string | false;
-  /** A proven citation kept its keys out of increasing order, or a run of three uncompressed. */
+  /** True if a proven citation kept its keys out of rank order. False requires known ranks. */
   keepsOrder?: boolean;
+  /** Whether a run of three or more keys can be drawn without compressing it. */
   keepsRuns?: boolean;
 };
 
@@ -238,11 +239,13 @@ const runOfThree = (r: number[]) =>
 
 /**
  * Each command's form, from the citations the PDF proved (`proven`: by their LaTeX, what they
- * printed) and the parts of their keys (`cites`).
+ * printed) and the parts of their keys (`cites`). A forwarding alias uses its target's name
+ * to break ties between fields that print the same text.
  */
 export function citeForms(
   proven: Iterable<readonly [string, string]>,
   cites: Readonly<Record<string, AuxCite>>,
+  effectiveName?: (cmd: string) => string | undefined,
 ): Map<string, Form> {
   const forms = new Map<string, Form>();
   for (const [src, text] of proven) {
@@ -256,7 +259,8 @@ export function citeForms(
     if ((parts.pre !== undefined && !pre) || (parts.post !== undefined && !post)) continue;
     const form = forms.get(parts.cmd) ?? {};
     forms.set(parts.cmd, form);
-    const tokens = spell(text, keys as Fields[], { pre, post }, priority(parts.cmd));
+    const order = priority(effectiveName?.(parts.cmd) ?? parts.cmd);
+    const tokens = spell(text, keys as Fields[], { pre, post }, order);
     const shape =
       tokens && shapeOf(tokens, keys.length, { pre: pre !== undefined, post: post !== undefined });
     if (!shape) {
@@ -286,6 +290,142 @@ export function citeForms(
     }
   }
   return forms;
+}
+
+// ---------------------------------------------------------------- natbib's own commands
+//
+// PRINTED-INLINE. natbib's author-year commands share the marks the PDF shows. For example,
+// \citep{k} "(Knuth, 1984)" supplies the marks for \citet{k} "Knuth (1984)" and \citeyearpar{k}
+// "(1984)". A pair or a citation with a note needs the corresponding separator too. The editable
+// text can omit a package or class that changes these marks, so its declarations cannot fill in
+// missing pieces. A year alone looks the same in numeric mode, but can supply marks when another
+// citation proves author-year mode.
+
+type BaseMarks = { open: string; close: string; aysep: string };
+type Marks = BaseMarks & { citesep?: Form['between'] } & Pick<Form, 'beforeKeys' | 'afterKeys'>;
+type ObservedMarks = Partial<Record<keyof Marks, string | false>>;
+
+/** natbib's author-year commands, the marks each needs, and its form from them (natbib.sty). */
+const NAT_FORMS: Record<
+  string,
+  { needs: (keyof BaseMarks)[]; form(m: Marks, name: string): Form }
+> = {
+  citep: {
+    needs: ['open', 'close', 'aysep'],
+    form: (m, n) => ({
+      base: { open: m.open, fields: [n, 'year'], inner: [m.aysep], close: m.close },
+      between: m.citesep,
+      beforeKeys: m.beforeKeys,
+      afterKeys: m.afterKeys,
+    }),
+  },
+  citet: {
+    needs: ['open', 'close'],
+    form: (m, n) => ({
+      base: { open: '', fields: [n, 'year'], inner: [` ${m.open}`], close: m.close },
+      between: typeof m.citesep === 'string' ? `${m.close}${m.citesep}` : m.citesep,
+      afterKeys: m.afterKeys,
+    }),
+  },
+  citealt: {
+    needs: [],
+    form: (m, n) => ({
+      base: { open: '', fields: [n, 'year'], inner: [' '], close: '' },
+      between: m.citesep,
+    }),
+  },
+  citealp: {
+    needs: ['aysep'],
+    form: (m, n) => ({
+      base: { open: '', fields: [n, 'year'], inner: [m.aysep], close: '' },
+      between: m.citesep,
+    }),
+  },
+  citeauthor: {
+    needs: [],
+    form: (_m, n) => ({ base: { open: '', fields: [n], inner: [], close: '' } }),
+  },
+  citeyear: {
+    needs: [],
+    form: () => ({ base: { open: '', fields: ['year'], inner: [], close: '' } }),
+  },
+  citeyearpar: {
+    needs: ['open', 'close'],
+    form: (m) => ({
+      base: { open: m.open, fields: ['year'], inner: [], close: m.close },
+      between: m.citesep,
+    }),
+  },
+};
+/** natbib's commands that have a starred form, which prints the long author list. */
+const STARRED = new Set(['citep', 'citet', 'citealt', 'citealp', 'citeauthor']);
+
+/** The marks a proven form of natbib's `\citep`, `\citet` or `\citeyearpar` shows; else null. */
+function marksOf(name: string, form: Form): ObservedMarks | null {
+  const b = form.base;
+  if (!b) return null;
+  const authorYear =
+    b.fields.length === 2 && b.fields[1] === 'year' && ['short', 'long'].includes(b.fields[0]);
+  if (name === 'citep' && authorYear)
+    return {
+      open: b.open,
+      close: b.close,
+      aysep: b.inner[0],
+      citesep: form.between,
+      beforeKeys: form.beforeKeys,
+      afterKeys: form.afterKeys,
+    };
+  if (name === 'citet' && authorYear && b.open === '' && b.inner[0]?.startsWith(' ')) {
+    const open = b.inner[0].slice(1);
+    const { between } = form;
+    let citesep: Form['between'];
+    if (between === false) citesep = false;
+    else if (between?.startsWith(b.close)) citesep = between.slice(b.close.length);
+    return { open, close: b.close, citesep, afterKeys: form.afterKeys };
+  }
+  if (name === 'citeyearpar' && b.fields.join() === 'year')
+    return { open: b.open, close: b.close, citesep: form.between };
+  return null;
+}
+
+/**
+ * Inferred natbib forms, kept separate from direct observations. `effectiveName` gives a stock
+ * command's name, the target of an alias forwarding one argument unchanged, or undefined for
+ * any other redefinition.
+ */
+export function natbibForms(
+  forms: ReadonlyMap<string, Form>,
+  effectiveName: (cmd: string) => string | undefined = (cmd) => cmd,
+): Map<string, Form> {
+  const out = new Map<string, Form>();
+  const marks: ObservedMarks = {};
+  let authorYear = false;
+  for (const [cmd, form] of forms) {
+    // A proven citation of a number: natbib's numeric mode, or not natbib at all.
+    if (form.base && form.base.fields.some((f) => f === 'number' || f === 'label')) return out;
+    const name = effectiveName(cmd)?.replace(/\*$/, '');
+    if (!name) continue;
+    const m = marksOf(name, form);
+    if (!m) continue;
+    if (name === 'citep' || name === 'citet') authorYear = true;
+    for (const k of Object.keys(m) as (keyof Marks)[]) {
+      const v = m[k];
+      if (v === undefined) continue;
+      marks[k] = marks[k] === undefined || marks[k] === v ? v : false;
+    }
+  }
+  if (!authorYear) return out;
+  for (const [name, { needs, form }] of Object.entries(NAT_FORMS)) {
+    if (needs.some((k) => typeof marks[k] !== 'string')) continue;
+    for (const cmd of STARRED.has(name) ? [name, `${name}*`] : [name]) {
+      if (forms.get(cmd)?.base !== undefined || effectiveName(cmd) !== cmd) continue;
+      const made = form(marks as Marks, cmd.endsWith('*') ? 'long' : 'short');
+      // natbib can sort its keys. Author-year mode does not compress numeric ranges, but without
+      // a proven order for this command, only draw keys whose order sorting would preserve.
+      out.set(cmd, { ...made, keepsOrder: false, keepsRuns: true });
+    }
+  }
+  return out;
 }
 
 /**
@@ -346,7 +486,7 @@ export function citeByForm(
     if (ranks.every((r) => r !== undefined)) {
       if (!form.keepsOrder && !increasing(ranks as number[])) return undefined;
       if (!form.keepsRuns && runOfThree(ranks as number[])) return undefined;
-    }
+    } else if (form.keepsOrder === false) return undefined;
     // natbib prints one author's years together ("Knuth, 1984, 1986"): not drawn.
     const names = base.fields.filter((f) => f === 'short' || f === 'long');
     for (let i = 1; i < keys.length; i++)

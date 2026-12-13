@@ -7,7 +7,7 @@
 // Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { GALLEY, VIEW } from './pages-drawn';
-import { person, run } from './helpers';
+import { openDetails, PAGES_BAR, PAGES_DETAILS, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -57,9 +57,15 @@ test('a paper of more files than Pages opens at once shows the open file alone, 
   const { page, email } = await person(browser, 'pages-big-paper-over');
   await openAtRoot(page, email, MAX_FILES + 1);
 
-  await expect(page.getByRole('status').filter({ hasText: ALONE })).toHaveText(
+  // Said in the page indicator's details, off the page; the indicator says it has a note.
+  await expect(page.locator(`${PAGES_BAR} .pg-indicator`)).toHaveAccessibleName(
+    'Pages details, with a note',
+  );
+  await openDetails(page);
+  await expect(page.locator(`${PAGES_DETAILS} .pages-note`).filter({ hasText: ALONE })).toHaveText(
     'Pages shows this file alone: the paper read more than 48 files when it was opened, more than Pages opens at once. Source shows the whole paper.',
   );
+  await expect(page.locator(VIEW)).not.toContainText('Pages shows this file alone');
   // The root alone: no other file's words, and no mark where one would start.
   await expect(page.locator(`${GALLEY} .pg-filemark`)).toHaveCount(0);
   await expect(page.locator(GALLEY)).not.toContainText('says its own words');
@@ -67,7 +73,7 @@ test('a paper of more files than Pages opens at once shows the open file alone, 
   // In Source the note goes with the pages.
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Source' }).click();
   await expect(page.locator(VIEW)).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: ALONE })).toHaveCount(0);
+  await expect(page.locator('.pages-note').filter({ hasText: ALONE })).toHaveCount(0);
 });
 
 test('a paper of as many files as Pages opens at once is one document, with no such note', async ({
@@ -83,5 +89,5 @@ test('a paper of as many files as Pages opens at once is one document, with no s
     timeout: 60_000,
   });
   await expect(page.locator(GALLEY)).toContainText(`Part ${MAX_FILES - 1} says its own words.`);
-  await expect(page.getByRole('status').filter({ hasText: ALONE })).toHaveCount(0);
+  await expect(page.locator('.pages-note').filter({ hasText: ALONE })).toHaveCount(0);
 });

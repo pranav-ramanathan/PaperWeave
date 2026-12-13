@@ -4,7 +4,8 @@ import {
   decodeFile,
   includeGraph,
   labelIndex,
-  mathMacros,
+  macroRegistry,
+  type MacroRegistry,
   projectGraphicsPaths,
   proseEnvs,
   readyMadeBbls,
@@ -214,11 +215,21 @@ export async function paperMacros(
   userId: string,
   projectId: string,
 ): Promise<Record<string, string>> {
+  return (await paperMacroRegistry(pool, store, userId, projectId)).macros;
+}
+
+/** The paper's macro bodies and the names of definitions left out of the renderer. */
+export async function paperMacroRegistry(
+  pool: pg.Pool,
+  store: BlobStore,
+  userId: string,
+  projectId: string,
+): Promise<MacroRegistry> {
   await authorize(pool, userId, id(projectId), 'project.read');
   const files = await texFiles(pool, store, projectId, false, '\\.(tex|ltx|sty|cls)$');
   const root = files.find((f) => f.root);
-  if (!root) return {};
-  return mathMacros(Object.fromEntries(files.map((f) => [f.path, f.text])), root.path);
+  if (!root) return { macros: {}, opaque: [] };
+  return macroRegistry(Object.fromEntries(files.map((f) => [f.path, f.text])), root.path);
 }
 
 /**

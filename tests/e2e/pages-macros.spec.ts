@@ -2,8 +2,9 @@
 // was started with PAGES=1 (README.md, "Test slots").
 //
 // `article-basic` has a paper's own `\newcommand{\method}{...}` used as `\method{}`. Before a build
-// has printed it, the page draws its LaTeX as it always has; once the build has, the page draws
-// the characters the PDF has where it stands, the paragraph is set on TeX's own lines word for
+// has printed it, the page sets it through its definition (PRINTED-INLINE: it drew its LaTeX,
+// which the PDF never shows); once the build has, the page draws the characters the PDF has where
+// it stands, the paragraph is set on TeX's own lines word for
 // word, and no pinned line is wider than its column. No drawn line then shows a backslash command
 // that the PDF printed as text. Enter on the command opens it in a field, as a citation's opens.
 //
@@ -202,7 +203,7 @@ async function wrong(page: Page) {
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'LaTeX of command' });
 
-test('a command is its LaTeX until the build prints it; then what it printed, on TeX lines; Enter opens it', async ({
+test('a command is set by its definition until the build prints it; then what it printed, on TeX lines; Enter opens it', async ({
   browser,
 }) => {
   test.setTimeout(300_000);
@@ -211,8 +212,13 @@ test('a command is its LaTeX until the build prints it; then what it printed, on
   await signInWithPaper(page, email, `Macros ${run}`, FILES);
   await settled(page);
 
-  // Not yet printed: the command stands as its LaTeX, as the page has always drawn it.
-  await expect(page.locator(RAW).filter({ hasText: '\\method{}' })).toHaveCount(1);
+  // Not yet printed: the page sets the command through its definition, `\textsc{Weave}`, in small
+  // capitals (PRINTED-INLINE: its LaTeX stood in, as the page had always drawn it).
+  const set = page.locator(RAW).filter({ hasText: 'Weave' });
+  await expect(set).toHaveCount(1);
+  await expect(set).toHaveClass(/\bpw-c-typeset\b/);
+  await expect(set).toHaveClass(/\bpw-c-sc\b/);
+  await expect(page.locator(RAW).filter({ hasText: '\\method' })).toHaveCount(0);
   const build = await firstBuild(page);
   await expect
     .poll(
@@ -225,7 +231,7 @@ test('a command is its LaTeX until the build prints it; then what it printed, on
       { message: 'the build has a line map', timeout: 60_000, intervals: [500] },
     )
     .toBe(200);
-  await expect(page.locator(RAW).filter({ hasText: '\\method{}' })).toHaveCount(1);
+  await expect(set).toHaveClass(/\bpw-c-typeset\b/);
   const before = (await fileText(page))!;
   expect(before).toBe(MAIN);
 
@@ -319,16 +325,20 @@ test('a command the PDF set in a typewriter face is drawn in the monospaced one,
   await signInWithPaper(page, email, `Code ${run}`, [{ path: 'main.tex', text: CODE }]);
   await settled(page, 'Closing words');
 
-  // As LaTeX the atoms are drawn in the galley's monospaced face.
+  // Before the build, set by the page as LaTeX sets them (PRINTED-INLINE: they were their LaTeX,
+  // in the galley's monospaced face): `\code` through its definition, `\texttt`, in the
+  // monospaced face; `\lstinline` in the body's, as the package's default style sets it.
   const atom = (text: string) => page.locator(RAW).filter({ hasText: text });
-  await expect(atom('\\lstinline')).toHaveCount(1);
-  await expect(atom('\\code{q.len}')).toHaveCount(1);
-  const mono = await atom('\\code{q.len}').evaluate((e) => getComputedStyle(e).fontFamily);
+  await expect(atom('\\')).toHaveCount(0);
+  await expect(atom('push(q, x)')).toHaveCount(1);
+  await expect(atom('q.len')).toHaveCount(1);
+  const mono = await atom('q.len').evaluate((e) => getComputedStyle(e).fontFamily);
   const body = await page
     .locator(`${GALLEY} p`)
     .first()
     .evaluate((e) => getComputedStyle(e).fontFamily);
   expect(mono).not.toBe(body);
+  await expect(atom('push(q, x)')).toHaveCSS('font-family', body);
 
   const build = await firstBuild(page);
   await expect

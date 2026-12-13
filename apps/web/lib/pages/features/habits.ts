@@ -85,6 +85,14 @@ let serial = 0;
 /** What the page says of a typed `\\word` that was kept as text. */
 const TYPED_AS_TEXT = (word: string) => `Typed as text: ${word}. Undo to remove it`;
 
+const INLINE_GROUPS = new Map([
+  ['url', 1],
+  ['href', 2],
+  ['lstinline', 1],
+]);
+
+const isDelimiter = (char: string) => !/[\sA-Za-z@*{]/.test(char);
+
 /**
  * LaTeX being typed that nothing is made of until it is closed (G1-F24): a formula from its `$`,
  * or a command's arguments from its first `{`. Kept as the text of its block before it, not as a
@@ -97,6 +105,8 @@ type Pending = {
   opener: string;
   /** The command whose arguments are typed; null for a formula's `$`. */
   item: Command | null;
+  /** Inferred inline commands keep their exact source. A verbatim delimiter closes itself. */
+  inline?: 'groups' | 'star' | { delimiter: string };
   /** What has been typed of it so far, for the notice if it is left open. */
   seen: string;
   /** A command was typed in it, and the page said that it stays as typed. */
@@ -120,7 +130,7 @@ function textBefore(state: EditorState): { text: string; start: number } | null 
   };
 }
 
-/** Whether the caret is in code (`\texttt`), where a backslash and a dollar sign are text. */
+/** Whether the caret is in code (`\texttt`), where formula shortcuts and suggestions are off. */
 const inCode = (state: EditorState) =>
   [...state.selection.$head.marks(), ...(state.storedMarks ?? [])].some(
     (m) => m.type.name === 'texttt',
@@ -214,7 +224,7 @@ export const habits: PagesFeature = {
      * Put LaTeX where the typed text between `from` and `to` stands, as a step of the undo history
      * of its own. False, and the text left, if the source would not read as it did.
      */
-    const make = (view: EditorView, from: number, to: number, latex: string, group = false) => {
+    const make = (view: EditorView, from: number, to: number, latex?: string, group = false) => {
       const { undo } = source;
       undo.stopCapturing();
       const done = bridge.replaceTyped(view.state, from, to, latex, group);
@@ -280,14 +290,16 @@ export const habits: PagesFeature = {
     // ---- LaTeX being typed: a `$` or a `{` open -------------------------------------------
     /** The pending LaTeX, if the caret stands in it and it still reads as one being typed. */
     const active = (state: EditorState) => {
-      const read = pending && !inCode(state) ? textBefore(state) : null;
+      const read = pending && (pending.inline || !inCode(state)) ? textBefore(state) : null;
       if (!pending || !read || !read.text.startsWith(pending.prefix + pending.opener)) return null;
       const rest = read.text.slice(pending.prefix.length);
       if (rest.includes(ATOM)) return null;
       if (!pending.item)
         return dollarOpen(rest) ? { read, rest, at: read.start + pending.prefix.length } : null;
-      const g = groupsTyped(rest.slice(pending.opener.length - 1));
-      if (g.over || (!g.open && g.closed >= argsOf(pending.item))) return null;
+      if (!pending.inline || pending.inline === 'groups') {
+        const g = groupsTyped(rest.slice(pending.opener.length - 1), pending.inline === 'groups');
+        if (g.over || (!g.open && g.closed >= argsOf(pending.item))) return null;
+      }
       return { read, rest, at: read.start + pending.prefix.length };
     };
 
@@ -322,8 +334,15 @@ export const habits: PagesFeature = {
       const was = pending;
       pending = null;
       if (!was || (!was.item && !was.told)) return;
+      if (was.inline === 'star') {
+        say(
+          `Typed as text: ${was.seen}. It has no delimiter: type it again with one to make the command`,
+        );
+        return;
+      }
+      const close = typeof was.inline === 'object' ? was.inline.delimiter : was.item ? '}' : '$';
       say(
-        `Typed as text: ${asTyped(was.seen)}. It has no closing ${was.item ? '}' : '$'}: ` +
+        `Typed as text: ${asTyped(was.seen)}. It has no closing ${close}: ` +
           `type it again with one to make ${was.item ? 'the command' : 'a formula'}`,
       );
     };
@@ -342,7 +361,7 @@ export const habits: PagesFeature = {
       const words = asTyped(view.state.doc.textBetween(at, to, undefined, ATOM));
       const formula = item.choice.kind === 'formula';
       making = true;
-      const done = make(view, at, to, formula ? `$${words}$` : words);
+      const done = make(view, at, to, was.inline ? undefined : formula ? `$${words}$` : words);
       if (done) after(view, at);
       making = false;
       if (!done) {
@@ -404,6 +423,32 @@ export const habits: PagesFeature = {
       return true;
     };
 
+    const finishWith = (view: EditorView, at: number, from: number, to: number, text: string) => {
+      const state = view.state;
+      making = true;
+      view.dispatch(state.tr.insertText(text, from, to));
+      making = false;
+      if (view.state.doc !== state.doc) finish(view, at);
+      return true;
+    };
+
+    const openDelimiter = (view: EditorView, from: number, to: number, delimiter: string) => {
+      const was = pending!;
+      const state = view.state;
+      making = true;
+      view.dispatch(state.tr.insertText(delimiter, from, to));
+      making = false;
+      const read = textBefore(view.state);
+      if (view.state.doc === state.doc || !read) pending = null;
+      else {
+        // TeX shows an apostrophe as a curly quote. The caret follows the display but the
+        // verbatim argument closes on the original delimiter key.
+        was.opener = was.seen = read.text.slice(was.prefix.length);
+        was.inline = { delimiter };
+      }
+      return true;
+    };
+
     /**
      * A key typed in pending LaTeX. Nothing is made of it, but of the whole: the `}` that ends
      * the command's last argument makes the command; a key that is not `{` after an argument,
@@ -428,23 +473,28 @@ export const habits: PagesFeature = {
         }
         return false;
       }
+      if (was.inline === 'star') {
+        if (isDelimiter(text)) return openDelimiter(view, from, to, text);
+        pending = null;
+        keep(view, p.at, from, text);
+        return true;
+      }
+      if (typeof was.inline === 'object') {
+        return text === was.inline.delimiter ? finishWith(view, p.at, from, to, text) : false;
+      }
       const need = argsOf(was.item);
-      const g = groupsTyped(p.rest.slice(was.opener.length - 1));
+      const rest = p.rest.slice(was.opener.length - 1);
+      const literal = was.inline === 'groups';
+      const g = groupsTyped(rest, literal);
       if (g.open) {
-        if (text === '~') return tilde(view, from);
+        if (text === '~' && !literal) return tilde(view, from);
         if (text !== '}') return false;
-        const then = groupsTyped(p.rest.slice(was.opener.length - 1) + '}');
+        const then = groupsTyped(rest + '}', literal);
         const last = !then.open && then.closed >= need;
         // Over the `}` the page put there, or typed as any key is.
         if (!then.open && was.auto[0] === '}' && ahead(view.state, was.auto)) over(view, was);
         else if (!last) return false;
-        else {
-          const state = view.state;
-          making = true;
-          view.dispatch(state.tr.insertText('}', from, to));
-          making = false;
-          if (view.state.doc === state.doc) return true; // refused by the bridge
-        }
+        else return finishWith(view, p.at, from, to, text);
         if (last) finish(view, p.at);
         return true;
       }
@@ -453,6 +503,12 @@ export const habits: PagesFeature = {
         if (was.auto[0] !== '{' || !ahead(view.state, was.auto)) return false;
         over(view, was);
         return true;
+      }
+      if (was.inline) {
+        pending = null;
+        const words = view.state.doc.textBetween(p.at, from, undefined, ATOM);
+        note(view, p.at, from, `Typed as text: ${words}. It still needs an argument`);
+        return typed(view, from, to, text);
       }
       finish(view, p.at);
       const head = view.state.selection.head;
@@ -490,7 +546,7 @@ export const habits: PagesFeature = {
     const want = (state: EditorState, prev: EditorState | null) => {
       if (active(state)) return null;
       const read = textBefore(state);
-      const c = read && !inCode(state) ? commandBefore(read.text) : null;
+      const c = read && commandBefore(read.text);
       if (!c || !read) {
         armed = dismissed = null;
         return null;
@@ -508,7 +564,7 @@ export const habits: PagesFeature = {
           armed = at;
         else return null;
       }
-      if (dismissed === at || armed !== at) return null;
+      if (dismissed === at || armed !== at || inCode(state)) return null;
       return { at, letters: c.letters };
     };
 
@@ -827,17 +883,44 @@ export const habits: PagesFeature = {
       (choice.kind === 'tool' &&
         (choice.tool === 'citation' || choice.tool === 'reference' || choice.tool === 'footnote'));
 
+    /** Begin a raw inline command on its actual opening delimiter, without inserting arguments. */
+    const inlineAt = (view: EditorView, from: number, to: number, text: string) => {
+      const read = textBefore(view.state);
+      const c = read && commandBefore(read.text);
+      if (!read || !c || read.start + c.at !== armed) return null;
+      const name = c.letters;
+      const groupCount = text === '{' ? INLINE_GROUPS.get(name) : undefined;
+      const starred = name === 'verb' && text === '*';
+      const delimited =
+        (name === 'verb' || (name === 'lstinline' && text !== '[')) && isDelimiter(text);
+      if (!groupCount && !starred && !delimited) return null;
+      if (commands().some((command) => command.name === name)) return null;
+      const opener = `\\${name}${delimited ? '' : text}`;
+      begin(read.text.slice(0, c.at), opener, {
+        name,
+        detail: '',
+        text: true,
+        choice: { kind: 'command', tex: `\\${name}${'{}'.repeat(groupCount ?? 0)}`, open: false },
+      });
+      armed = null;
+      if (delimited) return openDelimiter(view, from, to, text);
+      pending!.inline = groupCount ? 'groups' : 'star';
+      return false;
+    };
+
     const typed = (view: EditorView, from: number, to: number, text: string): boolean => {
       if (from !== to || view.composing || !env.editable() || text.length !== 1) return false;
       const p = active(view.state);
       if (p) return inPending(view, p, from, to, text);
       if (closing(view, text)) return true;
+      const letter = /[A-Za-z@]/.test(text);
+      const inline = !letter && armed !== null ? inlineAt(view, from, to, text) : null;
+      if (inline !== null) return inline;
       if (environment(view, from, text)) return true;
       if (text === '$' && dollar(view, from, to)) return true;
       if (inCode(view.state)) return false;
       if (text === '~') return tilde(view, from);
-      if (/[A-Za-z@]/.test(text)) return false;
-      return afterWord(view, from, text);
+      return !letter && afterWord(view, from, text);
     };
 
     /** The list of the paper's keys for the argument being typed, or null. */

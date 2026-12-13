@@ -532,4 +532,124 @@ describe('what Pages does not draw yet (G1-F8)', () => {
     expect(box(out[0])).toEqual({ page: 1, x: 72, y: 643, w: 300, h: 9 });
     expect(src.slice(out[0].from, out[0].to)).toBe('\\footnote{The\nnote says this.}');
   });
+
+  test('a grouped notice owns the rectangle at the foot of the page', () => {
+    const notice = '{\\let\\thefootnote\\relax\\footnotetext{A \\emph{short}\nnotice.}}';
+    const src = [
+      '\\documentclass{article}',
+      '\\begin{document}',
+      notice,
+      '',
+      '\\begin{abstract}',
+      'The text of the abstract.',
+      '\\end{abstract}',
+      '\\end{document}',
+    ].join('\n');
+    const page = V(72, 700, 300, 600, text(7, 6, 110), text(4, 4, 650));
+    const out = rects(src, [page]);
+    expect(out.map((r) => r.env)).toEqual(['footnotetext']);
+    expect(box(out[0])).toEqual({ page: 1, x: 72, y: 642, w: 300, h: 10 });
+    expect(src.slice(out[0].from, out[0].to)).toBe(notice);
+  });
+
+  const plain = '\\footnotetext{A small notice.}';
+  const grouped = '{\\let\\thefootnote\\relax\\footnotetext{A \\emph{small} notice.}}';
+  test.each([
+    { notice: plain, mark: '0', split: false, repeat: false },
+    { notice: grouped, mark: '', split: false, repeat: false },
+    { notice: grouped, mark: '', split: true, repeat: false },
+    { notice: grouped, mark: '', split: false, repeat: true },
+    { notice: '\\footnotetext[1234]{A small notice.}', mark: '1234', split: false, repeat: true },
+    { notice: grouped, mark: '', split: false, repeat: true, omitEnding: true },
+    { notice: grouped, mark: '', split: false, repeat: true, endingText: 'notice' },
+    {
+      notice: grouped,
+      mark: '',
+      split: false,
+      repeat: true,
+      endingText: 'notice',
+      sourceMain: 'A {small} notice.',
+    },
+    {
+      notice: grouped,
+      mark: '',
+      split: false,
+      repeat: true,
+      endingText: 'notice',
+      sourceMain: 'A small\nnotice.',
+    },
+    {
+      notice: '{\\let\\thefootnote\\relax\\footnotetext\t[0]\t{A \\emph{small} notice.}}',
+      mark: '',
+      split: false,
+      repeat: false,
+    },
+  ])(
+    'a same-line \\par with $notice (split=$split, repeated text=$repeat, missing end=$omitEnding, extracted end=$endingText, body source=$sourceMain)',
+    ({ notice, mark, split, repeat, omitEnding, endingText = 'notice.', sourceMain }) => {
+      const main = repeat ? 'A small notice.' : 'Main text';
+      const body = sourceMain ?? main;
+      const src = [
+        '\\documentclass{article}',
+        '\\begin{document}',
+        `${body} ${notice}continues here.\\par`,
+        '',
+        'Another paragraph.',
+        '\\end{document}',
+      ].join('\n');
+      const line = 2 + body.split('\n').length;
+      const end = text(line, line, 662);
+      const synctexText = synctex([
+        V(
+          72,
+          700,
+          300,
+          600,
+          text(line, line, 110),
+          text(line, line, 122),
+          filler(line + 2, 150),
+          text(line, line, 650),
+          split ? [] : end,
+        ),
+        ...(split ? [V(72, 700, 300, 600, filler(line + 2, 150), end)] : []),
+      ]);
+      const item = (str: string, x: number, y: number) => ({
+        str,
+        transform: [8, 0, 0, 8, x, 792 - y],
+        width: str.length * 4,
+        height: 8,
+      });
+      const input = {
+        sync: parseSyncTeX(synctexText),
+        synctex: synctexText,
+        texts: { 'main.tex': src },
+      };
+      const ending = item(endingText, 77, 662);
+      const pdfPages = [
+        {
+          view: [0, 0, 612, 792],
+          items: [
+            item(main, 77, 110),
+            item('continues here.', 77, 122),
+            item(mark, 77, 647),
+            item('A small', 77 + Math.max(5, mark.length * 4 + 1), 650),
+            ...(split || omitEnding ? [] : [ending]),
+          ],
+        },
+        ...(split ? [{ view: [0, 0, 612, 792], items: [ending] }] : []),
+      ];
+      const out = blockRects({ ...input, pdfPages });
+      if (repeat) {
+        expect(out).toEqual(blockRects(input));
+      } else {
+        expect(out.map(box)).toEqual([
+          { page: 1, x: 72, y: 642, w: 300, h: split ? 10 : 22 },
+          ...(split ? [{ page: 2, x: 72, y: 654, w: 300, h: 10 }] : []),
+        ]);
+        expect(out.map(({ from, to }) => src.slice(from, to))).toEqual(
+          split ? [notice, notice] : [notice],
+        );
+      }
+    },
+  );
 });

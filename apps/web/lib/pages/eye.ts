@@ -75,7 +75,7 @@ export function reveal(
   how: 'nearest' | 'third' = 'nearest',
   partly = false,
 ) {
-  let r = { ...rect };
+  let r = { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
   let vertical = false;
   const boxes: HTMLElement[] = [];
   for (let at = from.parentElement; at; at = at.parentElement) {

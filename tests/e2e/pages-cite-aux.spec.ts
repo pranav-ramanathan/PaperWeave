@@ -17,7 +17,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { lineMapNext } from '../../apps/workers/src/linemap';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { atRest, person, run } from './helpers';
+import { atRest, openDetails, PAGES_DETAILS, person, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -86,10 +86,13 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   await signInWithPaper(page, email, `Vaccine uptake ${run}`, FILES);
   await expect(page.locator(GALLEY)).toContainText('distance matters most', { timeout: 30_000 });
 
-  // Before the build's word: each citation is its key, muted.
-  await expect(page.locator(CITES)).toHaveText(['knuth1984', 'larson2014', 'knuth1984']);
+  // Before the build's word: each citation is a placeholder in the text's colour (PRINTED-INLINE:
+  // it was its key, muted), named by its key to a reader.
+  await expect(page.locator(CITES)).toHaveText(['…', '…', '…']);
   const larson = page.locator(CITES).nth(1);
-  await expect(larson).toHaveCSS('color', MUTED);
+  await expect(larson).toHaveAttribute('aria-label', 'citation, not built yet: larson2014');
+  const textColor = await larson.evaluate((el) => getComputedStyle(el.parentElement!).color);
+  await expect(larson).toHaveCSS('color', textColor);
 
   const build = await firstBuild(page);
   await expect
@@ -113,14 +116,13 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   // The status no longer says of her paragraph that a citation is shown by its key.
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false');
   // Her paragraph is not listed (LINEMAP-FOOTNOTE: the line map proves it, on its own lines; on
-  // main it was listed, not proven). Another of hers is, so "Show which" is shown once the status
-  // has what the page takes from the build (the pictures come on their own clock, hardfeed.ts):
-  // read it at rest, not while it still says "Building…".
+  // main it was listed, not proven). Another of hers is, so the indicator's details list it (what
+  // "Show which" listed) once the status has what the page takes from the build (the pictures
+  // come on their own clock, hardfeed.ts): read it at rest, not while it still says "Building…".
   await atRest(page);
-  const which = page.getByRole('button', { name: 'Show which' });
-  await expect(which).toBeVisible();
-  if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-  const list = page.locator(`${VIEW} .pg-unlike`);
+  await openDetails(page);
+  const list = page.locator(`${PAGES_DETAILS} .pg-unlike`);
+  await expect(list).toBeVisible();
   await expect(list).toContainText('Nurses said parents');
   await expect(list).not.toContainText('Rural parents travel far');
   await expect(list).not.toContainText('shown by its key');

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { macroDefs, mathMacros, textMacroOf, textMacros, textOf } from './macros.ts';
+import { macroDefs, macroRegistry, mathMacros, textMacroOf, textMacros, textOf } from './macros.ts';
 import { fixtureFiles } from './testutil.ts';
 
 test('simple macros are read with their bodies; what the renderer cannot take is left out', () => {
@@ -259,6 +259,7 @@ test('what the renderer cannot take is left out, and an optional-argument redefi
     '\\esssup': '\\operatorname*{ess\\,sup}',
     '\\ok': 'k',
   });
+  expect(macroRegistry({ 'main.tex': src }, 'main.tex').opaque).toEqual(['\\opt', '\\p']);
 });
 
 test('mathMacros has nothing without a root, and a commented begin does not end the preamble', () => {

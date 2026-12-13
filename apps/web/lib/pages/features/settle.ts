@@ -15,19 +15,31 @@
 // from the screen after every change to it (anyone's transaction, a build heard, a scroll), in
 // every state of the build, once the keys have stopped and no page is behind (`whenToRead`: not
 // after each step that lays out the pages out of sight). A block with a hidden row is laid out
-// afresh once; a row still hidden a second and a half later is named by the status, in red
-// (`data-state="covered"`), until it is seen again. The root says how many were found when it
-// last looked (`data-cover`; absent while it has not, or is not sure yet).
+// afresh once; a row still hidden a second and a half later is named on the root, for tests, until
+// it is seen again: how many were found when it last looked (`data-cover`; absent while it has
+// not, or is not sure yet) and the first of them by its page and words (`data-hidden`). It is not
+// said to the person (the owner's decision of 9 December: notes leave the sheet), and nobody is
+// told to reload.
 import { type Bridge, fromSrc } from '@paperweave/bridge';
 import { blockHash } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import type { YTextEvent } from 'yjs';
 import { waitedTooLong } from '../../buildstatus';
+import { onFiles } from '../../paperfiles';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here, HereHeading } from '../carry';
-import { type BlockSeen, type Hidden, hiddenRows, measure, whenToRead } from '../covered';
+import {
+  type BlockSeen,
+  type Hidden,
+  hiddenRows,
+  hiddenWords,
+  measure,
+  whenToRead,
+} from '../covered';
 import type { FeatureEnv, PagesFeature } from '../feature';
+import { type DrawingPins, historyPins, keepUnchangedPins } from '../history-pins';
 import {
   lookNow,
   onLook,
@@ -52,6 +64,7 @@ import { target } from '../slices';
 
 declare module '../view' {
   interface PagesOptions {
+    projectId?: string;
     /**
      * Where the status is shown: a bar that stays on screen as the pages scroll, kept from one view
      * to the next (PagesView), so that a view drawn again does not say its status again. Without
@@ -114,7 +127,22 @@ export function headingProof(built: WeakSet<PMNode>) {
 export const settle: PagesFeature = {
   name: 'settle',
   mount(env) {
-    const { root } = env;
+    const { root, source } = env;
+    const history = historyPins();
+    const inHistory = () => source.undo.undoing || source.undo.redoing;
+    type Provisional = { doc: PMNode; drawing: DrawingPins };
+    let provisional: Provisional | null = null;
+    let release = false;
+    const draw = (next: Provisional | null = null) => {
+      release = false;
+      provisional = next;
+      env.drawHistory(next?.drawing);
+    };
+    const redraw = () => {
+      if (!provisional || release) return;
+      release = true;
+      env.relayout('settle');
+    };
     let status: Status | null = null;
     let settling: ReturnType<typeof settler<PMNode>> | null = null;
     const offs: (() => void)[] = [];
@@ -124,11 +152,44 @@ export const settle: PagesFeature = {
     /** What is drawn may have changed: look for hidden lines again (`seeAll`). */
     let touched = () => {};
     return {
+      layout: {
+        begin(doc, mapping) {
+          if (release) draw();
+          if (!mapping || provisional?.doc === doc) return;
+          const restored = inHistory() ? history.restore(source.ytext.toString(), doc) : undefined;
+          if (restored) draw({ doc, drawing: restored });
+          else if (provisional) {
+            if (keepUnchangedPins(provisional.drawing, provisional.doc, doc, mapping))
+              provisional.doc = doc;
+            else draw();
+          }
+        },
+      },
+      caughtUp: () => !provisional,
       // Once the editor has the file's text: the text it read first is not a change.
       start(view) {
         status = statusLine(env, view);
         const headings = headingProof(env.built);
         headings.heard(view.state.doc);
+        // A source edit can leave the projected document unchanged, for example in a comment.
+        let version = 0;
+        let applied: { build: string; doc: PMNode; version: number; proved: boolean } | null = null;
+        let remembered: string | null = null;
+        let invalidated: string | undefined;
+        const invalidate = () => {
+          history.clear();
+          applied = null;
+          invalidated = builds()?.latest?.id;
+          redraw();
+        };
+        const changed = ({ transaction }: YTextEvent) => {
+          version++;
+          if (!(transaction.local && (transaction.origin === env.bridge || inHistory())))
+            invalidate();
+        };
+        source.ytext.observe(changed);
+        offs.push(() => source.ytext.unobserve(changed));
+        if (env.opts.projectId) offs.push(onFiles(env.opts.projectId, invalidate));
         settling = settler<PMNode>({
           here: () => textBlocks(env.bridge, view.state.doc),
           headings: () => headingBlocks(env.bridge, view.state.doc),
@@ -156,16 +217,22 @@ export const settle: PagesFeature = {
             const expired = env.setBuiltLines(build, proved);
             return grew || headingsChanged || expired;
           },
-          apply(changes) {
+          pictures: env.opts.feed?.landing,
+          apply(changes, build, rects) {
             for (const [node, pin] of changes) {
               if (pin) env.pins.set(node, pin);
               else env.pins.delete(node);
             }
             // The eye is kept still by the view, as through every change of the layout (view.ts,
             // `keepEye`): what it is on stays at the same height in the window.
-            env.relayout('settle');
+            if (rects) env.relayout('rebreak', () => env.opts.feed?.landing?.land(build, rects));
+            else env.relayout('settle');
           },
-          settledOn: (build) => {
+          settledOn: (build, map) => {
+            applied =
+              map === 'held'
+                ? null
+                : { build, doc: view.state.doc, version, proved: map === 'applied' };
             root.dataset.settled = build;
             later();
           },
@@ -181,6 +248,21 @@ export const settle: PagesFeature = {
         const look = () => {
           // The map can settle before the build pane confirms its text.
           if (headings.promote()) env.relayout('settle');
+          if (
+            applied &&
+            applied.build !== invalidated &&
+            applied.doc === view.state.doc &&
+            applied.version === version &&
+            applied.build === builds()?.latest?.id &&
+            applied.build === lookNow().build &&
+            pdfNow() === 'current'
+          ) {
+            if (applied.proved && remembered !== applied.build) {
+              history.remember(source.ytext.toString(), applied.doc, env);
+              remembered = applied.build;
+            }
+            redraw();
+          }
           const last = builds()?.lastGood;
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;
@@ -201,19 +283,17 @@ export const settle: PagesFeature = {
             shut.stuck === f.stuck
           )
             f = shut;
-          status?.show({ ...f, hidden });
+          status?.show(f);
         };
         // ---- No line hidden (covered.ts) ----
         /** What says whether a page is behind (far.ts, `data-pending`). */
         const marked = env.opts.marked ?? root;
-        /** The lines found hidden when the page was last looked at. */
-        let hidden: Hidden[] = [];
         /** What is drawn has changed since it was looked at. */
         let unlooked = true;
         let quiet = 0;
         /** Blocks laid out afresh already for a hidden row: once each. */
         const tried = new WeakSet<PMNode>();
-        /** When rows were first found hidden and not yet said (0: none are). */
+        /** When rows were first found hidden and not yet named (0: none are). */
         let suspect = 0;
         const seeAll = () => {
           if (!unlooked) return;
@@ -242,7 +322,7 @@ export const settle: PagesFeature = {
             env.relayout('rebreak');
             return;
           }
-          // Said only of a row that stays hidden: while the page is still being made (a face
+          // Named only of a row that stays hidden: while the page is still being made (a face
           // not loaded yet, a macro's printed width on its way) a line can wrap for a moment, and
           // what puts that right is not always a transaction. Looked at again until it is told.
           if (!found.length) suspect = 0;
@@ -256,9 +336,11 @@ export const settle: PagesFeature = {
             }
           }
           unlooked = false;
-          hidden = found.map(({ page, text, pos }) => ({ page, text, pos }));
+          const hidden: Hidden[] = found.map(({ page, text, pos }) => ({ page, text, pos }));
           root.dataset.cover = String(hidden.length);
-          // And while one is said to be hidden, looked at again: it is unsaid once it is seen.
+          if (hidden.length) root.dataset.hidden = hiddenWords(hidden);
+          else if (root.dataset.hidden !== undefined) delete root.dataset.hidden;
+          // And while one is named hidden, looked at again: it is unnamed once it is seen.
           if (hidden.length) {
             clearTimeout(quiet);
             quiet = window.setTimeout(() => (touched(), later()), HELD);
@@ -267,6 +349,7 @@ export const settle: PagesFeature = {
         touched = () => {
           unlooked = true;
           if (root.dataset.cover !== undefined) delete root.dataset.cover;
+          if (root.dataset.hidden !== undefined) delete root.dataset.hidden;
         };
         // A scroll brings other blocks into the window: looked at once it has stopped. (Heard
         // on the document, in capture: whichever box scrolls the pages.)
@@ -336,7 +419,7 @@ export const settle: PagesFeature = {
 
 // ------------------------------------------------------------------ No line hidden
 
-/** How long a row has to stay hidden before the status says so, in milliseconds. */
+/** How long a row has to stay hidden before the root names it, in milliseconds. */
 const HELD = 1500;
 
 /**
@@ -538,14 +621,14 @@ function unlikeOf(
           ? `${noun(b)} is on the page’s own lines: the PDF’s are wider in the face drawn here`
           : `${noun(b)} may break its lines differently: its line ends could not be read from the PDF`,
       );
-    // TeX's line drawn with its word spaces squeezed below the least (G1-F27): something on it is
-    // drawn wider than the PDF has it, and the words run together.
-    // (Where a formula of it is open in its field, that is why, and is what is said: G1-INV.)
-    if (p.text && p.squeezed && !p.changed)
+    // An open formula may overfill its line at the normal fit limits (G1-INV).
+    if (p.text && !p.changed && p.parts.some((part) => part.over) && p.open())
+      tell(b, `${noun(b)} ${OPEN_OVER}`);
+    else if (p.text && p.squeezed && !p.changed)
       tell(
         b,
         p.open()
-          ? `${noun(b)} ${p.parts.some((part) => part.over) ? OPEN_OVER : OPEN_SQUEEZED}`
+          ? `${noun(b)} ${OPEN_SQUEEZED}`
           : `${noun(b)} has a line whose word spaces are squeezed below half a space`,
       );
     // A paragraph the PDF indents (its first line's first character, from the line map) that the
@@ -659,9 +742,11 @@ function blockAt(env: FeatureEnv, from: number, at: Map<PMNode, number>): number
 type Status = { show(f: PageFacts): void; destroy(): void };
 
 /**
- * The status as it is shown: a chip that is a status (read out when it changes, and only then),
- * and while the page is approximate, "Show which" with the list of what is not drawn as in the
- * PDF, each a way to the part it names.
+ * The status as it is shown: words that are a status (read out when they change, and only then),
+ * beside the indicator in the editor's toolbar row (PagesView); and in the indicator's details,
+ * while the page is approximate, the list of what is not drawn as in the PDF, each a way to the
+ * part it names, and a failed build's error. Where the view has no bar of the frame's (a view on its
+ * own, as in the spike), a bar of its own above the pages holds them all.
  */
 function statusLine(env: FeatureEnv, view: EditorView): Status {
   const own = !env.opts.bar;
@@ -670,8 +755,10 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
     bar.className = 'pages-bar';
     env.root.before(bar);
   }
-  const find = <T extends HTMLElement>(cls: string, make: () => T) =>
-    (bar.querySelector<T>(`.${cls}`) ?? bar.appendChild(make())) as T;
+  /** The indicator's details (PagesView `makeBar`): the bar itself where there are none. */
+  const details = bar.querySelector<HTMLElement>('.pg-details') ?? bar;
+  const find = <T extends HTMLElement>(cls: string, make: () => T, into: HTMLElement = bar) =>
+    (bar.querySelector<T>(`.${cls}`) ?? into.appendChild(make())) as T;
   const line = find('pg-status', () => {
     // Not a <p>: the paper's paragraphs are the only paragraphs of the view.
     const p = document.createElement('div');
@@ -682,35 +769,44 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
     p.setAttribute('aria-atomic', 'true');
     return p;
   });
-  const list = find('pg-unlike', () => {
-    const ul = document.createElement('ul');
-    ul.className = 'pg-unlike';
-    ul.id = `pg-unlike-${Math.random().toString(36).slice(2)}`;
-    ul.setAttribute('aria-label', 'Not drawn as in the PDF');
-    ul.hidden = true;
-    return ul;
-  });
-  const which = find('pg-which', () => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pg-which';
-    b.textContent = 'Show which';
-    b.hidden = true;
-    b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-controls', list.id);
-    return b;
-  });
-  // The list goes after the button whatever order they were found in.
-  which.after(list);
-  // A failed build's first error, where it is in this file: a way to its line on the page
-  // (G1-F31). The line is the build's, of the text it read.
-  const error = find('pg-error', () => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pg-error';
-    b.hidden = true;
-    return b;
-  });
+  // The words go just after the indicator, whatever order they were found in.
+  bar.querySelector('.pg-indicator')?.after(line);
+  const list = find(
+    'pg-unlike',
+    () => {
+      const ul = document.createElement('ul');
+      ul.className = 'pg-unlike';
+      ul.setAttribute('aria-label', 'Not drawn as in the PDF');
+      ul.hidden = true;
+      return ul;
+    },
+    details,
+  );
+  const diagnostic =
+    details === bar
+      ? null
+      : find(
+          'pg-diagnostic',
+          () => {
+            const p = document.createElement('p');
+            p.className = 'pg-diagnostic';
+            p.hidden = true;
+            return p;
+          },
+          details,
+        );
+  // A way to the failed build's line when it is in this file (G1-F31).
+  const error = find(
+    'pg-error',
+    () => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pg-error';
+      b.hidden = true;
+      return b;
+    },
+    details,
+  );
   let errorLine = 0;
   const toError = () => {
     if (!errorLine || view.isDestroyed) return;
@@ -724,16 +820,16 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
     );
   };
   error.addEventListener('click', toError);
-  let parts: readonly Unlike[] = [];
-  let listed = '';
-  const draw = () => {
-    const open = which.getAttribute('aria-expanded') === 'true' && parts.length > 0;
-    list.hidden = !open;
-    const key = open ? parts.map(partWords).join('\n') : '';
+  /** What the list names now; null until this view has made it (a list of the last view's). */
+  let listed: string | null = null;
+  /** The list, made again only when what it names changes. */
+  const draw = (parts: readonly Unlike[]) => {
+    list.hidden = parts.length === 0;
+    const key = parts.map(partWords).join('\n');
     if (key === listed) return;
     listed = key;
     list.replaceChildren(
-      ...(open ? parts : []).map((u) => {
+      ...parts.map((u) => {
         const li = document.createElement('li');
         const go = document.createElement('button');
         go.type = 'button';
@@ -745,33 +841,29 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
       }),
     );
   };
-  const toggle = () => {
-    which.setAttribute('aria-expanded', String(which.getAttribute('aria-expanded') !== 'true'));
-    which.textContent =
-      which.getAttribute('aria-expanded') === 'true' ? 'Hide which' : 'Show which';
-    draw();
-  };
-  which.addEventListener('click', toggle);
   return {
     show(f) {
       const { state, words } = pageStatus(f);
-      // Written only when it changes: a status says a thing once.
-      if (line.textContent !== words) line.textContent = words;
+      // Written only when it changes: a status says a thing once. Its title holds the whole of
+      // it for when the toolbar's row has room for only its start.
+      if (line.textContent !== words) {
+        line.textContent = words;
+        line.title = words;
+      }
       line.dataset.state = state;
       line.dataset.pdf = f.pdf;
-      // A hidden line is said at once, not when the reader next pauses: it is an alert.
-      line.setAttribute('aria-live', state === 'covered' ? 'assertive' : 'polite');
-      const here = state === 'failed' && f.error?.line && f.error.file === env.source.path;
-      errorLine = here ? f.error!.line! : 0;
+      if (diagnostic) {
+        const message = state === 'failed' ? words : '';
+        if (diagnostic.textContent !== message) diagnostic.textContent = message;
+        diagnostic.hidden = !message;
+      }
+      const failedLine = f.error?.line ?? 0;
+      const file = f.error?.file;
+      const here = state === 'failed' && !!file && file === env.source.path;
+      errorLine = here && Number.isSafeInteger(failedLine) && failedLine > 0 ? failedLine : 0;
       error.hidden = !errorLine;
       if (errorLine) error.textContent = `Show line ${errorLine}`;
-      parts = state === 'approximate' ? f.unlike : [];
-      which.hidden = parts.length === 0;
-      if (!parts.length) {
-        which.setAttribute('aria-expanded', 'false');
-        which.textContent = 'Show which';
-      }
-      draw();
+      draw(state === 'approximate' ? f.unlike : []);
       // In the reading layout the overlay still answers for the pages (G1-F31): what the status
       // would say with them drawn. The layout is the same; only its sheets are not shown.
       pageSays({
@@ -781,7 +873,6 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
       });
     },
     destroy() {
-      which.removeEventListener('click', toggle);
       error.removeEventListener('click', toError);
       pageSays(null);
       // A bar of the view's own goes with it; one kept from view to view keeps what it says.

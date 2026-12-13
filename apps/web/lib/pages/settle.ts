@@ -30,16 +30,21 @@ import type { BlockLines, LineMap } from '@paperweave/latex';
 import { builds, type Heard, heardBuilds, onPdf } from '../pdfstate';
 import type { BuiltLine } from './anchors';
 import { asBuilt, asBuiltHeadings, carry, type End, type Here, type HereHeading } from './carry';
+import type { Rect } from './crops';
+import type { HardLanding } from './hardfeed';
 import {
+  ATOM,
+  type BreakOptions,
+  breakText,
   type FontKey,
   type Line,
   type Measure,
   type Para,
   type Setting,
-  SHRINK,
   texLine,
   tooWide,
 } from './lines';
+import type { CitationPieces } from './printed';
 
 // ------------------------------------------------------------------ What the builds are
 
@@ -80,8 +85,7 @@ function bodyFont(para: Para): FontKey | null {
  * A text block's lines on TeX's line ends (`ends`: where each line but the last ends, in the
  * block's content), each fitted to the column as TeX fitted it (lines.ts `texLine`): its word
  * spaces stretched or shrunk as far as TeX lets a space go, and what they cannot take out of its
- * letters, within a few percent (`tooWide` says where that is not enough; `squeeze` lets the spaces
- * of a line kept so go further, lines.ts `LAST_SHRINK`). Null if the ends are
+ * letters, within a few percent (`tooWide` says where that is not enough). Null if the ends are
  * not ends this text can have (a line that would start with a space or be empty, a hyphen after
  * a space): the block is then not pinned.
  */
@@ -90,7 +94,10 @@ export function pinnedLines(
   ends: readonly End[],
   set: Setting,
   measure: Measure,
-  squeeze = SHRINK,
+  citation?: {
+    splits: ReadonlyMap<number, CitationPieces>;
+    width(offset: number, text: string): number;
+  },
 ): Line[] | null {
   const { text } = para;
   const n = text.length;
@@ -99,20 +106,77 @@ export function pinnedLines(
   const all = [...ends, { to: n, hyphen: false }];
   const lines: Line[] = [];
   let from = 0;
+  let tail = 0;
   for (let li = 0; li < all.length; li++) {
     const last = li === all.length - 1;
-    const { to, hyphen } = all[li];
+    const { to, hyphen, citation: inside } = all[li] as End;
     if (to < from || to > n || (!last && (to === from || to === n || isGap(text[to])))) return null;
+    const pieces = inside && citation?.splits.get(to);
+    if (inside && (!pieces || text[to] !== ATOM || hyphen)) return null;
     let trail = 0;
-    while (!last && to - trail > from && text[to - trail - 1] === ' ') trail++;
+    while (!pieces && !last && to - trail > from && text[to - trail - 1] === ' ') trail++;
     if (!last && trail === to - from) return null;
     if (hyphen && trail > 0) return null;
     const avail = set.width - (li === 0 ? set.indent : 0);
     const justify = set.justify && !last;
-    lines.push(texLine(para, from, to, trail, hyphen, avail, justify, measure, face, squeeze));
+    const head = pieces ? citation!.width(to, pieces.head) : 0;
+    const line = texLine(para, from, to, trail, hyphen, avail, justify, measure, face, head + tail);
+    tail = 0;
+    if (pieces) {
+      const atom = para.runs.find((r) => r.from === to)?.atom;
+      if (atom === undefined) return null;
+      const tailWidth = citation!.width(to, pieces.tail);
+      tail = tailWidth - atom;
+      line.citation = { ...pieces, tailWidth };
+    }
+    lines.push(line);
     from = to;
   }
   return lines;
+}
+
+/** Keep the proven ends after a prefix that no longer fits, in the width of the reflowed block. */
+export function rebreakBeforeTail(
+  para: Para,
+  ends: readonly End[],
+  set: Setting,
+  measure: Measure,
+  opts: BreakOptions,
+) {
+  const lines = pinnedLines(para, ends, set, measure);
+  if (!lines) return null;
+  const unindented = { ...set, indent: 0 };
+  let first = lines.length;
+  while (first > 1 && !tooWide(para, [lines[first - 1]], unindented)) first--;
+  // Only split at an interword space, with no hyphen or word continuing from the prefix.
+  while (first < lines.length && !lines[first - 1].trail) first++;
+  if (first === lines.length) return null;
+
+  const { to, trail } = lines[first - 1];
+  const end = to - trail;
+  const prefix = {
+    text: para.text.slice(0, end),
+    runs: para.runs
+      .filter((run) => run.from < end)
+      .map((run) => (run.to <= end ? run : { ...run, to: end, italic: undefined })),
+  };
+  const broken = breakText(prefix, set, measure, opts);
+  const last = broken.lines.length - 1;
+  const body = bodyFont(para);
+  broken.lines[last] = texLine(
+    para,
+    broken.lines[last].from,
+    to,
+    trail,
+    false,
+    set.width - (last === 0 ? set.indent : 0),
+    set.justify,
+    measure,
+    body ? measure(' ', body) : 0,
+  );
+  if (tooWide(para, broken.lines, set)) return null;
+  broken.lines.push(...lines.slice(first));
+  return broken;
 }
 
 export { tooWide };
@@ -147,10 +211,11 @@ export type SettleHost<T> = {
   pins: { get(node: T): Pin | undefined };
   /**
    * Pin these blocks and unpin those (`undefined`) in one frame, keeping the eye still. With no
-   * change of pins it is called only when `built` said the layout reads something new: the page
-   * is laid out again all the same.
+   * change of pins it is called when `built` said the layout reads something new or a build
+   * brings new picture geometry.
    */
-  apply(changes: Map<T, Pin | undefined>, build: string): void;
+  apply(changes: Map<T, Pin | undefined>, build: string, rects?: Rect[]): void;
+  pictures?: Pick<HardLanding, 'ready'>;
   /**
    * The text blocks and lines the build saw, told before `apply` on every map. `held` says a
    * changed pin must wait for the caret. True when the layout reads a change.
@@ -162,8 +227,8 @@ export type SettleHost<T> = {
     proved: readonly Proved<T>[],
     headings?: Set<T>,
   ): boolean | void;
-  /** The page is settled on this build now (whether or not anything changed). */
-  settledOn?(build: string): void;
+  /** The build settled, and how much of its map the view could use. */
+  settledOn?(build: string, map: 'applied' | 'held' | 'missing'): void;
 };
 
 /** How the settler meets the world: the network and the clock, given so tests can drive them. */
@@ -274,7 +339,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
   /** What the settled map proves, as carried when the page settled on it. */
   let proved: Proved<T>[] = [];
   type Request = { build: string; url: string; since: number };
-  type Answer = { build: string; map: LineMap | null };
+  type Answer = { build: string; map: (LineMap & { rects?: Rect[] }) | null; arrived: number };
   let asking: Request | null = null;
   let accepted: Answer | null = null;
   let cancelAsk: (() => void) | null = null;
@@ -296,6 +361,15 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     const quiet = deps.now() - host.lastKey();
     if (quiet < QUIET_MS) {
       cancelHold = retrySettle(answer, QUIET_MS - quiet);
+      return;
+    }
+    const pictures = settled !== build ? host.pictures : undefined;
+    const rects = m && pictures ? (m.rects ?? []) : undefined;
+    // Both consumers read the same map. When the picture request is slow, use the rectangles
+    // already in the settler's answer.
+    const wait = RETRY_MS - (deps.now() - answer.arrived);
+    if (rects && wait > 0 && !pictures?.ready(build)) {
+      cancelHold = retrySettle(answer, wait);
       return;
     }
     const changes = new Map<T, Pin | undefined>();
@@ -334,14 +408,10 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
           : undefined;
       told = host.built?.(asBuilt(m.blocks, blocks, path), build, held, proves, headings) === true;
     }
-    // The layout reads what the build saw and how many lines it set, as well as the pins.
-    // Laid out only for new pins, a map that pinned nothing new left the page as the layout before
-    // it had it: its pictures where the build put them if their rectangles came after the map,
-    // and where the galley's flow put them if they came before (a line on another page, then).
-    if (changes.size || told) host.apply(changes, build);
+    if (changes.size || told || rects) host.apply(changes, build, rects);
     settled = build;
     proved = proves;
-    host.settledOn?.(build);
+    host.settledOn?.(build, !m ? 'missing' : held ? 'held' : 'applied');
     // The held block's pin can change once it is left alone, or the caret leaves it.
     if (held) cancelHold = retrySettle(answer, HOLD_MS / 2);
   };
@@ -352,30 +422,28 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     asking = null;
     cancelHold?.();
     cancelHold = null;
-    const answer = { build: request.build, map: valid(data) ? data : null };
+    const answer = { build: request.build, map: valid(data) ? data : null, arrived: deps.now() };
     accepted = answer;
     deps.frame(() => settle(answer));
   };
   const ask = (request: Request) => {
     if (!h || !stillAsking(request)) return;
-    deps.fetch(request.url).then(
-      async (res) => {
-        if (!stillAsking(request)) return;
-        if (res.status === 200) {
-          receive(request, await res.json());
-        } else if (res.status === 202) {
-          cancelAsk = deps.later(() => ask(request), againIn(deps.now() - request.since));
-        } else {
-          // None, and none to come: the page stays as the breaker set it, and matches the
-          // PDF as far as the text goes.
-          receive(request, null);
-        }
-      },
-      () => {
-        if (!stillAsking(request)) return;
-        cancelAsk = deps.later(() => ask(request), RETRY_MS * 4);
-      },
-    );
+    const retry = () => {
+      if (stillAsking(request)) cancelAsk = deps.later(() => ask(request), RETRY_MS * 4);
+    };
+    deps.fetch(request.url).then((res) => {
+      if (!stillAsking(request)) return;
+      if (res.status === 200) {
+        return res.json().then((data) => receive(request, data), retry);
+      } else if (res.status === 202) {
+        cancelAsk = deps.later(() => ask(request), againIn(deps.now() - request.since));
+      } else if (res.status >= 500) retry();
+      else {
+        // None, and none to come: the page stays as the breaker set it, and matches the
+        // PDF as far as the text goes.
+        receive(request, null);
+      }
+    }, retry);
   };
 
   const hear = (next: Heard | null) => {

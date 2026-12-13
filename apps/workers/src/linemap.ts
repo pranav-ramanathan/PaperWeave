@@ -78,8 +78,9 @@ export async function makeLineMap(
   }
   const synctex = texText(gunzipSync(synctexGz));
   const sync = parseSyncTeX(synctex);
-  const map = lineMap({ revision, sync, pages: await pdfText(pdf), texts });
-  return { ...map, rects: blockRects({ sync, synctex, texts }) };
+  const pages = await pdfText(pdf);
+  const map = lineMap({ revision, sync, pages, texts });
+  return { ...map, rects: blockRects({ sync, synctex, texts, pdfPages: pages }) };
 }
 
 /** The line map of one build, read from the store and the database, or why there is none. */

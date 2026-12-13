@@ -65,10 +65,10 @@ import { nearOf, roughLines, watchFar } from './far';
 import {
   breakLines,
   breakText,
+  canBreakOverfull,
   canvasMeasure,
   type FontKey,
   keepLines,
-  LAST_SHRINK,
   type Line,
   lineDecorations,
   type Para,
@@ -95,11 +95,14 @@ import {
   sliceOf,
 } from './anchors';
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
-import { flushOf } from './indent';
-import { unprintedOf } from './pageone';
+import { flushOf, listIndent } from './indent';
+import { listBoxOf } from './nodes/list';
+import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
-import { caretClick, readScreen } from './selection';
-import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
+import { caretClick, openParagraphAt, readScreen, selectionPlace } from './selection';
+import { type Pin, pinnedLines, rebreakBeforeTail, sameEnds, tooWide } from './settle';
+import type { CitationBlock } from './printed';
+import { shownOnPage } from './shown';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
 import {
@@ -147,6 +150,8 @@ export type PagesSource = {
   held?: HeldEdits;
   /** The paper's own macros, for drawing formulas that use them. */
   macros?(): Record<string, string> | undefined;
+  /** Preamble definitions known to the same reader but unavailable for expansion. */
+  opaqueMacros?(): ReadonlySet<string> | undefined;
   /**
    * The person asked for a tool of the editor's toolbar by its shortcut (tools.ts, G1-F6), or by a
    * command typed in the text (`\cite{`, G1-F20). `over`: the typed letters, as two places in the
@@ -174,9 +179,8 @@ type Part = {
   /** It has a pin, but TeX's lines are too wide for the face drawn (settle.ts `tooWide`). */
   wide?: boolean;
   /**
-   * It is on its pin's lines, and one of them is wider than its room as drawn even with its
-   * spaces shrunk by all they may be (lines.ts `LAST_SHRINK`; a formula of it is open in its
-   * field): the browser wraps that line onto a row TeX did not make.
+   * It is on its pin's lines, and one exceeds its room at the normal fit limits (for example,
+   * a formula open for editing): the browser can wrap it onto a row TeX did not make.
    */
   over?: boolean;
   /** Its lines are an estimate (far.ts): it is far from the screen and not broken yet. */
@@ -331,6 +335,7 @@ type Cached = {
   wide?: boolean;
   over?: boolean;
   rough?: boolean;
+  citationRows?: boolean;
 };
 
 /** Text whose width, over its length, is an average character's in a font. */
@@ -396,6 +401,14 @@ function sameUpTo(a: Para, b: Para): number {
   return same;
 }
 
+const citationStillDrawn = (node: PMNode, offset: number, text: string) => {
+  const atom = node.nodeAt(offset);
+  return atom?.type.name === 'cite' && shownOnPage('cite', atom.attrs.src, atom) === text;
+};
+
+const currentCitations = (node: PMNode, lines: readonly Line[]) =>
+  lines.every((line) => !line.citation || citationStillDrawn(node, line.to, line.citation.text));
+
 /** The exact measurement of a paragraph a proven inverse join has restored. */
 export function restoredLines(
   original: PMNode,
@@ -436,7 +449,21 @@ function frozenOf(typing: Typing, para: Para): Line[] {
   const upTo = Math.min(sameUpTo(typing.was.para, para), typing.offset);
   const keep: Line[] = [];
   const old = typing.was.lines;
-  for (let li = 0; li < old.length - 1 && old[li].to <= upTo; li++) keep.push(old[li]);
+  for (let li = 0; li < old.length - 1 && old[li].to <= upTo; li++) {
+    const line = old[li];
+    if (line.citation) {
+      const atom = typing.node.nodeAt(line.to);
+      const was = typing.from?.nodeAt(line.to);
+      if (
+        line.to >= upTo ||
+        !atom ||
+        !was?.eq(atom) ||
+        !citationStillDrawn(typing.node, line.to, line.citation.text)
+      )
+        break;
+    }
+    keep.push(line);
+  }
   return keep;
 }
 
@@ -623,15 +650,13 @@ function settingOf(node: PMNode, flush: boolean, f: Frame): Setting {
   // A nested list's item is one list indent further in for each level (P28).
   if (node.type.name === 'list_item')
     return {
-      width: f.colW - listIndent(f) * (1 + (node.attrs.depth ?? 0)),
+      width: f.colW - listIndent(f.size, f.listMargin, node.attrs.depth),
       indent: 0,
       justify: true,
       space,
     };
   return { width: f.colW, indent: flush ? 0 : f.indent, justify: true, space };
 }
-
-const listIndent = (f: Frame) => q(2.5 * f.size);
 
 /** The old lines of the text block now at `pos`, kept while an editor uses them, or null. */
 type Hold = (part: Pick<Part, 'node' | 'pos' | 'key' | 'para'>, set: Setting) => Line[] | null;
@@ -640,7 +665,7 @@ const builtLinesOf = (node: PMNode, ctx: Ctx) =>
   ctx.provedLines.get(node) ?? ctx.carried?.get(node);
 
 /** The lines of a text block: from the cache, held for an active editor, or broken now. */
-function partOf(
+export function partOf(
   node: PMNode,
   pos: number,
   set: Setting,
@@ -651,13 +676,20 @@ function partOf(
   /** Whether it is broken now if it has to be broken (asked only then). */
   exact: () => boolean = () => true,
   restored?: PMNode,
+  splitPrefix?: Part,
 ): Omit<Part, 'row'> {
   const { space } = set;
   const key = `${set.width}|${set.indent}|${set.justify}|${space?.width}|${space?.stretch}|${space?.shrink}|${space?.extra}|${ctx.policy}|${ctx.version}|${tag}`;
   const width = set.width;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
-  if (had && !had.rough && had.key === key && had.pin === pin)
+  if (
+    had &&
+    !had.rough &&
+    had.key === key &&
+    had.pin === pin &&
+    (!had.citationRows || currentCitations(node, had.lines))
+  )
     return {
       node,
       pos,
@@ -706,7 +738,7 @@ function partOf(
     (marks) => ctx.fonts.of(tag, marks),
     (atom) => {
       const sized = ctx.parts.inlineWidth.get(atom.type.name);
-      return sized ? sized(atom, scale) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
+      return sized ? sized(atom, scale, width) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
     },
   );
   const kept = hold?.({ node, pos, key, para }, set) ?? null;
@@ -715,18 +747,45 @@ function partOf(
     restored && !pin && !ctx.held.has(restored)
       ? restoredLines(restored, node, key, para, ctx.texts)
       : undefined;
-  let lines = kept ?? resumed ?? null;
+  let citation: CitationBlock | undefined;
+  for (const read of ctx.parts.citationBlock) {
+    const proof = read(node);
+    if (proof && (proof.width === undefined || Math.abs(pxOf(proof.width) - width) <= 0.5)) {
+      citation = proof;
+      break;
+    }
+  }
+  if (
+    !citation &&
+    splitPrefix?.key === key &&
+    sameUpTo(splitPrefix.para, para) === para.text.length
+  )
+    citation = citationPrefix(splitPrefix.lines, para.text.length);
+  if (
+    citation &&
+    ![...citation.splits].every(([at, split]) => citationStillDrawn(node, at, split.text))
+  )
+    citation = undefined;
+  const shown =
+    citation &&
+    pinnedLines(para, citation.ends, set, ctx.measure, {
+      splits: citation.splits,
+      width(offset, text) {
+        const marks = node.nodeAt(offset)?.marks.map((mark) => mark.type.name) ?? [];
+        return ctx.measure(text, ctx.fonts.of(tag, marks));
+      },
+    });
+  let lines = shown && !tooWide(para, shown, set) ? shown : null;
+  if (!lines && kept && currentCitations(node, kept)) lines = kept;
+  if (!lines && resumed && currentCitations(node, resumed)) lines = resumed;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   let wide = false;
   let wraps = false;
-  // Only the face is judged, on the text as the build saw it (G1-F18): a block typed in since
-  // keeps its pin until it is built again (settle.ts), and where an atom is drawn otherwise than
-  // the PDF printed it (its key, its LaTeX), its line runs on past the column for now. While an
-  // atom is open in a field, the block is set as it was found before: its lines do not move
-  // under the field.
-  let judge: boolean | undefined;
-  const judged = () => (judge ??= ctx.built.has(node) && !unlikeOf(ctx, node));
+  // Keep the built lines under an open field. When a closed command is drawn wider than the
+  // PDF, break its overfull line where it has room for a word break.
+  let other: boolean | undefined;
+  const unlike = () => (other ??= unlikeOf(ctx, node));
   const open = () => !!ctx.opened?.(pos);
   if (!lines && pin) {
     // Justified to TeX's line width where the pin says it (a list's, the abstract's).
@@ -737,18 +796,19 @@ function partOf(
     // Pure arithmetic first: the features and the DOM are asked only of a block that is, or
     // was, too wide (a key costs what it did: G1-F18's CI timing).
     const over = !!lines && tooWide(para, lines, at);
-    if (lines && (over || ctx.wide.has(node)) && judged()) {
-      if (!open()) {
-        if (over) ctx.wide.add(node);
-        else ctx.wide.delete(node);
+    if (lines && (over || ctx.wide.has(node))) {
+      if (ctx.built.has(node) && !unlike()) {
+        if (!open()) {
+          if (over) ctx.wide.add(node);
+          else ctx.wide.delete(node);
+        }
+        if (ctx.wide.has(node)) [lines, wide] = [null, true];
+      } else if (over && unlike() && canBreakOverfull(para, lines, at) && !open()) {
+        [lines, wide] = [null, true];
       }
-      if (ctx.wide.has(node)) [lines, wide] = [null, true];
     }
     pinned = !!lines;
-    // Kept on TeX's lines though too wide (an atom drawn unlike the PDF, a formula open): its
-    // spaces give as far as the page ever let them, so that it ends at its column, not past it.
-    if (lines && over) lines = pinnedLines(para, pin.ends, at, ctx.measure, LAST_SHRINK) ?? lines;
-    wraps = !!lines && over && tooWide(para, lines, at);
+    wraps = pinned && over;
     if (lines && had && !had.rough && !sameEnds(had.lines, lines)) ctx.moved.add(node);
   }
   if (!lines) {
@@ -757,14 +817,19 @@ function partOf(
     // An unlike atom may be too wide for a line of its own. Where there is a word break, count
     // the rows ourselves: an overfull line can wrap in the browser at the atom's edge, over the
     // next paragraph or picture. An open field keeps the lines it was opened on.
-    let other: boolean | undefined;
-    const unlike = () => (other ??= unlikeOf(ctx, node));
-    const broken = breakText(para, set, ctx.measure, {
+    const options = {
       policy: ctx.policy,
+      tex: ctx.f.texBreaks,
       frozen,
-      overfull: (canWrap) => (open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap),
+      overfull: (canWrap: boolean) =>
+        open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap,
       keepFittingPrefix: () => !open() && unlike(),
-    });
+    };
+    let broken = breakText(para, set, ctx.measure, options);
+    if (wide && pin && !caret && !open() && broken.lines.length > 1) {
+      const withTail = rebreakBeforeTail(para, pin.ends, set, ctx.measure, options);
+      if (withTail && withTail.lines.length <= broken.lines.length) broken = withTail;
+    }
     // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
     if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {
       if (broken.loose) ctx.loose.add(node);
@@ -773,8 +838,56 @@ function partOf(
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps });
+  const citationRows = lines.some((line) => line.citation);
+  ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps, citationRows });
   return { node, pos, key, para, lines, width, pinned, wide, over: wraps };
+}
+
+function citationPrefix(lines: readonly Line[], end: number): CitationBlock | undefined {
+  const complete = lines.filter((line) => line.to < end);
+  const splits = new Map(
+    complete.flatMap((l) => (l.citation ? [[l.to, l.citation] as const] : [])),
+  );
+  if (!splits.size) return;
+  return {
+    ends: complete.map((l) => ({
+      to: l.to,
+      hyphen: l.hyphen,
+      ...(l.citation && { citation: true }),
+    })),
+    splits,
+  };
+}
+
+/** A paragraph split at the caret, or its source projection dropping the separator. */
+function citationSplitPrefix(
+  before: readonly Laid[] | undefined,
+  index: number,
+  left: PMNode,
+  right: PMNode | null,
+  start: number,
+  typing: Typing | null,
+): Part | undefined {
+  const old = before?.[index];
+  if (
+    !old ||
+    old.start !== start ||
+    old.node.type.name !== 'paragraph' ||
+    !old.parts[0]?.lines.some((line) => line.citation) ||
+    right?.type.name !== 'paragraph' ||
+    typing?.node !== right ||
+    typing.offset !== 0
+  )
+    return;
+  const size = left.content.size;
+  if (size >= old.node.content.size || !old.node.content.cut(0, size).eq(left.content)) return;
+  const rest = old.node.content.cut(size);
+  if (
+    rest.eq(right.content) ||
+    (before?.[index + 1]?.node.eq(right) &&
+      /^ +$/.test(rest.textBetween(0, rest.size, '', '\ufffc')))
+  )
+    return old.parts[0];
 }
 
 /** Whether a feature says something in a block is not as wide as the PDF set it (an atom by its key). */
@@ -812,6 +925,33 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
   return unit;
 }
 
+/** A change inside one paragraph can replace its node while keeping its outer boundaries. */
+export function keepsParagraph(
+  was: Pick<Laid, 'node' | 'start'> | undefined,
+  now: Pick<Laid, 'node' | 'start'>,
+  mapping: Mapping | undefined,
+) {
+  if (was?.node.type.name !== 'paragraph' || now.node.type.name !== 'paragraph') return false;
+  if (was.node === now.node && was.start === now.start) return true;
+  if (!mapping) return false;
+  let from = was.start;
+  let to = was.start + was.node.nodeSize;
+  let edited = false;
+  for (const step of mapping.maps.slice(mapping.from, mapping.to)) {
+    let inside = true;
+    step.forEach((start, end) => {
+      inside &&= start > from && end < to;
+      edited = true;
+    });
+    if (!inside) return false;
+    from = step.map(from, -1);
+    to = step.map(to, 1);
+  }
+  return (
+    (edited || was.node === now.node) && now.start === from && now.start + now.node.nodeSize === to
+  );
+}
+
 /**
  * How many lines the build set a block's text blocks in (`Block.built`), counting edits that
  * carried the build's count. Undefined if that count is missing for any text block.
@@ -836,7 +976,7 @@ function builtOf(parts: readonly Part[], ctx: Ctx): number | undefined {
  * the first block (so that a step always breaks one at least); the others are laid out on the
  * lines they had, or on an estimate (`rough`).
  */
-function lay(
+export function lay(
   doc: PMNode,
   before: Layout | null,
   mapped: DecorationSet,
@@ -975,6 +1115,9 @@ function lay(
           style?.tag,
           exact,
           node === change?.restored?.current ? change.restored.original : undefined,
+          name === 'paragraph' && change
+            ? citationSplitPrefix(before?.blocks, bi, node, doc.maybeChild(bi + 1), start, typing)
+            : undefined,
         );
         const lh = style
           ? style.lineH
@@ -1021,7 +1164,7 @@ function lay(
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
-          inset: listIndent(f),
+          inset: listIndent(f.size, f.listMargin),
         };
         let settled = settledFor(ctx.settled, node, parts, ctx, set);
         const old = before?.blocks[bi];
@@ -1165,7 +1308,13 @@ function lay(
   const rules: Rules = { leading: f.lineH, club: f.club, widow: f.widow, ...(notes && { notes }) };
   let { blocks, units } = measured(-1);
   const room = footRoomOf(ctx.parts);
-  let placement = place(units, rules, f, before?.placement, room);
+  const put = (previous?: Placement) =>
+    place(units, rules, f, previous, room, {
+      fontVersion: ctx.version,
+      stackedAt: (b) => blocks[b].stacked,
+      paragraphContinues: (b) => keepsParagraph(before?.blocks[b], blocks[b], change?.mapping),
+    });
+  let placement = put(before?.placement);
   // A block on estimated lines that the estimate put before `upTo` after all is broken now, with
   // every block before it: the slices before `upTo` are drawn, on their lines.
   for (;;) {
@@ -1175,7 +1324,7 @@ function lay(
     });
     if (last < 0) break;
     ({ blocks, units } = measured(last));
-    placement = place(units, rules, f, placement, room);
+    placement = put(placement);
   }
 
   return drawn(doc, before, blocks, placement, mapped, ctx, upTo, null);
@@ -1243,7 +1392,7 @@ function drawn(
     }
     made.set(laid.node, { from, lines });
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
-    add.push(...decorate(laid, p, f, pinned, moved));
+    add.push(...decorate(laid, p, f, ctx.pins, pinned, moved));
   };
   if (only) for (const b of only) draw(blocks[b], b);
   else blocks.forEach(draw);
@@ -1343,12 +1492,14 @@ function decorate(
   laid: Laid,
   p: Placement['blocks'][number],
   f: Frame,
+  pins: WeakMap<PMNode, Pin>,
   pinned = false,
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
   const where = placeOf(p, f, laid.node.type.name === 'frozen');
+  const list = laid.node.type.name === 'list';
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
   // A single line's horizontal position is still known when earlier edits reflow it vertically.
@@ -1356,13 +1507,17 @@ function decorate(
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
-  const whole = !laid.settled.prefix && p.jumps?.every((j, row) => row === 0 || j !== undefined);
+  const citationRows = laid.parts.some((part) => part.lines.some((line) => !!line.citation));
+  const whole =
+    citationRows ||
+    (!laid.settled.prefix && p.jumps?.every((j, row) => row === 0 || j !== undefined));
   // Not for a block split across columns whose lines may wrap (rows the build did not set, before
   // the ones it did): its box is the text block's, from the first column, and a line in the second
   // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
   // wrap onto a row of its own.
   const across = split && f.cols > 1 && !whole;
-  const left = measured && shift && !across ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const left =
+    measured && shift && !across && !list ? `;left:${target(p.slice, f).x + shift}px` : '';
   const wide =
     measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
@@ -1379,37 +1534,37 @@ function decorate(
     laid.parts.map((part) => ({ row: part.row, lines: part.lines.length })),
     laid.lh,
   );
-  const splitList = split && f.cols > 1 && laid.node.type.name === 'list';
+  const splitList = split && f.cols > 1 && list;
+  const itemFrame = laid.whole ? wholeOf(f) : f;
   laid.parts.forEach((part, i) => {
     const jump = margins[i];
     const column = (li: number) => target(sliceOfRow(p, part.row + li).slice, f).col;
-    // An item with rows in a later column than the first: each of them starts past an offset a
-    // column wide, the offset and a line as wide as the item's box from the list's indent. A line
-    // drawn a hair wider (TeX's line, justified: ICML's list indent is 2em, the page's 2.5em)
-    // would wrap under the offset, into the first column, over the rows there, and every row of
-    // the item after it would be a row lower, over the next item. Its lines are broken already,
-    // so it runs on instead (`pg-set`). That holds for an item that starts in the first column
-    // and goes on in the next too (ICML's page 1 with a one-line title: the page builder split
-    // its list inside an item, at the foot of the first column). Such an item keeps its marker
-    // where it is; one that starts in a later column has it drawn beside its first row there.
+    // A split item's box includes the offset for its later-column rows. Its marker belongs
+    // beside its first row and its lines already have explicit ends (`pg-set`).
     const rightItem = splitList && column(0) > 0;
     const goesOn = rightItem || (splitList && part.lines.some((_, li) => column(li) > 0));
     const kept = p.shown ? laid.settled.prefix?.items[i] : undefined;
-    if (jump !== null || goesOn || kept) {
+    const line = list && part.pinned ? pins.get(part.node)?.lines?.[0] : undefined;
+    const box = kept ?? (line && listBoxOf(line, itemFrame, part.node.attrs.depth ?? 0));
+    if (jump !== null || goesOn || box) {
+      const columnOffset = goesOn ? f.colW + f.colGap : 0;
       const style = [
         jump === null ? '' : `margin-top:${jump}px`,
-        kept ? `--pg-item-left:${kept.shift}px;--pg-item-width:${kept.width}px` : '',
+        box ? `--pg-item-left:${box.shift}px;--pg-item-width:${box.width + columnOffset}px` : '',
       ]
         .filter(Boolean)
         .join(';');
+      const classes = [
+        rightItem && 'pg-list-right',
+        box && 'pg-list-measured',
+        (goesOn || kept) && 'pg-set',
+      ]
+        .filter(Boolean)
+        .join(' ');
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
           ...(style ? { style } : {}),
-          ...(kept
-            ? { class: 'pg-list-measured pg-set' }
-            : goesOn
-              ? { class: rightItem ? 'pg-list-right pg-set' : 'pg-set' }
-              : {}),
+          ...(classes ? { class: classes } : {}),
         }),
       );
     }
@@ -1419,8 +1574,9 @@ function decorate(
         part.lines,
         {
           soft: true,
+          citationRows,
           split,
-          width: kept?.width ?? part.width,
+          width: box?.width ?? part.width,
           jumpBefore: (li) => jumpAt(p, part.row + li),
           column,
         },
@@ -1683,7 +1839,7 @@ export type Mounted = {
    * The selection as two places in the file's text (for the toggle to Source, P23), as it is
    * shown: a caret the browser has just moved is taken first.
    */
-  place(): { anchor: number; head: number };
+  place(destination?: 'source'): { anchor: number; head: number };
   /**
    * Select between two places in the file's text, and bring them into view (P23); with `focus`
    * (the default) the view takes the keyboard too. With `scroll` false the view is not moved.
@@ -1727,6 +1883,42 @@ export interface PagesOptions {
   nonce: string;
   frame?: Frame;
   marked?: HTMLElement;
+}
+
+/** A replace step can take a notice that the browser included in its selection without drawing it. */
+function replacesInlineNotice(tr: Transaction): boolean {
+  return tr.mapping.maps.some((map, i) => {
+    let found = false;
+    map.forEach((from, to) => {
+      if (!found) found = hasInlineNotice(tr.docs[i], from, to);
+    });
+    return found;
+  });
+}
+
+export function pageEditGuard(bridge: Bridge, editable: () => boolean): Plugin {
+  return new Plugin({
+    filterTransaction(tr, state) {
+      if (tr.getMeta('projection')) return true;
+      if (tr.docChanged) {
+        if (!editable()) return false;
+        if (replacesInlineNotice(tr)) {
+          bridge.onReject();
+          return false;
+        }
+      }
+      // A key that only moves the selection must not leave the caret where nothing can be typed
+      // (between blocks). A selected atom is still allowed.
+      if (
+        !tr.docChanged &&
+        tr.selectionSet &&
+        ((tr.selection instanceof TextSelection && !tr.selection.$head.parent.inlineContent) ||
+          (tr.selection instanceof NodeSelection && !tr.selection.node.isAtom))
+      )
+        return false;
+      return bridge.filter(tr, state);
+    },
+  });
 }
 
 export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOptions): Mounted {
@@ -1823,6 +2015,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     lastKey: () => lastKey,
     pins,
     built,
+    drawHistory(history) {
+      ctx.pins = history?.pins ?? pins;
+      ctx.built = history?.built ?? built;
+    },
     setBuiltLines(build, proved) {
       const expired = lineBuild !== build && ctx.carried !== null;
       if (lineBuild !== build) {
@@ -1924,7 +2120,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
     caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
-    relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
+    relayout(why, before) {
+      if (before) press.stageBeforeLayout(before);
+      layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true });
+    },
     toolsAfter: (pos) => keepAfter?.(pos),
   };
   /** Set once the view is made (`keepAfter`, below). */
@@ -1968,6 +2167,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, first, null),
       apply(tr, before, old, state) {
         const told = tr.getMeta(layoutKey) as Told | undefined;
+        press.beforeLayout(
+          tr.docChanged,
+          Boolean(told),
+          ctx.frozen !== null && ctx.frozen !== state.selection.$head.parent,
+        );
         if (told && ('remeasure' in told || 'policy' in told)) {
           if ('remeasure' in told) {
             ctx.measure.clear();
@@ -2257,23 +2461,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
   });
 
-  const guard = new Plugin({
-    filterTransaction(tr, state) {
-      if (!editable && tr.docChanged && !tr.getMeta('projection')) return false;
-      // A key that only moves the selection must not leave the caret where nothing can be typed
-      // (between blocks). A selected atom is still allowed.
-      if (
-        !tr.docChanged &&
-        tr.selectionSet &&
-        !tr.getMeta('projection') &&
-        ((tr.selection instanceof TextSelection && !tr.selection.$head.parent.inlineContent) ||
-          (tr.selection instanceof NodeSelection && !tr.selection.node.isAtom))
-      )
-        return false;
-      return bridge.filter(tr, state);
-    },
-  });
-
   /**
    * Keep the eye still through a change of the layout (G1-F28). Whatever moves the lines (a build
    * settling, a page laid out after the keys, someone else's edit, the person's own key moving a
@@ -2412,10 +2599,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // The caret before the first text, where a person starts. ProseMirror's own start selects
       // the first block whole when it is an atom (the preamble), and the view toggle carried that
       // to Source: the preamble selected, never chosen, with the selection's menu over the toolbar.
-      selection: Selection.findFrom(opening.resolve(0), 1, true) ?? undefined,
+      selection: textAtEdge(opening) ?? undefined,
       plugins: [
         layout,
-        guard,
+        pageEditGuard(bridge, () => editable),
         ...parts.plugins,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
@@ -2524,13 +2711,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   for (const start of parts.start) start(view);
 
   /** The selection as two places in the file's text, as it is shown (`place`). */
-  const placeNow = () => {
+  const placeNow = (destination?: 'source') => {
     // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
     readScreen(view);
     const { doc, selection } = view.state;
-    const head = toSrc(bridge.model, doc, selection.head, -1);
-    const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
-    return { anchor, head };
+    return selectionPlace(bridge.model, doc, selection, destination);
   };
   /**
    * The caret is in a paragraph just opened with Enter, which is not in the file until something
@@ -2540,15 +2725,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     const { selection } = view.state;
     const phantom = bridge.model.phantom;
     return !!phantom && selection.$head.depth === 1 && selection.$head.index(0) === phantom.index;
-  };
-  /**
-   * Open a paragraph at `pos`, between two blocks, with the caret in it: the bridge's paragraph
-   * that is not in the file until something is typed in it (as Enter at a paragraph's end).
-   */
-  const openAt = (pos: number) => {
-    const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph.create());
-    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
-    return true;
   };
   /**
    * Whether a caret at `$at` stands just after a block that was put in at a paragraph's end: at
@@ -2577,7 +2753,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     const $h = selection.$head;
     if (!selection.empty || $h.depth !== 1 || $h.parentOffset) return false;
     if ($h.parent.type.name !== 'heading' || !editable) return false;
-    return openAt($h.before(1));
+    return openParagraphAt(view, $h.before(1));
   };
 
   /**
@@ -2723,7 +2899,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           let pos = 0;
           for (let k = 0; k <= i; k++) pos += doc.child(k).nodeSize;
           view.focus();
-          openAt(pos);
+          openParagraphAt(view, pos);
           return;
         }
       }
@@ -2732,7 +2908,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // (Not on a jump: the outline's heading after a list is where the caret goes, not a new
       // paragraph before it.)
       if (how === 'nearest' && selection.empty && afterBlock(selection.$head))
-        openAt(selection.$head.before(1));
+        openParagraphAt(view, selection.$head.before(1));
       // A jump (the outline, a link to a line): the place a third of the way down the view, not
       // at its edge, where the eye has to look for it (G1-F28).
       if (how === 'third') revealCaret(view, 'third');
@@ -2785,7 +2961,7 @@ function setVariables(root: HTMLElement, f: Frame) {
   set('--pg-line', f.lineH);
   set('--pg-size', f.size);
   set('--pg-indent', f.indent);
-  set('--pg-list', listIndent(f));
+  set('--pg-list', listIndent(f.size, f.listMargin));
   set('--pg-x0', f.x);
   set('--pg-block', f.cols * f.colW + (f.cols - 1) * f.colGap);
   for (let level = 1; level <= 5; level++) {

@@ -31,13 +31,13 @@
 // the line leaves it out (packages/layout items.ts). And every font change is one more box the
 // browser lays out and rounds on its own, so a line keeps a little room per box (`slackOf`).
 import {
-  type BreakParams,
   breakParagraph,
   breaksAtOffsets,
   faceGlue,
   type FontRef,
   italicCorrection,
   type Item,
+  LATEX_BREAK_PARAMS,
   type MetricsProvider,
   NOCORR,
   paragraphItems,
@@ -46,8 +46,11 @@ import {
   type TextRun,
   type WordInput,
 } from '@paperweave/layout';
+import type { Prelude } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection } from '@tiptap/pm/state';
 import { Decoration } from '@tiptap/pm/view';
+import type { CitationPieces } from './printed';
 // Not in the package's index; the same module the layout worker's cache loads.
 import { hyphenateEnglish } from '../../../../packages/layout/src/hyphenate.ts';
 
@@ -60,6 +63,8 @@ export type Line = {
   trail: number;
   /** The line ends inside a word and shows a hyphen that is not in the text. */
   hyphen: boolean;
+  /** The first piece of the citation whose atom starts the next line, with its tail measured. */
+  citation?: CitationPieces & { tailWidth: number };
   /** Added to every word space of the line so that it fills its width. 0: not stretched. */
   space: number;
   /** The line's width before that is added (its indent not counted, its hyphen counted). */
@@ -215,6 +220,12 @@ const SLACK = 0.02;
 /** How a block's lines are chosen: as a browser would, or as TeX does (decision D1). */
 export type BreakPolicy = 'first-fit' | 'tex';
 
+/** TeX's paragraph settings from the build, with lengths in TeX points. */
+export type TexBreaks = Pick<
+  Prelude,
+  'tolerance' | 'pretolerance' | 'hyphenpenalty' | 'emergencystretch'
+>;
+
 /** A line to keep as it was: one `breakText` made for the same setting, its text unchanged since.
  * Where it still starts and ends where it did, it is kept as the very object, not set again. */
 export type Kept = Line;
@@ -222,6 +233,7 @@ export type Kept = Line;
 export type BreakOptions = {
   /** Default `first-fit`. */
   policy?: BreakPolicy;
+  tex?: TexBreaks;
   /**
    * Lines to keep at the block's start, in order: the lines above the caret while the block is
    * typed in (DESIGN 4.2), whose text has not changed. Each is kept while it still ends where it
@@ -257,21 +269,13 @@ export function breakText(
   measure: Measure,
   opts: BreakOptions = {},
 ): Broken {
+  const split = opts.frozen?.findLastIndex((line) => line.citation) ?? -1;
+  if (split >= 0) return breakContinuation(para, set, measure, opts, split);
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
-    const tex = texLines(para, set, measure, opts.frozen ?? []);
+    const tex = texLines(para, set, measure, opts.frozen ?? [], opts.tex);
     const firstOverfull = tex.lines.findIndex((line, i) => lineTooWide(para, line, set, i));
     if (firstOverfull < 0) return tex;
-    if (
-      opts.overfull?.(
-        tex.lines.some(
-          (line, i) =>
-            i >= tex.frozen &&
-            lineTooWide(para, line, set, i) &&
-            para.text.slice(line.from, line.to - line.trail).includes(' '),
-        ),
-      )
-    )
-      return tex;
+    if (opts.overfull?.(canBreakOverfull(para, tex.lines, set, tex.frozen))) return tex;
     // A line TeX's model lets be wider than the page draws it (its last pass keeps overfull
     // lines; with a command at the PDF's width, CellFormer's paragraph did): TeX's lines with
     // any looseness allowed (`\sloppy`), which never runs a line past its column where another
@@ -282,6 +286,7 @@ export function breakText(
       ? tex.lines.slice(0, Math.max(tex.frozen, firstOverfull))
       : null;
     const sloppy = texLines(para, set, measure, prefix ?? opts.frozen ?? [], {
+      ...opts.tex,
       tolerance: 10000,
     });
     if (!tooWide(para, sloppy.lines, set))
@@ -304,6 +309,43 @@ export function breakText(
     from = end.to;
   }
   return { lines: firstFit(para, set, measure, kept), frozen: kept.length };
+}
+
+/**
+ * The head of a continued citation is already fixed above the caret. Break from its tail, with
+ * the atom at that piece's width and every offset still referring to the one source node.
+ */
+function breakContinuation(
+  para: Para,
+  set: Setting,
+  measure: Measure,
+  opts: BreakOptions,
+  split: number,
+): Broken {
+  const frozen = opts.frozen!;
+  const { to: start, citation } = frozen[split];
+  const runs = para.runs
+    .filter((run) => run.to > start)
+    .map((run) => ({
+      ...run,
+      from: Math.max(0, run.from - start),
+      to: run.to - start,
+      ...(run.from === start && { atom: citation!.tailWidth }),
+    }));
+  const before = frozen.slice(split + 1);
+  const shifted = before.map((line) => ({ ...line, from: line.from - start, to: line.to - start }));
+  const broken = breakText({ text: para.text.slice(start), runs }, { ...set, indent: 0 }, measure, {
+    ...opts,
+    frozen: shifted,
+  });
+  const lines = broken.lines.map((line, i) =>
+    line === shifted[i] ? before[i] : { ...line, from: line.from + start, to: line.to + start },
+  );
+  return {
+    ...broken,
+    lines: [...frozen.slice(0, split + 1), ...lines],
+    frozen: split + 1 + broken.frozen,
+  };
 }
 
 /**
@@ -530,8 +572,8 @@ function nextFrom(items: readonly Item[], end: number, n: number): number {
 }
 
 /**
- * Break a text block by TeX's total fit (`packages/layout`'s breaker, TeX's parameters as LaTeX
- * leaves them, TeX's English hyphenation), keeping the frozen lines that still end where they did.
+ * Break a text block by TeX's total fit (`packages/layout`'s breaker, the paper's parameters,
+ * TeX's English hyphenation), keeping the frozen lines that still end where they did.
  * The breaker chooses the line ends with TeX's widths and glue; each line is then drawn with one
  * word spacing that makes what the browser draws fill it, as for first fit, which may be negative
  * (TeX shrinks a line's spaces as well as stretching them, the last line's too).
@@ -541,11 +583,17 @@ function texLines(
   set: Setting,
   measure: Measure,
   frozen: readonly Kept[],
-  params?: Partial<BreakParams>,
+  settings: TexBreaks = {},
 ): Broken {
   const { text } = para;
   const n = text.length;
   const body = bodyOf(para);
+  const {
+    tolerance = LATEX_BREAK_PARAMS.tolerance,
+    pretolerance = LATEX_BREAK_PARAMS.pretolerance,
+    emergencystretch = LATEX_BREAK_PARAMS.emergencystretch,
+    hyphenpenalty,
+  } = settings;
   // Between words of the body font, TeX's own glue where the setting has it: TeX's space is a
   // number of the font (\fontdimen2-4), not the width of a space character. A face that stands in
   // for the paper's own (the app's serif, before the look has come) has a space of 0.2 em where
@@ -556,6 +604,7 @@ function texLines(
     metrics: metricsOf(measure, body),
     indent: set.indent * PT,
     hyphenate: hyphenateEnglish,
+    ...(hyphenpenalty === undefined ? {} : { hyphenpenalty }),
     body: { name: body, size: 1 },
     ...(glue
       ? {
@@ -578,7 +627,11 @@ function texLines(
     at = end.to;
   }
   const breaks = ends.length ? breaksAtOffsets(items, ends) : [];
-  const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks, params });
+  const result = breakParagraph(items, set.width * PT, {
+    policy: 'tex',
+    frozen: breaks,
+    params: { tolerance, pretolerance, emergencystretch },
+  });
   const face = measure(' ', body);
   const lines: Line[] = [];
   let from = 0;
@@ -618,6 +671,16 @@ export function drawnWidth(para: Para, l: Line): number {
 const lineTooWide = (para: Para, l: Line, set: Setting, i: number) =>
   drawnWidth(para, l) > set.width - (i === 0 ? set.indent : 0) + 0.01;
 
+/** Whether an overfull line has a word break after the lines that are to stay in place. */
+export function canBreakOverfull(para: Para, lines: readonly Line[], set: Setting, from = 0) {
+  return lines.some(
+    (line, i) =>
+      i >= from &&
+      lineTooWide(para, line, set, i) &&
+      para.text.slice(line.from, line.to - line.trail).includes(' '),
+  );
+}
+
 /**
  * Whether any of a block's lines is wider than its room even fitted as far as it may be
  * (`fitLine`): the page draws the text wider than TeX's lines or TeX's model of them have it (a
@@ -640,14 +703,6 @@ export const SHRINK = 1 / 3;
 export const STRETCH = 1;
 
 /**
- * How far a word space may give on a line the page keeps on TeX's lines though they are too wide
- * for it (view.ts: an atom of its block is drawn otherwise than the PDF printed it, or a formula
- * of it is open in its field): as far as the page ever let a space go, so that the line ends at
- * its column rather than past it. A line drawn so tight is counted (`squeezedLine`).
- */
-export const LAST_SHRINK = 3 / 4;
-
-/**
  * How much smaller or larger a line's letters may be drawn where its word spaces cannot take
  * what is left of its width (`fitLine`). TeX with microtype draws its glyphs up to 2% narrower or
  * wider to fit a line; the page's face, measured, differs from TeX's metrics by a few tenths of
@@ -664,8 +719,7 @@ export const FIT = 0.03;
  * letters' share of their size (`Line.fit`) and the line's width so drawn before its spacing
  * (`Line.fitted`). Where even that is not enough the spaces stay at their least or most: the line
  * is then wider than its room (`tooWide`), or ends short of it. A line without spaces is only
- * narrowed. With `squeeze` past `SHRINK` (`LAST_SHRINK`), the spaces of a line still too wide with
- * its letters at their least go on giving, down to that share less than the face's.
+ * narrowed.
  */
 export function fitLine(
   sized: number,
@@ -674,10 +728,8 @@ export function fitLine(
   face: number,
   room: number,
   at: (share: number) => number = (share) => share * sized,
-  squeeze = SHRINK,
 ): { space: number; fit: number; drawn: number } {
   const least = (1 - SHRINK) * face;
-  const floor = (1 - Math.max(squeeze, SHRINK)) * face;
   const most = (1 + STRETCH) * face;
   let fit = 1;
   let drawn = sized;
@@ -710,7 +762,7 @@ export function fitLine(
   if (!gaps) return { space: 0, fit, drawn: drawn + fixed };
   const space = (room - drawn - fixed) / gaps;
   return {
-    space: Math.min(most - fit * face, Math.max(floor - fit * face, space)),
+    space: Math.min(most - fit * face, Math.max(least - fit * face, space)),
     fit,
     drawn: drawn + fixed,
   };
@@ -739,8 +791,7 @@ export function atShare(measure: Measure, share: number): Measure {
  * A line of TeX's, `[from, to)` of a block with `trail` spaces at its end, set in `avail`: a
  * justified one (`justify`) fitted to its width as TeX fitted it (`fitLine`), and any line wider
  * than its room fitted into it (TeX shrinks the last line and an unjustified one too). `face` is
- * the space of the block's body face, `squeeze` how far its spaces may give (`fitLine`). Used for
- * TeX's breaks here and for a build's (settle.ts).
+ * the space of the block's body face. Used for TeX's breaks here and for a build's (settle.ts).
  */
 export function texLine(
   para: Para,
@@ -752,16 +803,16 @@ export function texLine(
   justify: boolean,
   measure: Measure,
   face: number,
-  squeeze = SHRINK,
+  atomDelta = 0,
 ): Line {
   const end = to - trail;
   const dash = hyphen ? measure('-', fontAt(para, to)) : 0;
-  const natural = widthOf(para, from, end, measure) + dash;
+  const natural = widthOf(para, from, end, measure) + dash + atomDelta;
   // Room left at the line's end: a little per box the line is drawn in (`slackOf`).
   const room = avail - slackOf(para, from, end);
   if (!justify && natural <= room) return { from, to, trail, hyphen, space: 0, natural };
   let gaps = 0;
-  let fixed = dash;
+  let fixed = dash + atomDelta;
   for (let c = from; c < end; c++) if (isGap(para.text[c])) gaps++;
   for (const r of para.runs) {
     if (r.to <= from) continue;
@@ -770,8 +821,9 @@ export function texLine(
     if (correctionIn(r, from, end, para.text.length)) fixed += r.italic!;
   }
   // The letters at a share of their size, measured so: what of the line is not at its own size.
-  const at = (share: number) => widthOf(para, from, end, atShare(measure, share)) - fixed + dash;
-  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at, squeeze);
+  const at = (share: number) =>
+    widthOf(para, from, end, atShare(measure, share)) - fixed + dash + atomDelta;
+  const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at);
   return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fitted: drawn } : {}) };
 }
 
@@ -867,6 +919,7 @@ export type LineSetting = {
   /** Lines are elements that do not wrap, in a block that does (`pre-wrap`): find-in-page
    * finds a phrase across a line end. Off: every line end is a `<br>` (spike's `ends=hard`). */
   soft: boolean;
+  citationRows?: boolean;
   /** The block is split across slices: it is as wide as the text block, and each of its lines
    * is set in to its column (spike change 1). */
   split: boolean;
@@ -938,14 +991,62 @@ export function lineDecorations(
     }
     if (li < lines.length - 1) {
       const jump = s.jumpBefore(li + 1);
-      const soft = wraps(lines, li, s);
+      const soft = !s.citationRows && wraps(lines, li, s);
+      if (line.citation) {
+        const pieces = line.citation;
+        out.push(
+          Decoration.widget(
+            pos + line.to,
+            (view, getPos) => {
+              const first = document.createElement('span');
+              first.className = 'pg-l pw-c pg-cite-head';
+              first.dataset.line = '';
+              first.textContent = pieces.head;
+              first.setAttribute('aria-hidden', 'true');
+              first.onmousedown = (event) => {
+                const at = getPos();
+                if (
+                  at === undefined ||
+                  event.button !== 0 ||
+                  view.state.doc.nodeAt(at)?.type.name !== 'cite'
+                )
+                  return;
+                event.preventDefault();
+                event.stopPropagation();
+                view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+                view.focus();
+              };
+              first.ondblclick = (event) => {
+                const at = getPos();
+                const atom = at === undefined ? null : view.state.doc.nodeAt(at);
+                if (event.button !== 0 || at === undefined || atom?.type.name !== 'cite') return;
+                view.someProp('handleDoubleClickOn', (handle) =>
+                  handle(view, at, atom, at, event, true),
+                );
+              };
+              return first;
+            },
+            { side: -2, key: 'cite-head:' + pieces.head, marks: [], ignoreSelection: true },
+          ),
+          Decoration.node(
+            pos + line.to,
+            pos + line.to + 1,
+            { 'data-citation-tail': pieces.tail, 'data-citation-text': pieces.text },
+            { citationTail: pieces },
+          ),
+        );
+      }
       // Where the line may wrap after the spaces it ends in, the browser wraps there itself.
       if (!(soft && line.trail && !line.hyphen && jump === null))
         out.push(
-          Decoration.widget(pos + line.to, lineEnd(line.hyphen, jump, soft, said[li]), {
-            side: -1,
-            key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}${said[li] ? `:${said[li]!.rest}:${said[li]!.after}` : ''}`,
-          }),
+          Decoration.widget(
+            pos + line.to,
+            lineEnd(line.hyphen, jump, soft, said[li], s.citationRows),
+            {
+              side: -1,
+              key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}${s.citationRows ? 'c' : ''}${said[li] ? `:${said[li]!.rest}:${said[li]!.after}` : ''}`,
+            },
+          ),
         );
     }
     const spacing = line.space !== 0 ? `word-spacing:${line.space.toFixed(3)}px` : '';
@@ -1006,11 +1107,19 @@ export function goesOn(para: Para, from: number, to: number): Said | null {
  * the rest of its word (`said`) to a screen reader, and what follows it on the next line, in
  * place of the piece hidden there.
  */
-function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said | null) {
+function lineEnd(
+  hyphen: boolean,
+  jump: number | null,
+  soft: boolean,
+  said: Said | null,
+  citationRows?: boolean,
+) {
   return () => {
     let end: HTMLElement;
-    if (jump === null) end = document.createElement(soft ? 'wbr' : 'br');
-    else {
+    if (jump === null) {
+      end = document.createElement(soft ? 'wbr' : 'br');
+      if (citationRows) end.className = 'pg-cite-break';
+    } else {
       end = document.createElement('span');
       end.className = 'pg-jump';
       end.style.marginTop = `${jump}px`;

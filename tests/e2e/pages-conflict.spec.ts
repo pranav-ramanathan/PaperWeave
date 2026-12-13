@@ -14,7 +14,7 @@
 // Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { clickAfter, person, run, showSource, typingSaved } from './helpers';
+import { clickAfter, PAGES_BAR, person, run, showSource, typingSaved } from './helpers';
 import { inviteAndJoin, signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -57,7 +57,7 @@ const barChoices = (page: Page) => page.getByRole('group', { name: 'Your edit th
 const callout = (page: Page) =>
   page.getByRole('group', { name: 'Your edit is not saved', exact: true });
 const chip = (page: Page) =>
-  page.locator(`${VIEW} .pages-bar`).getByRole('button', { name: /edit not saved/ });
+  page.locator(PAGES_BAR).getByRole('button', { name: /edit not saved/ });
 const toast = (page: Page) => editor(page).locator('span.note');
 const showPages = (page: Page) =>
   page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' }).click();

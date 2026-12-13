@@ -18,11 +18,12 @@ import type { PagesFeature } from '../feature';
 import { onFootnotes } from '../footmarks';
 import { createAtoms } from '../nodes/command';
 import { footmarkKind } from '../nodes/footmark';
-import { citeKind } from '../nodes/cite';
+import { citeKind, citeShown } from '../nodes/cite';
 import { commandKind, isCommandNode } from '../nodes/rawcmd';
 import { refKind } from '../nodes/ref';
 import { isFootnote } from '../regions';
 import { isCommand } from '../printed';
+import type { CitationBlock } from '../printed';
 import { printedFeed } from '../printedfeed';
 import { pageShows } from '../shown';
 import { textBlocks } from './settle';
@@ -37,9 +38,14 @@ import { textBlocks } from './settle';
  */
 export function drawnAgain() {
   const drawnAt = new WeakMap<object, string>();
-  return (atom: object, width: number | undefined, otherwise: () => boolean): boolean => {
+  return (
+    atom: object,
+    width: number | undefined,
+    otherwise: () => boolean,
+    label = '',
+  ): boolean => {
     if (width === undefined) return true;
-    const drawn = `${width}|${otherwise()}`;
+    const drawn = `${width}|${otherwise()}|${label}`;
     if (drawnAt.get(atom) === drawn) return false;
     drawnAt.set(atom, drawn);
     return true;
@@ -54,13 +60,19 @@ export const cites: PagesFeature = {
     const printed = () => feed?.get() ?? new Map<string, string>();
     /** The build whose printed text the atoms are drawn with. */
     let printedBy: string | null = null;
+    // PRINTED-INLINE: a citation no build printed where it stands, by the latest build's labels.
+    const typed = (src: string) => feed?.cite(src);
+    const cite = citeKind(printed, bibliography, typed);
     const kinds = [
-      citeKind(printed, bibliography),
+      cite,
       refKind(printed, numbers),
-      // In the face the paper's definitions name (G1-F27: `\sys` = `\textsf{Ward}` in sans).
+      // In the face the paper's definitions name (G1-F27: `\sys` = `\textsf{Ward}` in sans); a
+      // paper's macro that stands for a citation as that citation (`\yrcite{k}`).
       commandKind(
         () => feed?.runs() ?? new Map(),
         () => source.macros?.(),
+        (src, target) => citeShown(src, printed(), bibliography(), typed, target),
+        () => source.opaqueMacros?.(),
       ),
       footmarkKind(env.bridge, () => {
         // Asked while the editor is being made too (its first layout): then there is none yet.
@@ -102,21 +114,39 @@ export const cites: PagesFeature = {
     const drawnOtherwise = (node: PMNode) => {
       const kind = kinds.find((k) => k.type === node.type.name && (!k.draws || k.draws(node)));
       const how = kind?.shown(node.attrs.src as string, node).how;
-      return how === 'key' || how === 'unknown' || how === 'source';
+      return how === 'key' || how === 'unknown' || how === 'source' || how === 'pending';
     };
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
     let scheduled = false;
-    const changed = () => {
+    let rebuild = false;
+    const hadBlock = new WeakMap<PMNode, CitationBlock>();
+    const changed = (newBuild = false) => {
+      rebuild ||= newBuild;
       if (scheduled) return;
       scheduled = true;
       queueMicrotask(() => {
         scheduled = false;
         const view = env.view();
+        const checkContinued = rebuild && view.dom.querySelector('.pg-cite-head');
+        rebuild = false;
         if (view.isDestroyed) return;
         atoms.redraw();
         const { doc } = view.state;
         let any = false;
         doc.descendants((node, pos) => {
+          if (node.isTextblock) {
+            const exact = feed?.block(node);
+            const continued =
+              !exact &&
+              checkContinued &&
+              (view.nodeDOM(pos) as HTMLElement | null)?.querySelector?.('.pg-cite-head');
+            if (exact !== hadBlock.get(node) || continued) {
+              if (exact) hadBlock.set(node, exact);
+              else hadBlock.delete(node);
+              env.forget(node);
+              any = true;
+            }
+          }
           if (
             node.type.name !== 'cite' &&
             node.type.name !== 'ref' &&
@@ -130,7 +160,9 @@ export const cites: PagesFeature = {
           // sizing every box again, in hundreds of steps each a walk of the paper) was most of
           // the work between keys on a long paper (G1-F23).
           const size = atoms.widths[node.type.name] ?? atoms.sharedWidths[node.type.name];
-          if (!again(node, size?.(node), () => drawnOtherwise(node))) return;
+          const label =
+            node.type.name === 'cite' ? cite.shown(node.attrs.src, node).text : undefined;
+          if (!again(node, size?.(node), () => drawnOtherwise(node), label)) return;
           env.forget(doc.resolve(pos).parent);
           any = true;
         });
@@ -141,12 +173,13 @@ export const cites: PagesFeature = {
     // Find reads an atom as the page draws it (shown.ts, G1-F31): a citation, a reference, a
     // command, by the words it shows now. A footnote's mark is not words of the sentence.
     offs.push(
-      pageShows((type, src) => {
+      pageShows((type, src, node) => {
         const kind = kinds.find(
           (k) =>
             k.type === type && (type !== 'raw_inline' || (k.noun === 'command' && isCommand(src))),
         );
-        return kind ? kind.shown(src).text : null;
+        const shown = kind?.shown(src, node);
+        return shown?.printedText ?? shown?.text ?? null;
       }),
     );
     // A command drawn in sans is drawn in the look's sans (G1-F27: KaTeX's copy of Computer
@@ -197,18 +230,37 @@ export const cites: PagesFeature = {
       plugins: [atoms.plugin],
       nodeViews: atoms.nodeViews,
       sharedNodeViews: atoms.sharedNodeViews,
-      layout: { inlineWidth: atoms.widths, sharedInlineWidth: atoms.sharedWidths },
+      layout: {
+        inlineWidth: atoms.widths,
+        sharedInlineWidth: atoms.sharedWidths,
+        citationBlock: (node) => {
+          const block = feed?.block(node);
+          if (!block) return;
+          for (const [offset, split] of block.splits) {
+            const atom = node.nodeAt(offset);
+            if (
+              atom?.type.name !== 'cite' ||
+              atom.marks.length ||
+              printed().get(atom.attrs.src) !== split.text
+            )
+              return;
+          }
+          return block;
+        },
+      },
       // Once the editor has the file's text: the builds are asked what they printed.
       start(view) {
         feed = printedFeed({
           here: () => textBlocks(env.bridge, view.state.doc),
           file: () => source.path ?? null,
           paper: () => source.ytext.toString(),
+          macros: () => source.macros?.(),
+          opaqueMacros: () => source.opaqueMacros?.(),
           told(build, differs) {
             printedBy = build;
             // The look may have named another sans (Helvetica beside Times): asked for.
             loadSans();
-            if (differs) changed();
+            if (differs) changed(true);
             // After the redraw: a test, or a person, may look.
             queueMicrotask(() => queueMicrotask(() => void (root.dataset.printed = build)));
           },
@@ -231,6 +283,7 @@ export const cites: PagesFeature = {
           if (how === 'key' || how === 'unknown')
             said = `a ${kind.noun} is shown by its key, not as the PDF prints it`;
           else if (how === 'source') said = `a ${kind.noun} is shown as its LaTeX`;
+          else if (how === 'pending') said = `a ${kind.noun} is not built yet`;
           // Printed, but in another face or size than the PDF's (G1-F27).
           else said = atoms.notAsBuilt(child);
           return false;

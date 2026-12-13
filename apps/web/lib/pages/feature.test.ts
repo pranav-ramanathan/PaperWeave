@@ -132,13 +132,14 @@ test('a feature that draws only some nodes of a type is asked first, then the ow
 });
 
 test('a feature that sizes only some nodes of a type is asked first, then the owner', () => {
-  const owned = () => 7;
+  const owned = (_node: PMNode, size = 1, available = Infinity) => Math.min(7 * size, available);
   const some = (name: string, takes: string, n: number): PagesFeature => ({
     name,
     mount: () => ({
       layout: {
         sharedInlineWidth: {
-          raw_inline: (node: PMNode) => (node.attrs.src === takes ? n : undefined),
+          raw_inline: (node, size = 1, available = Infinity) =>
+            node.attrs.src === takes ? Math.min(n * size, available) : undefined,
         },
       },
     }),
@@ -151,8 +152,10 @@ test('a feature that sizes only some nodes of a type is asked first, then the ow
     ],
     env,
   );
-  const width = (src: string) => parts.inlineWidth.get('raw_inline')!({ attrs: { src } } as never);
+  const width = (src: string, size?: number, available?: number) =>
+    parts.inlineWidth.get('raw_inline')!({ attrs: { src } } as never, size, available);
   expect([width('\\x'), width('\\y'), width('% c')]).toEqual([11, 13, 7]);
+  expect([width('\\x', 0.5, 6), width('\\y', 0.5, 6), width('% c', 0.5, 2)]).toEqual([5.5, 6, 2]);
   // Sharing a size is no clash with the owner, nor with each other.
   expect(() => mountFeatures([some('a', 'x', 1), some('b', 'y', 2)], env)).toThrow(
     'which nobody owns',

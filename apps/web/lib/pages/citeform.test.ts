@@ -6,6 +6,7 @@ import {
   citeParts,
   drawableCites,
   noteText,
+  natbibForms,
 } from './citeform';
 
 // What pdflatex printed and pdf.js read for each citation of three small papers (CITE-AUX), and
@@ -269,5 +270,213 @@ describe('a citation drawn in the form proven citations of its command print', (
         odd,
       ).size,
     ).toBe(0);
+  });
+});
+
+// PRINTED-INLINE: the owner's paper cites with natbib's \citep, \citet and a style's \yrcite. A
+// citation of a command no proven citation showed (a \citet where the PDF proved only \citep's)
+// was drawn as its key until a build printed it where it stands. natbib's author-year commands
+// share marks, so a command can use another's marks where the PDF showed the ones it needs.
+describe("natbib's commands the PDF did not prove, by natbib's rules", () => {
+  const nat = (printed: [string, string][], aliases: Record<string, string> = {}) => {
+    const direct = forms(printed, NAT);
+    return new Map([...direct, ...natbibForms(direct, (cmd) => aliases[cmd] ?? cmd)]);
+  };
+
+  test('an observed pair and note establish the marks needed by other commands', () => {
+    const singleton: [string, string] = ['\\citep{knuth1984}', '(Knuth, 1984)'];
+    const f = nat([
+      singleton,
+      ['\\citep*{knuth1984,lamport1978}', '(Knuth, 1984; Lamport, 1978)'],
+      ['\\citep*[p.~2]{knuth1984}', '(Knuth, 1984, p. 2)'],
+    ]);
+    const drawn = (src: string) => citeByForm(src, f, NAT);
+    expect(drawn('\\citep{larson2014}')).toBe('(Larson et al., 2014)');
+    expect(drawn('\\citet{larson2014}')).toBe('Larson et al. (2014)');
+    expect(drawn('\\citet[p.~3]{larson2014}')).toBe('Larson et al. (2014, p. 3)');
+    expect(drawn('\\citet*{larson2014}')).toBe('Larson, Smith, and Jones (2014)');
+    expect(drawn('\\citeyearpar{larson2014}')).toBe('(2014)');
+    expect(drawn('\\citeyear{larson2014}')).toBe('2014');
+    expect(drawn('\\citeauthor{larson2014}')).toBe('Larson et al.');
+    expect(drawn('\\citealt{larson2014}')).toBe('Larson et al. 2014');
+    expect(drawn('\\citealp{larson2014}')).toBe('Larson et al., 2014');
+    // The inferred pair uses the between-key mark observed in the starred pair.
+    expect(drawn('\\citet{knuth1984,larson2014}')).toBe('Knuth (1984); Larson et al. (2014)');
+    expect(drawn('\\citeyearpar{knuth1984,larson2014}')).toBe('(1984; 2014)');
+    const bare = nat([singleton]);
+    for (const src of [
+      '\\citet[p.~3]{larson2014}',
+      '\\citet{knuth1984,larson2014}',
+      '\\citeyearpar{knuth1984,larson2014}',
+    ])
+      expect(citeByForm(src, bare, NAT), src).toBeUndefined();
+    // A command the PDF proved keeps its own form: a piece it never showed is not drawn.
+    expect(drawn('\\citep{knuth1984,larson2014}')).toBeUndefined();
+    expect(drawn('\\citep[see][]{larson2014}')).toBeUndefined();
+    // natbib's capitalised commands, and \cite (natbib's \citet, or the paper's own), are not.
+    expect(drawn('\\Citet{larson2014}')).toBeUndefined();
+    expect(drawn('\\cite{larson2014}')).toBeUndefined();
+  });
+
+  test("plainnat, as a build printed it: every \\citet from the \\citep's alone", () => {
+    const citeps = NAT_PRINTED.filter(([src]) => src.startsWith('\\citep'));
+    const f = nat(citeps);
+    for (const [src, printed] of NAT_PRINTED.filter(([src]) => src.startsWith('\\citet')))
+      expect(citeByForm(src, f, NAT), src).toBe(printed);
+  });
+
+  test('a textual singleton supplies the brackets, while parenthetical marks need their own sample', () => {
+    const textual: [string, string][] = [['\\citet{knuth1984}', 'Knuth [1984]']];
+    const two = '\\citep{knuth1984,larson2014}';
+    for (const sep of [', ', '; ']) {
+      const f = nat([
+        ...textual,
+        ['\\citep*{knuth1984,lamport1978}', `[Knuth, 1984${sep}Lamport, 1978]`],
+      ]);
+      expect(citeByForm(two, f, NAT)).toBe(`[Knuth, 1984${sep}Larson et al., 2014]`);
+    }
+    const bare = nat(textual);
+    expect(citeByForm('\\citep{larson2014}', bare, NAT)).toBeUndefined();
+    expect(citeByForm(two, bare, NAT)).toBeUndefined();
+    expect(citeByForm('\\citeyearpar{larson2014}', bare, NAT)).toBe('[2014]');
+    expect(citeByForm('\\citeyearpar{knuth1984,larson2014}', bare, NAT)).toBeUndefined();
+  });
+
+  test('a custom natbib post-note separator needs PDF evidence', () => {
+    const bare: [string, string][] = [
+      ['\\citep{knuth1984}', '(Knuth, 1984)'],
+      ['\\citet{knuth1984}', 'Knuth (1984)'],
+    ];
+    const textual = '\\citet*[p.~4]{larson2014}';
+    const parenthetical = '\\citep*[p.~4]{larson2014}';
+    const unknown = nat(bare);
+    expect(citeByForm(textual, unknown, NAT)).toBeUndefined();
+    expect(citeByForm(parenthetical, unknown, NAT)).toBeUndefined();
+    expect(citeByForm('\\citet*{larson2014}', unknown, NAT)).toBe(
+      'Larson, Smith, and Jones (2014)',
+    );
+    const observed = nat([...bare, ['\\citep[p.~3]{knuth1984}', '(Knuth, 1984: p. 3)']]);
+    expect(citeByForm(textual, observed, NAT)).toBe('Larson, Smith, and Jones (2014: p. 4)');
+    expect(citeByForm(parenthetical, observed, NAT)).toBe('(Larson, Smith, and Jones, 2014: p. 4)');
+    const conflicting = nat([
+      ...bare,
+      ['\\citep[p.~3]{knuth1984}', '(Knuth, 1984: p. 3)'],
+      ['\\citep[p.~4]{knuth1984}', '(Knuth, 1984, p. 4)'],
+    ]);
+    expect(citeByForm(textual, conflicting, NAT)).toBeUndefined();
+    expect(citeByForm('\\citet*{larson2014}', conflicting, NAT)).toBe(
+      'Larson, Smith, and Jones (2014)',
+    );
+  });
+
+  test('observed pre-note and author-year marks may be empty', () => {
+    const bare: [string, string] = ['\\citep*{knuth1984}', '(Knuth1984)'];
+    const query = '\\citep[see][]{larson2014}';
+    expect(citeByForm(query, nat([bare]), NAT)).toBeUndefined();
+    const observed = nat([bare, ['\\citep*[see][]{knuth1984}', '(seeKnuth1984)']]);
+    expect(citeByForm(query, observed, NAT)).toBe('(seeLarson et al.2014)');
+  });
+
+  test("a paper's macro for a natbib command shows its marks (\\yrcite for \\citeyearpar)", () => {
+    const printed: [string, string][] = [
+      ['\\citet{knuth1984}', 'Knuth (1984)'],
+      ['\\citep*{knuth1984}', '(Knuth, 1984)'],
+      ['\\yrcite{knuth1984,lamport1978}', '(1984 | 1978)'],
+    ];
+    const f = nat(printed, { yrcite: 'citeyearpar' });
+    expect(citeByForm('\\citep{larson2014}', f, NAT)).toBe('(Larson et al., 2014)');
+    expect(citeByForm('\\citeyearpar{larson2014}', f, NAT)).toBe('(2014)');
+    const two = '\\citep{knuth1984,larson2014}';
+    expect(citeByForm(two, f, NAT)).toBe('(Knuth, 1984 | Larson et al., 2014)');
+    // The unknown alias alone supplies neither evidence of the mode nor marks.
+    expect(nat([['\\yrcite{knuth1984}', '(1984)']]).has('citep')).toBe(false);
+    // An opaque year command cannot supply its separator. A textual pair still can.
+    expect(citeByForm(two, nat(printed), NAT)).toBeUndefined();
+    const textual: [string, string] = [
+      '\\citet{knuth1984,lamport1978}',
+      'Knuth (1984); Lamport (1978)',
+    ];
+    expect(citeByForm(two, nat([...printed, textual]), NAT)).toBe(
+      '(Knuth, 1984; Larson et al., 2014)',
+    );
+  });
+
+  test('a printed year in square brackets does not distinguish natbib citation modes', () => {
+    // Stock natbib prints [1984] in both modes; their .aux label records are identical.
+    const year: [string, string][] = [['\\citeyearpar{knuth1984}', '[1984]']];
+    const f = nat(year);
+    expect(citeByForm('\\citeyearpar{larson2014}', f, NAT)).toBe('[2014]');
+    expect(citeByForm('\\citep{larson2014}', f, NAT)).toBeUndefined();
+    const textual: [string, string] = ['\\citet{knuth1984}', 'Knuth [1984]'];
+    expect(citeByForm('\\citep{larson2014}', nat([...year, textual]), NAT)).toBeUndefined();
+    const proven = nat([...year, textual, ['\\citep*{knuth1984}', '[Knuth, 1984]']]);
+    expect(citeByForm('\\citep{larson2014}', proven, NAT)).toBe('[Larson et al., 2014]');
+  });
+
+  test('an inferred citation only uses an order that sorting would preserve', () => {
+    const printed: [string, string][] = [
+      ['\\citet{knuth1984}', 'Knuth (1984)'],
+      ['\\citep*{knuth1984,lamport1978}', '(Knuth, 1984; Lamport, 1978)'],
+    ];
+    const f = nat(printed);
+    expect(citeByForm('\\citep{larson2014,knuth1984}', f, NAT)).toBeUndefined();
+    expect(citeByForm('\\citep{knuth1984,larson2014}', f, NAT)).toBe(
+      '(Knuth, 1984; Larson et al., 2014)',
+    );
+    const unranked = { ...NAT, other: { number: 'other', year: '2025', short: 'Other' } };
+    expect(citeByForm('\\citep{knuth1984,other}', f, unranked)).toBeUndefined();
+    // A command the PDF proved keeping its keys in source order can still use that order.
+    const observed = nat([
+      ...printed,
+      ['\\citep{larson2014,knuth1984}', '(Larson et al., 2014; Knuth, 1984)'],
+    ]);
+    expect(citeByForm('\\citep{larson2014,lamport1978}', observed, NAT)).toBe(
+      '(Larson et al., 2014; Lamport, 1978)',
+    );
+  });
+
+  test('a natbib default cannot replace a conflicting observed base', () => {
+    const parenthetical: [string, string] = ['\\citep{knuth1984}', '(Knuth, 1984)'];
+    const slash: [string, string] = ['\\citet{knuth1984}', 'Knuth/1984'];
+    const ordinary: [string, string] = ['\\citet{lamport1978}', 'Lamport (1978)'];
+    const query = '\\citet{larson2014}';
+    for (const seen of [
+      [slash, ordinary],
+      [ordinary, slash],
+    ]) {
+      const f = nat([parenthetical, ...seen]);
+      expect(f.get('citet')?.base).toBe(false);
+      expect(citeByForm(query, f, NAT)).toBeUndefined();
+    }
+    expect(citeByForm(query, nat([parenthetical, slash]), NAT)).toBe('Larson et al./2014');
+    expect(citeByForm(query, nat([parenthetical]), NAT)).toBe('Larson et al. (2014)');
+  });
+
+  test('nothing by rule: labels, a proven number, no proven natbib citation, marks that disagree', () => {
+    const plain = forms(PLAIN_PRINTED, PLAIN);
+    expect(natbibForms(plain).size).toBe(0);
+    const none = (printed: [string, string][]) =>
+      citeByForm('\\citet{larson2014}', nat(printed), NAT);
+    // natbib's numbers: the .aux has the years and the authors, the PDF prints numbers.
+    expect(none([['\\citep{knuth1984}', '[1]']])).toBeUndefined();
+    expect(
+      none([
+        ['\\citep{knuth1984}', '[1]'],
+        ['\\citeyearpar{knuth1984}', '(1984)'],
+      ]),
+    ).toBeUndefined();
+    // Only commands that show no brackets.
+    expect(none([['\\citeauthor{knuth1984}', 'Knuth']])).toBeUndefined();
+    expect(none([])).toBeUndefined();
+    // Two proven commands in other brackets.
+    expect(
+      none([
+        ['\\citep{knuth1984}', '(Knuth, 1984)'],
+        ['\\citeyearpar{lamport1978}', '[1978]'],
+      ]),
+    ).toBeUndefined();
+    // Labels of another kind than natbib's.
+    const labels = natbibForms(forms([['\\citep{a}', '(Doe, 2020)']], { a: 'Doe, 2020' }));
+    expect(labels.has('citet')).toBe(false);
   });
 });

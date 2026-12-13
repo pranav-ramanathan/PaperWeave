@@ -234,7 +234,7 @@ test('a file read through another file the root reads opens with the whole paper
     'sections/detail.tex',
   ]);
   await expect(
-    page.getByRole('status').filter({ hasText: /^Pages shows this file alone/ }),
+    page.locator('.pages-note').filter({ hasText: /^Pages shows this file alone/ }),
   ).toHaveCount(0);
   await settledOn(page);
 

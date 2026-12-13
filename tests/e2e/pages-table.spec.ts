@@ -15,12 +15,12 @@ import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest } from './helpers';
+import { atRest, PAGES_SAID } from './helpers';
 import { GALLEY, lookHeldPaper, settledOn, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'article-basic');
 const BASIC = readFileSync(join(FIXTURE, 'main.tex'), 'utf8');
 const REFS = readFileSync(join(FIXTURE, 'refs.bib'), 'utf8');

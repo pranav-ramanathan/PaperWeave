@@ -1,0 +1,35 @@
+% A two-column conference style for tests/e2e/pages-printed.spec.ts, in our own words. It sets the
+% lengths of the two-column paper of the feel check (fixtures/pages-feel/twocol, ICML's lengths):
+% US letter, a text block of 6.75 by 9 inches in two columns 0.25 inch apart, Times at 10 points on
+% 12, no paragraph indent and 6 points between paragraphs. Citations are natbib's, author and year
+% in round brackets, and two commands are the paper's own shorthand for natbib's: \cite prints as
+% \citep, and \yearcite as \citeyearpar (a style may name its citations as it likes).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{printstyle}[2026/12/10 two-column style for the Pages printed-inline check]
+
+\RequirePackage{times}
+\RequirePackage{natbib}
+\RequirePackage{url}
+
+\oddsidemargin -0.23in
+\evensidemargin -0.23in
+\setlength\textheight{9.0in}
+\setlength\textwidth{6.75in}
+\setlength\columnsep{0.25in}
+\setlength\headheight{10pt}
+\setlength\headsep{10pt}
+\setlength\footskip{25pt}
+\addtolength{\topmargin}{-20pt}
+\addtolength{\topmargin}{-0.29in}
+
+\parindent 0pt
+\parskip 6pt
+
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-0.12in}{0.02in}%
+  {\large\bf\raggedright}}
+\makeatother
+
+\renewcommand{\cite}[1]{\citep{#1}}
+\newcommand{\yearcite}[1]{\citeyearpar{#1}}
+\setcitestyle{authoryear,round,citesep={;},aysep={,},yysep={;}}

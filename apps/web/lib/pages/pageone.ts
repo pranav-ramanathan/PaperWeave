@@ -8,7 +8,8 @@
 // - The abstract: its `\begin{abstract}` is the heading the build printed ("Abstract"); the
 //   paragraphs up to its `\end{abstract}` are set in the look's abstract style (P18).
 import { printsFootnoteText, quietOf } from '@paperweave/latex';
-import type { Node as PMNode } from '@tiptap/pm/model';
+import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import type { BlockRole, TextStyle } from './feature';
 
 /** Which blocks take no room, by what they are. */
@@ -34,10 +35,19 @@ const isEndAbstract = (node: PMNode) =>
 const FORMATTING =
   /^\s*\\(?:(?:begin|end)\s*\{(?:center|flushleft|flushright)\}|(?:smallskip|medskip|bigskip)(?:\{\})?)\s*(?:%[^\n]*)?$/;
 
-/** What a raw block is, if it is one of the blocks that print nothing. */
+/** What prints nothing at its source position. */
 export function unprintedOf(node: PMNode): Unprinted | null {
-  if (!raw(node)) return null;
   if (isFootnoteText(node)) return 'footnotetext';
+  if (node.type.name === 'paragraph') {
+    let hasNotice = false;
+    for (const child of node.children) {
+      if (child.isText && !child.text!.trim()) continue;
+      if (!isFootnoteText(child)) return null;
+      hasNotice = true;
+    }
+    return hasNotice ? 'footnotetext' : null;
+  }
+  if (!raw(node)) return null;
   if (FORMATTING.test(node.attrs.src)) return 'formatting';
   switch (node.attrs.label) {
     case 'preamble':
@@ -67,6 +77,17 @@ export const isInlineComment = (node: PMNode) =>
 export const isFootnoteText = (node: PMNode) =>
   (raw(node) || node.type.name === 'raw_inline') && printsFootnoteText(node.attrs.src ?? '');
 
+/** Whether an edit range includes a footnote with no visible mark in the text. */
+export function hasInlineNotice(doc: PMNode, from: number, to: number): boolean {
+  if (from === to) return false;
+  let found = false;
+  doc.nodesBetween(from, to, (node) => {
+    if (node.isInline && isFootnoteText(node)) found = true;
+    return !found;
+  });
+  return found;
+}
+
 /**
  * A command in a paragraph that TeX prints nothing for: `\label{…}` wherever it stands, and the
  * quiet ones that only change spacing or breaking (`\@`, `\/`, `\-`, `\noindent`,
@@ -81,6 +102,27 @@ export const printsNothing = (node: PMNode) => {
 
 export const hiddenInline = (node: PMNode) =>
   isInlineComment(node) || isFootnoteText(node) || printsNothing(node);
+
+/** The next text position in the body, past paragraphs that print nothing there. */
+export function findPrintedText(at: ResolvedPos, dir: 1 | -1): Selection | null {
+  let selection = Selection.findFrom(at, dir, true);
+  while (selection && unprintedOf(selection.$head.parent)) {
+    const head = selection.$head;
+    selection = Selection.findFrom(
+      head.doc.resolve(dir > 0 ? head.after() : head.before()),
+      dir,
+      true,
+    );
+  }
+  return selection;
+}
+
+/** If the body has only notices, leave a place to begin writing beside one. */
+export function textAtEdge(doc: PMNode, end = false): Selection | null {
+  const dir = end ? -1 : 1;
+  const at = doc.resolve(end ? doc.content.size : 0);
+  return findPrintedText(at, dir) ?? Selection.findFrom(at, dir, true);
+}
 
 /** The kinds that get a mark in the margin (the others have nothing to say). */
 export const marked = (k: Unprinted) =>
@@ -104,6 +146,7 @@ export function rolesOf(
     right: look.margin,
     indent: look.margin,
   };
+  const hasPrintedText = !!findPrintedText(doc.resolve(0), 1);
   // The abstract's text is styled only where it is closed: `\begin{abstract}` … `\end{abstract}`.
   let end = -1;
   doc.forEach((node, _, i) => {
@@ -116,7 +159,8 @@ export function rolesOf(
       // Leave the existing gap in the live flow until the surrounding lines can settle.
       const rows = /^\s*\\begin/.test(node.attrs.src) ? 2 : 1;
       roles.set(node, { kind: 'box', height: rows * lineH, blank: true });
-    } else if (unprinted) roles.set(node, { kind: 'unprinted' });
+    } else if (unprinted && (!node.isTextblock || hasPrintedText))
+      roles.set(node, { kind: 'unprinted' });
     else if (isBeginAbstract(node)) {
       roles.set(node, { kind: 'box', height: lineH });
       inside = end > i;

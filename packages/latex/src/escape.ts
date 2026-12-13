@@ -31,6 +31,16 @@ export const escape = (s: string) =>
     (c) => ESCAPE[c],
   );
 
+const TYPED: Record<string, string> = Object.fromEntries(
+  Object.entries(ESCAPE)
+    .filter(([, escaped]) => escaped !== '' && escaped !== ' ')
+    .map(([typed, escaped]) => [escaped, typed]),
+);
+
+/** Decode escaped typing without substituting the ligatures that Pages displays. */
+export const unescapeTyping = (s: string) =>
+  s.replace(/\\(?:[a-z]+(?:\{\d*\})?|.)|~/g, (word) => TYPED[word] ?? word);
+
 /**
  * Whether a comment is open at the end of `line`: a % that is not escaped and is not written
  * inside \verb, \lstinline, \mintinline, or the address of \url, \href, \nolinkurl or \path.

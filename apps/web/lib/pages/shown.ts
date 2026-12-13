@@ -12,7 +12,7 @@
 import type { Node as PMNode } from '@tiptap/pm/model';
 
 /** What the page shows for an inline atom, by its type and LaTeX; null where it is not words. */
-type Lookup = (type: string, src: string) => string | null;
+type Lookup = (type: string, src: string, node: PMNode) => string | null;
 
 let lookup: Lookup | null = null;
 
@@ -25,8 +25,8 @@ export function pageShows(f: Lookup): () => void {
 }
 
 /** What the page shows for an atom now, or null. */
-export const shownOnPage = (type: string, src: string): string | null =>
-  lookup?.(type, src) ?? null;
+export const shownOnPage = (type: string, src: string, node: PMNode): string | null =>
+  lookup?.(type, src, node) ?? null;
 
 /** One piece of a text block's text: a run of text, or an atom (one place) shown as `text`. */
 export type Piece = { text: string; atom: boolean };
@@ -89,7 +89,7 @@ export function piecesOf(block: PMNode): Piece[] {
     if (child.isText) out.push({ text: child.text ?? '', atom: false });
     else {
       const src = typeof child.attrs.src === 'string' ? child.attrs.src : '';
-      out.push({ text: shownOnPage(child.type.name, src) ?? '', atom: true });
+      out.push({ text: shownOnPage(child.type.name, src, child) ?? '', atom: true });
     }
   });
   return out;

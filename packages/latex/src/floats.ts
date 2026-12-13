@@ -197,9 +197,9 @@ export function argumentsOf(src: string, command: RegExp): Span[] {
   for (const m of text.matchAll(command)) {
     let at = m.index + m[0].length;
     if (out.length && m.index < out[out.length - 1].end) continue;
-    while (text[at] === ' ' || text[at] === '\n') at++;
+    while (text[at] === ' ' || text[at] === '\t' || text[at] === '\n') at++;
     if (text[at] === '[') at = closeOf(at, '[', ']');
-    while (text[at] === ' ' || text[at] === '\n') at++;
+    while (text[at] === ' ' || text[at] === '\t' || text[at] === '\n') at++;
     const close = at >= 0 && text[at] === '{' ? closeOf(at) : -1;
     if (close > 0) out.push(span(src, at + 1, close - 1));
   }

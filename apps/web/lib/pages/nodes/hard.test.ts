@@ -2,7 +2,8 @@
 // scrolls inside the editor's pane, not the window, so "near" has to reach past the pane's own
 // edges too, or a block just under the pane's bottom is never painted until it is scrolled to.
 import { afterEach, expect, test, vi } from 'vitest';
-import { fitRuns, fitWhenShown, NEAR_MARGIN, watchNear } from './hard';
+import type { Crops } from '../crops';
+import { drawHard, fitRuns, fitWhenShown, type HardProps, NEAR_MARGIN, watchNear } from './hard';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -124,4 +125,84 @@ test('a reference list is fitted when it is laid out, each time it is, until it 
   expect(run.style).toEqual({ top: '28px', transform: 'scaleX(1.25)' });
   stop();
   expect(observer.off).toBe(true);
+});
+
+test('a shorter crop keeps the previous drawing until its pixels are ready', async () => {
+  class Element {
+    children: Element[] = [];
+    parent?: Element;
+    style: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    width = 0;
+    height = 0;
+    setAttribute() {}
+    removeAttribute() {}
+    replaceChildren() {
+      this.children = [];
+    }
+    append(...children: Element[]) {
+      for (const child of children) child.parent = this;
+      this.children.push(...children);
+    }
+    remove() {
+      const parent = this.parent;
+      if (parent) parent.children = parent.children.filter((child) => child !== this);
+    }
+    getContext() {
+      return { drawImage() {} };
+    }
+  }
+  vi.stubGlobal('document', { createElement: () => new Element() });
+  vi.stubGlobal('window', { devicePixelRatio: 1 });
+  let paint = (_pixels: { width: number; height: number }) => {};
+  const crops = {
+    peek: (build: string) => (build === 'old' ? { width: 100, height: 30 } : undefined),
+    draw: () => new Promise((resolve) => (paint = resolve)),
+  } as unknown as Crops;
+  const rect = {
+    file: 'main.tex',
+    from: 0,
+    to: 10,
+    hash: 'h',
+    page: 1,
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 30,
+    env: 'figure',
+    n: 1,
+  };
+  const props: HardProps = {
+    build: 'old',
+    doc: Promise.resolve({}) as HardProps['doc'],
+    pieces: [rect],
+    hash: rect.hash,
+    source: 'Sample crop',
+    build_now: 'done',
+    logUrl: null,
+    pxPerPt: 1,
+    near: true,
+    env: rect.env,
+  };
+  const resized = vi.fn();
+  const figure = drawHard(crops, { ...props, onHeightChange: resized });
+  const body = (figure.el as unknown as Element).children[0]!;
+  expect(body.children.map((canvas) => [canvas.style.height, canvas.height])).toEqual([
+    ['30px', 30],
+  ]);
+  const previous = body.children[0];
+  figure.update({ ...props, build: 'new', pieces: [{ ...rect, h: 10 }], onHeightChange: resized });
+  expect(figure.height()).toBe(30);
+  expect(body.children[0]).toBe(previous);
+  expect(previous?.height).toBe(30);
+  expect(resized).not.toHaveBeenCalled();
+  paint({ width: 100, height: 10 });
+  await Promise.resolve();
+  expect(figure.ready()).toBe(true);
+  expect(figure.height()).toBe(10);
+  expect(resized).toHaveBeenCalledTimes(1);
+  expect(body.children.map((canvas) => [canvas.style.height, canvas.height])).toEqual([
+    ['10px', 10],
+  ]);
+  figure.destroy();
 });

@@ -4,19 +4,30 @@
 // reference of a block the map proves, and hands over what the build printed for each command
 // (printed.ts). Nothing is written, and nothing is asked of a build twice.
 //
-// What is handed over is merged with what the builds before it printed: a command written since
-// the last build keeps the print an earlier build gave it until a build has seen it. A later
-// build's word is better than an earlier one's. Citations, references and any other inline command
-// are read the same way (printed.ts); `runs` also says which of them the PDF set in a fixed-pitch
-// face.
+// A reference or other noncitation command keeps the print an earlier build gave it until a
+// build has seen it. Citations use the latest accepted build's print, labels and citation forms.
+// `runs` also says which commands the PDF set in a fixed-pitch face.
 //
 // CITE-AUX: the map carries the label the build's .aux gave each citation key (`cites`, made by
 // the worker, apps/workers linemap.ts), so that a citation in a paragraph the map cannot prove
-// is drawn as the build printed it too (printed.ts `citedByLabel`).
-import type { LineMap } from '@paperweave/latex';
+// is drawn as the build printed it too (printed.ts `printedReading`).
+//
+// PRINTED-INLINE: and `cite` says what any citation prints by the latest build's labels and the
+// forms its PDF proved (printed.ts `citeTyper`): also one written since that build, which was its
+// key, muted, until the next build had seen it.
+import { CITES, type LineMap } from '@paperweave/latex';
 import { pdfjsLoader } from './pdfdoc';
 import type { Here } from './carry';
-import { type LabelledMap, type PageText, pagesNeeded, printedRuns, type Run } from './printed';
+import { citationOf } from './nodes/macro';
+import {
+  type CitationBlock,
+  type CiteTyper,
+  type LabelledMap,
+  type PageText,
+  pagesNeeded,
+  printedReading,
+  type Run,
+} from './printed';
 import { againIn, type Heard, onBuilds, RETRY_MS } from './settle';
 
 /** How the feed meets the world: the network, the PDF and the clock, given so tests can drive them. */
@@ -90,6 +101,12 @@ export type PrintedFeed = {
   get(): ReadonlyMap<string, string>;
   /** The same, with whether the PDF set each in a fixed-pitch face. */
   runs(): ReadonlyMap<string, Run>;
+  /**
+   * What a citation prints by the latest build's labels and forms where they say (printed.ts
+   * `citeTyper`), whether or not a build has seen it; else undefined.
+   */
+  cite(src: string): string | undefined;
+  block(node: unknown): CitationBlock | undefined;
   stop(): void;
 };
 
@@ -105,6 +122,10 @@ export function printedFeed(
     file(): string | null;
     /** The file's LaTeX: its preamble says which citations may be drawn from the .aux. */
     paper?(): string;
+    /** The paper's definitions, by name: a macro may stand for a citation command. */
+    macros?(): Readonly<Record<string, string>> | undefined;
+    /** Names the same macro reader recognized but left out of expansion. */
+    opaqueMacros?(): ReadonlySet<string> | undefined;
     told(build: string, changed: boolean): void;
     /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
     builds?: (tell: (h: Heard | null) => void) => () => void;
@@ -112,7 +133,10 @@ export function printedFeed(
   deps: FeedDeps = browserFeedDeps(),
 ): PrintedFeed {
   let printed = new Map<string, Run>();
+  let citations = new Set<string>();
+  let typer: CiteTyper | null = null;
   let texts = new Map<string, string>();
+  let blocks = new Map<unknown, CitationBlock>();
   let h: Heard | null = null;
   let done: string | null = null;
   let asking: string | null = null;
@@ -120,16 +144,69 @@ export function printedFeed(
   let cancel: (() => void) | null = null;
   let stopped = false;
 
-  const finish = (build: string, got: Map<string, Run>) => {
+  /** Whether a citation in the text that no build printed is said otherwise by `a` than `b`. */
+  const typedOtherwise = (a: CiteTyper | null, b: CiteTyper | null, said: Map<string, Run>) =>
+    o.here().some((h) =>
+      h.pieces.some((p) => {
+        if (p.k !== 'atom' || (p.type !== 'cite' && p.type !== 'raw')) return false;
+        const src = h.text.slice(p.s, p.e);
+        return !said.has(src) && a?.(src) !== b?.(src);
+      }),
+    );
+
+  const finish = (
+    build: string,
+    reading?: ReturnType<typeof printedReading>,
+    macros?: Readonly<Record<string, string>>,
+  ) => {
     if (stopped) return;
     asking = null;
     done = build;
-    const next = new Map([...printed, ...got]);
+    const next = new Map(printed);
+    const nextTyper = reading ? reading.cite : typer;
+    const nextBlocks = reading ? (reading.blocks ?? new Map()) : blocks;
+    if (reading) {
+      // The same source spelling may print differently after a label or style change.
+      for (const src of citations) if (!reading.runs.has(src)) next.delete(src);
+      citations = new Set();
+      for (const [src, run] of reading.runs) {
+        next.set(src, run);
+        const name = /^\\([a-zA-Z]+)/.exec(src)?.[1];
+        if ((name && CITES.has(name)) || citationOf(src, macros)) citations.add(src);
+      }
+    }
     const same = (a: Run | undefined, b: Run) =>
       !!a && a.text === b.text && a.mono === b.mono && a.em === b.em;
+    let moved = nextBlocks.size !== blocks.size;
+    for (const [node, next] of nextBlocks) {
+      const was = blocks.get(node);
+      if (
+        was &&
+        was.width === next.width &&
+        was.ends.length === next.ends.length &&
+        was.ends.every(
+          (l, i) =>
+            l.to === next.ends[i].to &&
+            l.hyphen === next.ends[i].hyphen &&
+            l.citation === next.ends[i].citation,
+        ) &&
+        was.splits.size === next.splits.size &&
+        [...was.splits].every(([at, split]) => {
+          const now = next.splits.get(at);
+          return now?.head === split.head && now.tail === split.tail;
+        })
+      )
+        nextBlocks.set(node, was);
+      else moved = true;
+    }
     const changed =
-      next.size !== printed.size || [...next].some(([k, v]) => !same(printed.get(k), v));
+      next.size !== printed.size ||
+      moved ||
+      [...next].some(([k, v]) => !same(printed.get(k), v)) ||
+      (nextTyper !== typer && typedOtherwise(typer, nextTyper, next));
     printed = next;
+    blocks = nextBlocks;
+    typer = nextTyper;
     if (changed) texts = new Map([...next].map(([k, v]) => [k, v.text]));
     o.told(build, changed);
   };
@@ -137,6 +214,10 @@ export function printedFeed(
   const ask = (build: string) => {
     if (stopped || !h || asking !== build) return;
     const base = `${h.url}/${build}`;
+    const retry = () => {
+      if (stopped || asking !== build) return;
+      cancel = deps.later(() => ask(build), RETRY_MS * 4);
+    };
     const answered = async (res: { status: number; json(): Promise<unknown> }) => {
       if (stopped || asking !== build) return;
       // Not made yet: asked for again, as the settler asks for it (settle.ts `againIn`).
@@ -144,26 +225,34 @@ export function printedFeed(
         cancel = deps.later(() => ask(build), againIn(deps.now() - askedAt));
         return;
       }
-      const map = res.status === 200 ? await res.json().catch(() => null) : null;
+      // This build has no map to establish its citation labels or forms.
+      if (res.status === 404) return finish(build, { runs: new Map(), cite: null });
+      if (res.status >= 500) return retry();
+      let map: unknown = null;
+      if (res.status === 200) {
+        try {
+          map = await res.json();
+        } catch (error) {
+          if (error instanceof TypeError || error instanceof SyntaxError) return retry();
+        }
+      }
       if (stopped || asking !== build) return;
-      if (!valid(map)) return finish(build, new Map());
+      if (!valid(map)) return finish(build);
       const wanted = pagesNeeded(map, o.here(), o.file());
-      if (!wanted.size) return finish(build, new Map());
-      const pages = await deps.pages(`${base}/pdf`, wanted).catch(() => null);
+      const pages = wanted.size ? await deps.pages(`${base}/pdf`, wanted).catch(() => []) : [];
       if (stopped || asking !== build) return;
-      // The text blocks are read again: they are the ones the print is carried to.
-      finish(build, pages ? printedRuns(map, pages, o.here(), o.file(), o.paper?.()) : new Map());
+      const [paper, macros, opaque] = [o.paper?.(), o.macros?.() ?? {}, o.opaqueMacros?.()];
+      // Read the current blocks again after loading pages. A valid map also replaces citation
+      // evidence when the PDF has no readable citation.
+      finish(build, printedReading(map, pages, o.here(), o.file(), paper, macros, opaque), macros);
     };
     deps.fetch(`${base}/lines`).then(
       (res) =>
-        // Whatever goes wrong in reading it, the page keeps what it has: the keys stand in.
+        // If reading the map fails unexpectedly, the page keeps what it has.
         answered(res).catch(() => {
-          if (!stopped && asking === build) finish(build, new Map());
+          if (!stopped && asking === build) finish(build);
         }),
-      () => {
-        if (stopped || asking !== build) return;
-        cancel = deps.later(() => ask(build), RETRY_MS * 4);
-      },
+      retry,
     );
   };
 
@@ -182,6 +271,8 @@ export function printedFeed(
   return {
     get: () => texts,
     runs: () => printed,
+    cite: (src) => typer?.(src),
+    block: (node) => blocks.get(node),
     stop() {
       stopped = true;
       off();

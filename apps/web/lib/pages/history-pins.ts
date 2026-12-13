@@ -1,0 +1,73 @@
+import type { Node as PMNode } from '@tiptap/pm/model';
+import type { Mapping } from '@tiptap/pm/transform';
+import type { Pin } from './settle';
+
+export type DrawingPins = { pins: WeakMap<PMNode, Pin>; built: WeakSet<PMNode> };
+
+export function keepUnchangedPins(
+  { pins, built }: DrawingPins,
+  before: PMNode,
+  after: PMNode,
+  mapping: Mapping,
+) {
+  let kept = false;
+  before.descendants((node, pos) => {
+    if (!node.isBlock) return false;
+    const pinned = pins.has(node);
+    if (!pinned && !built.has(node)) return;
+    const start = mapping.mapResult(pos, 1);
+    const end = mapping.mapResult(pos + node.nodeSize, -1);
+    if (
+      start.deleted ||
+      end.deleted ||
+      end.pos - start.pos !== node.nodeSize ||
+      after.nodeAt(start.pos) !== node
+    ) {
+      pins.delete(node);
+      built.delete(node);
+    } else if (pinned) kept = true;
+  });
+  return kept;
+}
+
+type Snapshot = {
+  source: string;
+  doc: PMNode;
+  places: Map<number, { pin: Pin | undefined; built: boolean }>;
+};
+
+export function historyPins() {
+  const recent: Snapshot[] = [];
+  return {
+    remember(source: string, doc: PMNode, drawing: DrawingPins) {
+      const places: Snapshot['places'] = new Map();
+      let hasPins = false;
+      doc.descendants((node, pos) => {
+        const pin = drawing.pins.get(node);
+        const built = drawing.built.has(node);
+        if (pin) hasPins = true;
+        if (pin || built) places.set(pos, { pin, built });
+      });
+      if (!hasPins) return;
+      const i = recent.findIndex((entry) => entry.source === source);
+      if (i >= 0) recent.splice(i, 1);
+      recent.unshift({ source, doc, places });
+      if (recent.length > 3) recent.pop();
+    },
+    restore(source: string, doc: PMNode): DrawingPins | undefined {
+      const entry = recent.find((entry) => entry.source === source && entry.doc.eq(doc));
+      if (!entry) return;
+      const pins = new WeakMap<PMNode, Pin>();
+      const built = new WeakSet<PMNode>();
+      doc.descendants((node, pos) => {
+        const place = entry.places.get(pos);
+        if (place?.pin) pins.set(node, place.pin);
+        if (place?.built) built.add(node);
+      });
+      return { pins, built };
+    },
+    clear() {
+      recent.length = 0;
+    },
+  };
+}

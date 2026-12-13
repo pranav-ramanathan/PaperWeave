@@ -10,7 +10,7 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { person, run, signIn } from './helpers';
+import { openDetails, PAGES_DETAILS, person, run, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -323,8 +323,10 @@ test('what takes no room is still reached: its mark, Enter on it, Alt+M, and the
   await page.keyboard.press('Escape');
   await expect(page.locator(`${ROOT} .pg-note`)).toHaveCount(0);
 
-  // The strip above page one says how the paper is set up, and opens the setup.
-  const strip = page.getByRole('region', { name: 'Paper setup' });
+  // The strip says how the paper is set up, and opens the setup. It is in the page indicator's
+  // details, a click away, off the page (it was above page one).
+  await openDetails(page);
+  const strip = page.locator(PAGES_DETAILS).getByRole('region', { name: 'Paper setup' });
   await expect(strip).toContainText('article, 11pt');
   await strip.getByRole('button', { name: 'Edit setup' }).click();
   const setup = page.getByRole('textbox', { name: 'LaTeX of paper setup' });

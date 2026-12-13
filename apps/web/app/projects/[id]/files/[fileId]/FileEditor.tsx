@@ -439,6 +439,8 @@ export default function FileEditor(props: {
   sourceFirst: string | null;
   /** The paper's own macros, so that formulas written with them are drawn as formulas. */
   macros: Record<string, string>;
+  /** Known preamble definitions opaque to the simple macro reader. */
+  opaqueMacros: string[];
   /** Environments the paper declares with \\newtheorem: prose in the visual view. */
   prose: string[];
   /** The paper's macros that only print words (\\newcommand{\\sys}{PaperWeave}), and what each prints. */
@@ -452,6 +454,8 @@ export default function FileEditor(props: {
   const { projectId, fileId, canWrite, user, syncUrl, sourceOnly } = props;
   const host = useRef<HTMLDivElement>(null);
   const visualHost = useRef<HTMLDivElement>(null);
+  /** Where the page's bar goes in the toolbar's row: what Pages says, off the page (PagesView). */
+  const pagesSlot = useRef<HTMLSpanElement>(null);
   const live = useRef<{ view: EditorView; visual: Visual | null; undo: Y.UndoManager }>(null);
   // A paper Pages can't lay out well yet opens in Source, saying why, unless Pages was chosen for
   // this file by hand (below, once the browser's storage can be read).
@@ -605,6 +609,7 @@ export default function FileEditor(props: {
   );
   // The paper's macros as they were when the page was made. Not a reason to rebuild the editors.
   const macros = useRef(props.macros);
+  const opaqueMacros = useRef(props.opaqueMacros);
   // The same for the paper's own theorem environments: a \\newtheorem added since shows raw until reload.
   const prose = useRef(props.prose);
   // And the macros that print words: one defined since shows as a command until reload.
@@ -1817,6 +1822,7 @@ export default function FileEditor(props: {
         setPagesSource(source);
       });
     };
+    const opaque = new Set(opaqueMacros.current);
     if (visual)
       toPages({
         ytext: text,
@@ -1826,6 +1832,7 @@ export default function FileEditor(props: {
         run,
         held,
         macros: () => macros.current,
+        opaqueMacros: () => opaque,
         path: props.path,
         // The toolbar's shortcuts, pressed on the page.
         tool: (what, over, cancelled) => {
@@ -1998,7 +2005,7 @@ export default function FileEditor(props: {
         let anchor = visual.toSource(a, a === b ? -1 : 1);
         let head = visual.toSource(b, -1);
         // In Pages the caret is the page's own, already as places in the text.
-        const there = from === undefined ? pagesHandle.current.read() : null;
+        const there = from === undefined ? pagesHandle.current.read('source') : null;
         if (there) ({ anchor, head } = there);
         const end = view.state.doc.length;
         [anchor, head] = [Math.min(anchor, end), Math.min(head, end)];
@@ -2760,6 +2767,9 @@ export default function FileEditor(props: {
               shortcut={KEYS.showInPdf}
             />
           </span>
+          {/* What Pages says: one quiet indicator and the status beside it, with the details on a
+              click (PagesView puts its bar here). The page area shows only the page. */}
+          {pagesOn && mode === 'visual' && <span className="pages-slot" ref={pagesSlot} />}
           <Note store={notes} />
         </Toolbar>
       )}
@@ -2842,6 +2852,7 @@ export default function FileEditor(props: {
             handle={paperView.handle}
             projectId={projectId}
             path={path}
+            slot={pagesSlot}
           />
         )}
         <FormulaBox request={formula} macros={macros.current} onDone={() => setFormula(null)} />

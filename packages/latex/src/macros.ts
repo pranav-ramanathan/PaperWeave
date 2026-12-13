@@ -282,11 +282,27 @@ const usedArguments = (body: string) =>
  * and a name with `@`, which can not be typed in a document.
  */
 export function mathMacros(texts: Record<string, string>, root: string): Record<string, string> {
-  const out: Record<string, string> = {};
+  return macroRegistry(texts, root).macros;
+}
+
+export type MacroRegistry = {
+  macros: Record<string, string>;
+  /** Defined names that cannot be expanded by the simple macro reader. */
+  opaque: string[];
+};
+
+/** The same preamble definitions, retaining opaque names separately from renderer input. */
+export function macroRegistry(texts: Record<string, string>, root: string): MacroRegistry {
+  const macros: Record<string, string> = {};
+  const opaque: string[] = [];
   for (const [name, d] of inForce(texts, root)?.now ?? []) {
-    if (d.params < 0 || name.includes('@') || d.params > 9) continue;
-    out[name] =
+    if (name.includes('@')) continue;
+    if (d.params < 0 || d.params > 9) {
+      opaque.push(name);
+      continue;
+    }
+    macros[name] =
       d.params <= usedArguments(d.body) ? d.body : `\\@secondoftwo{#${d.params}}{${d.body}}`;
   }
-  return out;
+  return { macros, opaque };
 }

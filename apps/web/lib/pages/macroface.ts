@@ -38,6 +38,10 @@ const TEXT: Record<string, MacroFace> = {
   text: {},
 };
 
+/** The face a built-in text command sets before reading its argument. */
+export const textFace = (name: string): MacroFace | undefined =>
+  Object.hasOwn(TEXT, name) ? TEXT[name] : undefined;
+
 /** The declarations (`{\sffamily ..}`), and what each sets. */
 const DECLARED: Record<string, MacroFace> = {
   rmfamily: { family: 'serif' },
@@ -81,6 +85,7 @@ export function macroFace(
   tex: string,
   macros: Readonly<Record<string, string>> = {},
   depth = 0,
+  opaqueMacros?: ReadonlySet<string>,
 ): MacroFace | null {
   if (depth > DEPTH) return null;
   const t = tex.replace(NOTHING, '').trim();
@@ -96,23 +101,25 @@ export function macroFace(
       inner = inner.slice(m[0].length);
       m = /^\\([a-zA-Z]+)\s*/.exec(inner);
     }
-    const rest = macroFace(inner, macros, depth + 1);
+    const rest = macroFace(inner, macros, depth + 1, opaqueMacros);
     return rest && merge(face, rest);
   }
   if (!t.includes('\\')) return /[{}$^_&#%]/.test(t) ? null : {};
   const m = /^\\([a-zA-Z]+)\s*/.exec(t);
   if (!m) return null;
   const name = m[1]!;
+  const command = `\\${name}`;
+  if (opaqueMacros?.has(command)) return null;
   const after = t.slice(m[0].length);
-  const set = TEXT[name];
+  const body = macros[command];
+  const set = body === undefined ? textFace(name) : undefined;
   if (set) {
     if (!after.startsWith('{')) return null;
     const end = groupEnd(after, 0);
     if (end !== after.length) return null;
-    const inner = macroFace(after.slice(1, -1), macros, depth + 1);
+    const inner = macroFace(after.slice(1, -1), macros, depth + 1, opaqueMacros);
     return inner && merge(set, inner);
   }
-  const body = macros[`\\${name}`];
   if (body === undefined) return null;
   // A paper's macro, written alone with its arguments in braces: its body with them put in,
   // read the same way.
@@ -131,6 +138,7 @@ export function macroFace(
     body.replace(/#(\d)/g, (_, k: string) => args[Number(k) - 1] ?? ''),
     macros,
     depth + 1,
+    opaqueMacros,
   );
 }
 
@@ -167,8 +175,9 @@ export function faceClasses(face: MacroFace | null | undefined, caps = false): s
 export function commandFace(
   src: string,
   macros: Readonly<Record<string, string>> = {},
+  opaqueMacros?: ReadonlySet<string>,
 ): MacroFace | null | undefined {
   const name = /^\\([a-zA-Z]+)/.exec(src)?.[1];
-  if (!name || (!TEXT[name] && macros[`\\${name}`] === undefined)) return undefined;
-  return macroFace(src, macros);
+  if (!name || (!textFace(name) && macros[`\\${name}`] === undefined)) return undefined;
+  return macroFace(src, macros, 0, opaqueMacros);
 }

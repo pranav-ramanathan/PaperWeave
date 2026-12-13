@@ -22,11 +22,13 @@
 //   else (rows, pictures, displays), everything is where it was before the edit (nothing but the
 //   table's LaTeX changed), the table's picture and its "This did not compile" link are the
 //   reader's to click, and the status says the build failed and names no hidden line;
-// - the page's own check has run each time (`data-cover`: how many lines it found hidden, 0),
-//   and the status is not in the state that names a hidden line (`data-state="covered"`, red).
-//   That state is shown too: with the paragraph's box made a row too short from outside, the
-//   status names the row cut off, in red, until the box is the layout's again (the words and
-//   the cases are unit-tested: apps/web/lib/pages/covered.test.ts).
+// - the page's own check has run each time (`data-cover`: how many lines it found hidden, 0), and
+//   it names no hidden line (`data-hidden`). That it finds one is shown too: with the paragraph's
+//   box made a row too short from outside, the page names the row cut off, on its root, for
+//   tests, until the box is the layout's again (the words and the cases are unit-tested:
+//   apps/web/lib/pages/covered.test.ts). It is not said to the person: the status keeps its
+//   words, and nothing says to reload (the owner's decision of 9 December: notes leave the
+//   sheet). Before, the status named it in red and said to reload the page.
 //
 // And the invariant suite's first finding (INV-1, tests/e2e/pages-invariants.spec.ts): on its `top`
 // paper, "1 Introduction" and three paragraphs come before a `[t]` table, which TeX sets at the
@@ -56,7 +58,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
-import { atRest, choosePages, clickAfter, person, showSource, signIn } from './helpers';
+import { atRest, choosePages, clickAfter, PAGES_BAR, person, showSource, signIn } from './helpers';
 import {
   type Built,
   builds,
@@ -150,9 +152,9 @@ async function checked(page: Page, when: string) {
     'data-cover',
     '0',
   );
-  await expect(page.locator(STATUS), `${when}: no line is said to be hidden`).not.toHaveAttribute(
-    'data-state',
-    'covered',
+  await expect(page.locator(ROOT), `${when}: no line is named hidden`).not.toHaveAttribute(
+    'data-hidden',
+    /./,
   );
 }
 
@@ -250,8 +252,9 @@ test('a co-author’s change re-lays the paragraph with its word spaces, and the
 
   // The page's own check, shown to work: the paragraph's box is held a row shorter than its
   // text by a style rule of the test's (what the layout did before; laying the block out
-  // afresh does not help), so its last row is cut off. The status names that row, in red, and
-  // not as a part of "Approximate"; once the box is the layout's again, it says so no more.
+  // afresh does not help), so its last row is cut off. The page names that row on its root, for
+  // tests, and not as a part of "Approximate"; once the box is the layout's again, it names it
+  // no more. The status says what it said, and nobody is told to reload.
   // (A rule, not the element's own style: the editor puts back what is changed in its DOM.)
   await results.evaluate((p) => {
     const nth = [...p.parentElement!.children].indexOf(p) + 1;
@@ -264,15 +267,16 @@ test('a co-author’s change re-lays the paragraph with its word spaces, and the
     (window as unknown as { __short: CSSStyleSheet }).__short = sheet;
   });
   await a.mouse.wheel(0, 1);
-  await expect(a.locator(STATUS)).toHaveAttribute('data-state', 'covered', { timeout: 30_000 });
+  await expect(a.locator(ROOT)).toHaveAttribute('data-cover', '1', { timeout: 30_000 });
   // (By its first five words, as the page prints them: the paragraph's last row on this build.)
   const words = built.last.text.trim().split(/\s+/);
-  await expect(a.locator(STATUS)).toHaveText(
-    `A line is hidden on page ${built.last.sheet}: “${words.slice(0, 5).join(' ')}${words.length > 5 ? '…' : ''}”. Reload the page to see it.`,
+  await expect(a.locator(ROOT)).toHaveAttribute(
+    'data-hidden',
+    `A line is hidden on page ${built.last.sheet}: “${words.slice(0, 5).join(' ')}${words.length > 5 ? '…' : ''}”.`,
   );
-  await expect(a.locator(ROOT)).toHaveAttribute('data-cover', '1');
-  await expect(a.locator(STATUS)).toHaveCSS('color', 'rgb(138, 28, 28)');
-  await expect(a.locator(`${VIEW} .pg-which`)).toBeHidden();
+  await expect(a.locator(STATUS)).toHaveText(/^(Matches the PDF|Approximate: )/);
+  await expect(a.locator(STATUS)).toHaveCSS('color', calm);
+  await expect(a.locator(PAGES_BAR)).not.toContainText(/hidden|Reload/);
   await a.evaluate(() => {
     const { __short } = window as unknown as { __short: CSSStyleSheet };
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sh) => sh !== __short);

@@ -1,6 +1,12 @@
 // Commands that print nothing a reader would call a word: where a line may or must break, an
 // indentation taken away, a correction of spacing. In the visual view each is a small quiet
 // mark, and the grammar check reads it as nothing (a forced line break as a space).
+import { groupEnds } from './scan.ts';
+
+/** A source line with no ink of its own, including comments and commands that only move ink. */
+export const QUIET_LINE = new RegExp(
+  String.raw`^\s*(?:(?:\\(?:clearpage|cleardoublepage|newpage|pagebreak|FloatBarrier|centering|noindent|par|smallskip|medskip|bigskip)(?![a-zA-Z])|\\(?:label|vspace\*?)\{[^{}]*\}|\\(?:begin|end)\{(?:center|flushleft|flushright)\})\s*)*(?:%.*)?$`,
+);
 
 export type Quiet = {
   /** The one character shown for it. */
@@ -21,9 +27,18 @@ export const QUIET_BARE: ReadonlySet<string> = new Set([
   'newline',
 ]);
 
+const FOOTNOTE_TEXT = /^\\(?:footnotetext|printAffiliationsAndNotice)(?![a-zA-Z])/;
+const UNMARKED_FOOTNOTE =
+  /^\{\\let[ \t]*\\thefootnote[ \t]*(?:=[ \t]*)?\\relax[ \t]*\\footnotetext[ \t]*(?:\[[ \t]*[+-]?\d+[ \t]*\][ \t]*)?\{/;
+
 /** Commands that print footnote text without printing a mark at the source position. */
-export const printsFootnoteText = (src: string) =>
-  /^\\(?:footnotetext|printAffiliationsAndNotice)(?![a-zA-Z])/.test(src);
+export function printsFootnoteText(src: string): boolean {
+  if (FOOTNOTE_TEXT.test(src)) return true;
+  const notice = UNMARKED_FOOTNOTE.exec(src);
+  if (!notice || !src.endsWith('}}')) return false;
+  const end = groupEnds(src, { escapes: true, comments: true })(notice[0].length - 1);
+  return end === src.length - 1;
+}
 
 const BREAK =
   /^(?:\\\\\*?(?:\[[^\]\n]*\])?|\\newline(?:\{\})?|\\linebreak(?:\[[0-4]\])?(?:\{\})?)$/;

@@ -17,8 +17,10 @@
 // It runs after every change to what is drawn (features/settle.ts: a transaction of anyone's, a
 // build heard, the window scrolled), in every state of the build, once the keys have stopped and
 // no page is behind (`whenToRead`). A block found so is laid out afresh once; a row that stays
-// hidden is named by the status, in red, whatever else it would have said (honest.ts
-// `pageStatus`). Never counted as "Approximate".
+// hidden is named on the page's root for tests (`data-cover`, how many; `data-hidden`, the first by
+// its page and words), so that a test fails on it. It is not said to the person, and nobody is
+// told to reload: a hidden line is a fault for the tests to catch, not a state to explain (the
+// owner's decision of 9 December: notes leave the sheet). Never counted as "Approximate".
 //
 // `hiddenRows` is pure (numbers in, rows out); `measure` reads the screen for it.
 
@@ -96,21 +98,19 @@ export function rowWords(text: string, n = 5): string {
   return `“${words.slice(0, n).join(' ')}${words.length > n ? '…' : ''}”`;
 }
 
-/** A hidden row with the page it is on, for the status. */
+/** A hidden row with the page it is on. */
 export type Hidden = { page: number; text: string; pos: number };
 
 /**
- * What the status says of hidden rows: the first by its page and words, and how many more.
- * "A line is hidden on page 2: “largest for lung tumours, where…”. Reload the page to see it."
+ * What the page's root says of hidden rows (`data-hidden`): the first by its page and words, and
+ * how many. "A line is hidden on page 2: “largest for lung tumours, where…”."
  */
 export function hiddenWords(hidden: readonly Hidden[]): string {
   const first = hidden[0]!;
   const where = `on page ${first.page}: ${rowWords(first.text)}`;
-  const count =
-    hidden.length === 1
-      ? `A line is hidden ${where}`
-      : `${hidden.length} lines are hidden, the first ${where}`;
-  return `${count}. Reload the page to see ${hidden.length === 1 ? 'it' : 'them'}.`;
+  return hidden.length === 1
+    ? `A line is hidden ${where}.`
+    : `${hidden.length} lines are hidden, the first ${where}.`;
 }
 
 /**

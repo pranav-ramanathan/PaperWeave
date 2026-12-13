@@ -1,6 +1,7 @@
 // What a typed replacement would break once it is written into the source as LaTeX.
 import { commentOpen, escape } from './escape.ts';
 import { parse, textblocks, type Parsed } from './parse.ts';
+import { groupEnds } from './scan.ts';
 
 const HEAD = '\\begin{document}\n';
 const DOC = '\\begin{document}';
@@ -30,6 +31,16 @@ function scan(src: string): Found {
 }
 
 const open = (s: string) => commentOpen(s.slice(s.lastIndexOf('\n') + 1));
+
+const UNSAFE_ARGUMENT = /(?:^|[^\\])(?:\\\\)*(?:[%#]|\\(?:verb|lstinline)(?![A-Za-z@]))/;
+
+/** Verbatim and addresses can read fresh characters, but an enclosing argument has read them. */
+export function typedArgumentHazard(src: string, inArgument: boolean): boolean {
+  if (inArgument && UNSAFE_ARGUMENT.test(src)) return true;
+  if (!src.startsWith('\\href{')) return false;
+  const label = groupEnds(src, { escapes: false })('\\href'.length);
+  return label >= 0 && UNSAFE_ARGUMENT.test(src.slice(label));
+}
 
 /**
  * What accepting `replacement` for text[from, to) would break as LaTeX. Advisory and pure: a

@@ -17,6 +17,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { PagesFeature } from '../feature';
+import { hasInlineNotice } from '../pageone';
 
 const key = new PluginKey('pages-clipboard');
 
@@ -40,7 +41,9 @@ function printedAtom(view: EditorView, node: PMNode, pos: number): string {
   // A formula's printed text is its LaTeX (a drawn formula has no words of its own).
   if (node.type.name === 'math_inline') return src;
   const dom = view.nodeDOM(pos);
-  return dom instanceof HTMLElement ? (dom.textContent ?? src) : src;
+  return dom instanceof HTMLElement
+    ? (dom.getAttribute('data-citation-text') ?? dom.textContent ?? src)
+    : src;
 }
 
 /** The words of a stretch of the document as a reader sees them; blocks a blank line apart. */
@@ -127,8 +130,13 @@ export const clipboard: PagesFeature = {
       const latex = data.getData(LATEX_TYPE) || latexOfHtml(data.getData('text/html'));
       if (!latex || !pasteable(latex)) return false;
       readScreen(view);
+      const { state } = view;
+      if (hasInlineNotice(state.doc, state.selection.from, state.selection.to)) {
+        bridge.onReject();
+        return true;
+      }
       source.undo.stopCapturing();
-      const end = bridge.pasteSource(view.state, latex);
+      const end = bridge.pasteSource(state, latex);
       source.undo.stopCapturing();
       if (end === null) return false;
       // The caret just after what was put in: the editor follows the shared text at once.

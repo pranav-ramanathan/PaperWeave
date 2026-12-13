@@ -149,7 +149,10 @@ test('a column-head heading measures its title and the number the heading featur
     known: true,
     stale: false,
   });
-  const parts = mountFeatures([headings], { source: { ytext, path: 'main.tex' } } as FeatureEnv);
+  const parts = mountFeatures([headings], {
+    source: { ytext, path: 'main.tex' },
+    opts: { label: 'main.tex', editable: true, nonce: '' },
+  } as FeatureEnv);
   try {
     parts.begin.forEach((begin) => begin(doc));
     const nodes: (typeof doc)[] = [];

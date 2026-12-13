@@ -9,12 +9,11 @@
 // Where the number comes from, in this order:
 //
 // 1. The build's own, while it is the build of this very text: the number LaTeX gave the heading's
-//    `\label` (the .aux, `numbers().labels`). It is the only per-heading number a build gives the
-//    page (the line map has no headings, and the look keeps three samples per command), so a
-//    heading without a label has none from the build. The build is trusted only while the paper's
-//    sectioning is as it was when the build arrived (`structureOf`): add or remove a heading and
-//    every number is counted again at once.
+//    `\label` (the .aux, `numbers().labels`). A heading without a label has none from the build.
+//    The build's label is trusted only while the paper's sectioning is as it was when the build
+//    arrived (`structureOf`): add or remove a heading and every number is counted again at once.
 // 2. P19's count from the text as it is now (`provisional`): the numbers the next build gives.
+// The PDF look's samples say whether the style adds a period after either number.
 import type { Item, Numbered } from '../numbers';
 
 export type HeadingPiece = { readonly kind: 'heading' };
@@ -38,6 +37,13 @@ const DRAWN = new Set(['section', 'subsection', 'subsubsection']);
  * `\thesection\quad` (`\@seccntformat`), and a `\quad` is one em.
  */
 export const GAP_EM = 1;
+
+/** Printed prefixes sampled by the look for each sectioning command. */
+export type HeadingSamples = Partial<Record<string, { numberSample: readonly string[] }>>;
+
+/** A terminal period is part of the printed style where every sample has it. */
+export const printedNumberSuffix = (samples?: readonly string[]) =>
+  samples?.length && samples.every((sample) => sample.endsWith('.')) ? '.' : '';
 
 /** What the build gave: the number of each label. */
 export type Built = { labels: Record<string, { number: string }> };
@@ -95,17 +101,28 @@ export function arrivals<N extends object, T extends object>() {
  * The number to draw for each sectioning command, in the order of the text. `built` is the build
  * of this text, or null where there is none or it is of other text (then every number is counted).
  */
-export function headingNumbers(numbered: Numbered, built: Built | null): HeadingNumber[] {
+export function headingNumbers(
+  numbered: Numbered,
+  built: Built | null,
+  look?: HeadingSamples,
+): HeadingNumber[] {
   const article = numbered.documentClass === 'article';
   return sectionsOf(numbered).map((item) => {
     const level = LEVEL[item.counter] ?? 0;
     if (!article || !DRAWN.has(item.counter) || item.number === null)
       return { level, number: null, from: 'count' };
+    let given: string | undefined;
     for (const key of item.labels) {
-      const given = built?.labels[key]?.number;
-      if (given) return { level, number: given, from: 'build' };
+      given = built?.labels[key]?.number;
+      if (given) break;
     }
-    return { level, number: item.number, from: 'count' };
+    const number = given || item.number;
+    const suffix = printedNumberSuffix(look?.[item.counter]?.numberSample);
+    return {
+      level,
+      number: number && !number.endsWith(suffix) ? number + suffix : number,
+      from: given ? 'build' : 'count',
+    };
   });
 }
 

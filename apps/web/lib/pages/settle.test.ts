@@ -3,24 +3,27 @@
 // keys and edits can arrive, with what the status then says (honest.ts; its own cases are in
 // honest.test.ts).
 import { schema } from '@paperweave/bridge';
-import { blockHash, lineMap, parse, parseSyncTeX } from '@paperweave/latex';
+import { blockHash, lineMap, parse, parsePrelude, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { replica } from '../../../../packages/bridge/src/harness';
+import { looks } from '../../../../packages/layout/src/fixtures';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
+import { type FeatureEnv, mountFeatures } from './feature';
 import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
 import {
   ATOM,
   drawnWidth,
   FIT,
-  LAST_SHRINK,
   type Line,
   type Measure,
   type Para,
   type Setting,
+  widthOf,
 } from './lines';
 import {
   type Heard,
@@ -35,6 +38,9 @@ import {
   tooWide,
   untilMade,
 } from './settle';
+import { ARTICLE, frameFromLook } from './sheets';
+import { partOf, typingOf } from './view';
+import { pageShows } from './shown';
 
 // ---------------------------------------------------------------- A build, typeset by hand
 // As linemap.test.ts does it: each line a line box, each word a text item and an `x` record
@@ -290,10 +296,14 @@ describe('pinnedLines', () => {
     expect(gapOf(fits[0])).toBeLessThan(2.01);
     expect(widthDrawn(p, fits[0])).toBeCloseTo(208 - 0.02, 6);
     expect(tooWide(p, fits, at(208))).toBe(false);
-    // 1 px less room: fitted by all it may be, it is still 0.7 px wider than the column.
-    const over = pinnedLines(p, ends, at(207), measure)!;
-    expect(widthDrawn(p, over[0])).toBeCloseTo(207.7, 6);
-    expect(tooWide(p, over, at(207))).toBe(true);
+    // The tighter columns retain the same fit limits even when the line exceeds their room.
+    for (const width of [207, 205]) {
+      const over = pinnedLines(p, ends, at(width), measure)!;
+      expect(gapOf(over[0])).toBeCloseTo(2, 9);
+      expect(over[0].fit).toBe(1 - FIT);
+      expect(widthDrawn(p, over[0])).toBeCloseTo(207.7, 6);
+      expect(tooWide(p, over, at(width))).toBe(true);
+    }
     // The first line's room is less its indent; the last line too may be too wide.
     expect(tooWide(p, fits, { ...at(208), indent: 14 })).toBe(true);
     const last = pinnedLines(p, [], at(200), measure)!;
@@ -301,30 +311,291 @@ describe('pinnedLines', () => {
     expect(tooWide(p, last, at(260))).toBe(false);
   });
 
-  test('a line kept on TeX’s lines though too wide: its letters at their least, then its spaces down to a quarter of the face’s, so that it ends at its room (line-fit)', () => {
-    // At 207 px (above), fitted as TeX lets it, the line is 0.7 px too wide. A block the page
-    // keeps on TeX's lines even so (view.ts: an atom of it is drawn otherwise than the PDF printed
-    // it, or a formula of it is open in its field) ran past its column by that much, and its last
-    // words were not seen (pages-faces.spec.ts). Its spaces go on giving, as far as the page ever
-    // let them (`LAST_SHRINK`), its letters at their least.
-    const p = para('aaaaaaaaaaaaa bbbbbbbbbbbbb cccc dd');
-    const ends = [{ to: 33, hyphen: false }];
-    const at = (width: number) => ({ ...set, width, indent: 0 });
-    const [line] = pinnedLines(p, ends, at(207), measure, LAST_SHRINK)!;
-    expect(line.fit).toBe(1 - FIT);
-    expect(gapOf(line)).toBeLessThan(2);
-    expect(gapOf(line)).toBeGreaterThan(0.75);
-    expect(widthDrawn(p, line)).toBeCloseTo(207 - 0.02, 6);
-    expect(tooWide(p, [line], at(207))).toBe(false);
-    // A quarter of a space is the least: 0.97 * 210 + 2 * 0.75 = 205.2 px, too wide for 205.
-    const [over] = pinnedLines(p, ends, at(205), measure, LAST_SHRINK)!;
-    expect(gapOf(over)).toBeCloseTo(0.75, 9);
-    expect(tooWide(p, [over], at(205))).toBe(true);
-    // A line that fits as TeX lets it is fitted as before.
-    expect(pinnedLines(p, ends, at(208), measure, LAST_SHRINK)).toEqual(
-      pinnedLines(p, ends, at(208), measure),
-    );
+  function pinnedPart(node: PMNode, end: number, atomWidth: number) {
+    const parts = mountFeatures([], {} as FeatureEnv);
+    parts.inlineWidth.set('math_inline', () => atomWidth);
+    const ctx: Parameters<typeof partOf>[3] = {
+      f: ARTICLE,
+      measure: Object.assign(measure.bind(null), { ascent: () => 0, clear: () => {} }),
+      fonts: { of: () => 'f', atom: 'f', size: () => 10, families: new Set(), baseline: () => 0 },
+      version: 0,
+      mathsVersion: 0,
+      texts: new WeakMap(),
+      rows: new WeakMap(),
+      units: new WeakMap(),
+      ids: new WeakMap(),
+      next: 0,
+      held: new Set(),
+      policy: 'first-fit',
+      frozen: null,
+      pins: new WeakMap([[node, { build: 'build', ends: [{ to: end, hyphen: false }] }]]),
+      built: new WeakSet([node]),
+      moved: new Set(),
+      parts,
+      wide: new WeakSet(),
+      loose: new WeakSet(),
+      charW: new Map(),
+      boxH: new WeakMap(),
+      sizes: 0,
+      settled: new WeakMap(),
+      provedLines: new WeakMap(),
+      carried: null,
+      boxAt: new WeakMap(),
+    };
+    const at = (width: number) => partOf(node, 1, { ...set, width, indent: 0 }, ctx, null, null);
+    return { ctx, at };
+  }
+
+  test('the view uses the paper’s hyphenation penalty before the next build', () => {
+    const text = 'a hyphenation is real';
+    const node = schema.nodes.paragraph.create(null, schema.text(text));
+    const linesAt = (tex: ReturnType<typeof parsePrelude> | null) => {
+      const look = { ...looks['article-basic'].look, tex };
+      const { ctx, at } = pinnedPart(node, 0, 0);
+      ctx.f = frameFromLook({ look });
+      ctx.policy = 'tex';
+      ctx.pins.delete(node);
+      return at(measure('a hyphen-', 'f')).lines.map((line) => [line.to, line.hyphen]);
+    };
+    expect(linesAt(null)).toEqual([
+      [8, true],
+      [17, false],
+      [text.length, false],
+    ]);
+    expect(linesAt(parsePrelude('PWLOOK1|hyphenpenalty=10000|PWEND'))).toEqual([
+      [2, false],
+      [14, false],
+      [text.length, false],
+    ]);
   });
+
+  test('the view passes the part width and text scale when measuring a citation', () => {
+    const cite = schema.nodes.cite.create({ src: '\\cite{work}' });
+    const node = schema.nodes.paragraph.create(null, [schema.text('Earlier work '), cite]);
+    const { ctx } = pinnedPart(node, 1, 0);
+    ctx.pins.delete(node);
+    ctx.fonts.size = (tag) => (tag === 'abstract' ? 7.5 : 10);
+    const size = vi.fn(() => 9);
+    ctx.parts.inlineWidth.set('cite', size);
+    partOf(node, 1, { ...set, width: 279 }, ctx, null, null, 'abstract');
+    ctx.pins.set(node, {
+      build: 'prior two-column build',
+      ends: [],
+      lines: [{ page: 1, x: 55, y: 80, width: 234 }],
+    });
+    partOf(node, 1, { ...set, width: 648 }, ctx, null, null);
+    expect(size.mock.calls).toEqual([
+      [cite, 0.75, 279],
+      [cite, 1, 648],
+    ]);
+  });
+
+  test('the view keeps a proven citation continuation and the unchanged lines on Enter', () => {
+    const label = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+    const cite = schema.nodes.cite.create({ src: '\\cite{work}' });
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('Earlier work '),
+      cite,
+      schema.text(', done. Here is more.'),
+    ]);
+    const { ctx } = pinnedPart(node, 1, 0);
+    ctx.pins.delete(node);
+    ctx.parts.inlineWidth.set('cite', () => measure(label.text, 'f'));
+    const offset = 'Earlier work '.length;
+    const stop = 'Earlier work \ufffc, done. '.length;
+    ctx.parts.citationBlock.push((part) =>
+      part === node
+        ? {
+            ends: [
+              { to: offset, hyphen: false, citation: true },
+              { to: stop, hyphen: false },
+            ],
+            splits: new Map([[offset, label]]),
+          }
+        : undefined,
+    );
+    const settings = { ...set, width: 140, justify: false };
+    let visible = label.text;
+    const off = pageShows(() => visible);
+    try {
+      const initial = partOf(node, 1, settings, ctx, null, null);
+      expect(initial.lines.map((line) => [line.to, line.citation?.head])).toEqual([
+        [offset, '(Smith'],
+        [stop, undefined],
+        [node.content.size, undefined],
+      ]);
+      expect(initial.lines[0].natural).toBe(measure('Earlier work ' + label.head, 'f'));
+      expect(initial.lines[1].natural).toBe(measure(label.tail + ', done.', 'f'));
+      const left = node.cut(0, stop - 1);
+      const split = partOf(left, 1, settings, ctx, null, null, 'p', () => true, undefined, {
+        ...initial,
+        row: 0,
+      });
+      expect(split.lines.map((line) => [line.to, line.citation?.head])).toEqual([
+        [offset, '(Smith'],
+        [stop - 1, undefined],
+      ]);
+      visible = '(Jones and Brown)';
+      expect(partOf(node, 1, settings, ctx, null, null).lines.some((line) => line.citation)).toBe(
+        false,
+      );
+    } finally {
+      off();
+    }
+  });
+
+  test.each(['tex', 'first-fit'] as const)(
+    '%s keeps the citation head on its original row when typing after the tail',
+    (policy) => {
+      const lead = 'The measurements in this paper follow earlier work ';
+      const command = '\\citep{marlow2019}';
+      const label = { text: '(Marlow and Quist, 2019)', head: '(Marlow', tail: 'and Quist, 2019)' };
+      const following = ', which compared drawn lines with the lines ';
+      const source = lead + command + following + 'of the printed file, one page at a time.';
+      const editor = replica(source);
+      const paragraph = editor.state.doc.child(0);
+      const offset = lead.length;
+      const { ctx } = pinnedPart(paragraph, 0, 0);
+      ctx.policy = policy;
+      ctx.pins.delete(paragraph);
+      ctx.parts.inlineWidth.set('cite', () => measure(label.text, 'f'));
+      ctx.parts.citationBlock.push((part) =>
+        part === paragraph
+          ? {
+              ends: [
+                { to: offset, hyphen: false, citation: true },
+                { to: offset + 1 + following.length, hyphen: false },
+              ],
+              splits: new Map([[offset, label]]),
+            }
+          : undefined,
+      );
+      const settings = { ...set, width: 400, indent: 0 };
+      let printed = label.text;
+      const off = pageShows(() => printed);
+      try {
+        const before = partOf(paragraph, 1, settings, ctx, null, null);
+        const [head] = before.lines;
+        expect(head.citation?.head).toBe(label.head);
+        editor.select(1 + offset + 1);
+
+        let typed = '';
+        const type = (key: string) => {
+          const old = editor.state;
+          const tr = old.tr.insertText(key);
+          expect(editor.dispatch(tr)).toBe(true);
+          const typing = typingOf(old, editor.state, ctx.texts, tr.mapping);
+          return partOf(editor.state.selection.$head.parent, 1, settings, ctx, null, typing);
+        };
+        for (const key of ' too') {
+          const layout = type(key);
+          typed += key;
+          expect(editor.src).toBe(source.replace(command, command + typed));
+          expect(layout.lines[0]).toBe(head);
+          expect(layout.pinned).toBe(false);
+          expect(tooWide(layout.para, layout.lines, settings)).toBe(false);
+          const tail = layout.lines[1];
+          expect(tail.from).toBe(offset);
+          expect(layout.para.text[tail.from]).toBe(ATOM);
+          const rest = widthOf(layout.para, tail.from + 1, tail.to - tail.trail, measure);
+          expect(tail.natural).toBe(rest + measure(label.tail, 'f'));
+        }
+
+        printed = '(Marlow and Quist, 2023)';
+        expect(type('!').lines.some((line) => line.citation)).toBe(false);
+      } finally {
+        off();
+      }
+    },
+  );
+
+  test('the view keeps the normal word-space floor on a pinned line with an open field', () => {
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('aaaaa '),
+      schema.nodes.math_inline.create({ src: '$x$' }),
+      schema.text(' bbbbb rest'),
+    ]);
+    const end = node.content.size - 'rest'.length;
+    const { ctx, at } = pinnedPart(node, end, 128);
+    ctx.opened = () => true;
+    // At 198 px the removed retry placed the line inside its column with spaces near 1 px.
+    for (const width of [198, 196]) {
+      const part = at(width);
+      const [line] = part.lines;
+      expect(part.pinned).toBe(true);
+      expect(line.to).toBe(end);
+      expect(line.fit).toBe(1 - FIT);
+      expect(gapOf(line)).toBeCloseTo(2, 9);
+      expect(drawnWidth(part.para, line)).toBeCloseTo(199.9, 6);
+      expect(part.over).toBe(true);
+    }
+    const fits = at(200);
+    expect(fits.pinned).toBe(true);
+    expect(gapOf(fits.lines[0])).toBeGreaterThanOrEqual(2);
+    expect(fits.over).toBe(false);
+
+    ctx.opened = () => false;
+    expect(at(198)).toMatchObject({ pinned: false, wide: true, over: false });
+  });
+
+  test('the view breaks an overfull pin for a closed pending command when its line can break', () => {
+    const atom = schema.nodes.math_inline.create({ src: '$x$' });
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('aa aa '),
+      atom,
+      schema.text(' bb bbbb rest'),
+    ]);
+    const end = node.content.size - 'rest'.length;
+    const { ctx, at } = pinnedPart(node, end, 126);
+    ctx.policy = 'tex';
+    ctx.parts.unlike.push(() => 'waiting for the printed command');
+    ctx.opened = () => true;
+    const held = at(198);
+    expect(held).toMatchObject({ pinned: true, over: true });
+    expect(held.lines[0].to).toBe(end);
+    expect(drawnWidth(held.para, held.lines[0])).toBeCloseTo(201.9, 6);
+
+    ctx.opened = () => false;
+    ctx.texts.delete(node);
+    const broken = at(198);
+    expect(broken).toMatchObject({ pinned: false, wide: true, over: false });
+    expect(broken.lines[0].to).not.toBe(end);
+    expect(tooWide(broken.para, broken.lines, { ...set, width: 198, indent: 0 })).toBe(false);
+
+    const alone = schema.nodes.paragraph.create(null, [atom, schema.text(' rest')]);
+    const unbreakable = pinnedPart(alone, 2, 220);
+    unbreakable.ctx.parts.unlike.push(() => 'waiting for the printed command');
+    const retained = unbreakable.at(198);
+    expect(retained).toMatchObject({ pinned: true, wide: false, over: true });
+    expect(retained.lines[0].to).toBe(2);
+  });
+
+  test.each([
+    { suffix: 'tail words fit exactly.', last: 'tail words fit exactly.', count: 3 },
+    { suffix: 'tail words.', last: 'bbbb rest tail words.', count: 2 },
+  ])(
+    'an overfull pin keeps the fitting final row if it can rebreak into $count rows',
+    ({ suffix, last, count }) => {
+      const atom = schema.nodes.math_inline.create({ src: '$x$' });
+      const node = schema.nodes.paragraph.create(null, [
+        schema.text('aa aa '),
+        atom,
+        schema.text(` bb bbbb rest ${suffix}`),
+      ]);
+      const end = node.content.size - suffix.length;
+      const { ctx, at } = pinnedPart(node, end, 126);
+      ctx.policy = 'tex';
+      ctx.parts.unlike.push(() => 'waiting for the printed command');
+      const part = at(198);
+      expect(part).toMatchObject({ pinned: false, wide: true, over: false });
+      const rows = part.lines.map((line) => part.para.text.slice(line.from, line.to));
+      expect(rows).toHaveLength(count);
+      expect(rows.join('')).toBe(part.para.text);
+      expect(rows.at(-1)).toBe(last);
+      expect(part.lines[0].to).toBeLessThan(end);
+      expect(tooWide(part.para, part.lines, { ...set, width: 198, indent: 0 })).toBe(false);
+    },
+  );
 
   test("a loose TeX line: word spaces at most twice the face's, letters at most 3% larger (line-fit)", () => {
     // "aa bb" is 31 px with one gap; justified to 59.98 px its space would be 32 px, ten times
