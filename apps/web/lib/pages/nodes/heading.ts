@@ -33,13 +33,25 @@ const LEVEL: Record<string, number> = {
 const DRAWN = new Set(['section', 'subsection', 'subsubsection']);
 
 /**
- * The room after the number, in ems of the heading's own face: `article` sets
- * `\thesection\quad` (`\@seccntformat`), and a `\quad` is one em.
+ * The room after the number, in ems of the heading's own face, where the look did not measure it:
+ * `article` sets `\thesection\quad` (`\@seccntformat`), and a `\quad` is one em.
  */
 export const GAP_EM = 1;
 
-/** Printed prefixes sampled by the look for each sectioning command. */
-export type HeadingSamples = Partial<Record<string, { numberSample: readonly string[] }>>;
+/**
+ * Printed prefixes sampled by the look for each sectioning command, and the room the PDF left
+ * after the number (PDF points; null where no heading of the command showed it).
+ */
+export type HeadingSamples = Partial<
+  Record<string, { numberSample: readonly string[]; numberGap?: number | null }>
+>;
+
+/** The command each drawn level is made by. */
+const COMMAND: Record<number, string> = { 1: 'section', 2: 'subsection', 3: 'subsubsection' };
+
+/** The room after a level's number as the PDF printed it, in points; null where it did not say. */
+export const numberGapOf = (look: HeadingSamples | undefined, level: number): number | null =>
+  look?.[COMMAND[level]]?.numberGap ?? null;
 
 /** A terminal period is part of the printed style where every sample has it. */
 export const printedNumberSuffix = (samples?: readonly string[]) =>

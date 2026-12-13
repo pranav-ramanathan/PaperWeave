@@ -489,6 +489,94 @@ function abstractInput(items = [ABSTRACT_TITLE, ...ABSTRACT_PROSE]): LookInput {
   };
 }
 
+describe('headings in small capitals, and the space after their number', () => {
+  const at = (
+    str: string,
+    x: number,
+    y: number,
+    w: number,
+    size: number,
+    font = 'f',
+  ): LookItem => ({
+    str,
+    x,
+    y,
+    w,
+    size,
+    font,
+  });
+  /** A column of body text with the heading's items among its lines. */
+  const withHeading = (items: LookItem[], title: string, fonts = FONTS): PaperLook =>
+    learnLook({
+      pages: [
+        {
+          ...page([[72, 540]]),
+          items: [...page([[72, 540]]).items, ...items],
+        },
+      ],
+      fonts,
+      prelude: prelude(72, 468),
+      headings: [{ cmd: 'subsubsection', title }],
+    });
+
+  test("capitals at two sizes: the heading is small capitals, set at the capitals' size", () => {
+    // 2.3.1. SELF-CITATIONS in Times: S and C at 10 pt, the rest at 8 pt, the 8 pt runs the
+    // longest, and no two capitals stand together in an item of the nominal size.
+    const look = withHeading(
+      [
+        at('2.3.1.', 72, 574, 26, 10),
+        at('S', 101, 574, 6.5, 10),
+        at('ELF-', 107.5, 574, 20, 8),
+        at('C', 127.5, 574, 6.5, 10),
+        at('ITATIONS', 134, 574, 40, 8),
+      ],
+      'Self-Citations',
+    );
+    expect(look.headings.subsubsection).toMatchObject({
+      found: 1,
+      smallCaps: true,
+      size: 10,
+      numberGap: 3,
+    });
+  });
+
+  test('capitals in one size, or a mixed-case title: not small capitals', () => {
+    const caps = withHeading(
+      [at('2.3.1.', 72, 574, 26, 10), at('SELF-CITATIONS', 101, 574, 80, 10)],
+      'Self-Citations',
+    );
+    expect(caps.headings.subsubsection).toMatchObject({ smallCaps: false, caps: true, size: 10 });
+    const mixed = withHeading(
+      [at('2.3.1.', 72, 574, 26, 10), at('Self-Citations', 101, 574, 70, 10)],
+      'Self-Citations',
+    );
+    expect(mixed.headings.subsubsection).toMatchObject({ smallCaps: false, size: 10 });
+  });
+
+  test('a small-capital font says so, though its letters are all of one size', () => {
+    const fonts = {
+      ...FONTS,
+      c: { ...FONTS.f, name: 'CMCSC10' },
+    };
+    const look = withHeading(
+      [at('2.3.1.', 72, 574, 26, 10), at('Self-Citations', 101, 574, 80, 10, 'c')],
+      'Self-Citations',
+      fonts,
+    );
+    expect(look.headings.subsubsection).toMatchObject({ smallCaps: true, size: 10 });
+  });
+
+  test('the gap after the number is read from the print; where the number is not an item, it is null', () => {
+    const apart = withHeading(
+      [at('2.3', 72, 574, 14, 10), at('Method', 91, 574, 30, 10)],
+      'Method',
+    );
+    expect(apart.headings.subsubsection?.numberGap).toBe(5);
+    const joined = withHeading([at('2.3 Method', 72, 574, 49, 10)], 'Method');
+    expect(joined.headings.subsubsection?.numberGap).toBeNull();
+  });
+});
+
 describe('the traps', () => {
   test('a centered two-column abstract keeps separate PDF title and body typography', () => {
     const title = ABSTRACT_TITLE;
@@ -631,6 +719,8 @@ describe("the look's version", () => {
     4: 'd74c1ccbdf570f88942c6fadf0586e5bc6e3a833e860988b8798f95c95031386',
     // The centered abstract's heading has its own size and baseline pitch.
     5: '5c43d45a07f60f623b0ee4634d35ea5d3297c28261c105f3ead17311c7e77762',
+    // Headings in small capitals take the nominal size and a printed number gap is measured.
+    6: 'bdbf5abfc63dcff6155188a40b2f8fbe5c9d24f2a52707150ec711e71e71af7a',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {

@@ -22,8 +22,10 @@ import {
   type HeadingNumber,
   type HeadingSamples,
   headingNumbers,
+  numberGapOf,
   structureOf,
 } from '../nodes/heading';
+import { PX } from '../sheets';
 import { countedOf } from '../counted';
 import type { Numbered } from '../numbers';
 
@@ -112,10 +114,15 @@ export const headings: PagesFeature = {
     };
 
     // ---- widths ------------------------------------------------------------------------------
-    /** The room the number and its gap take, as the breaker is told and the widget is drawn. */
+    /**
+     * The room the number and its gap take, as the breaker is told and the widget is drawn. The
+     * gap is the PDF's where the look measured it (`\@svsec.~` leaves a quarter of an em, not a
+     * quad), else a quad.
+     */
     const widthOf = (number: string, level: number) => {
       const face = env.face(tagOf(level));
-      return face.width(number) + GAP_EM * face.size;
+      const gap = numberGapOf(env.opts.headingLook, level);
+      return face.width(number) + (gap === null ? GAP_EM * face.size : gap * PX);
     };
 
     // ---- when the text moves on --------------------------------------------------------------

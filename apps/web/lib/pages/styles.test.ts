@@ -71,6 +71,29 @@ test('a measured subsubsection uses its own small-cap font and size', () => {
   expect(headOf(frame, 4).size).toBe(frame.size);
 });
 
+test("a subsubsection in small capitals at the capitals' size is drawn at that size, in small capitals", () => {
+  // Times prints "2.3.1. SELF-CITATIONS" with capitals at 10 pt and small capitals at 8: the look
+  // gives the 10 pt, and smallCaps (look.test.ts).
+  const look = {
+    ...article.look,
+    headings: {
+      ...article.look.headings,
+      subsubsection: {
+        ...article.look.headings.subsection,
+        font: 'NimbusRomNo9L-Regu',
+        size: 10,
+        smallCaps: true,
+      },
+    },
+  };
+  const styles = stylesFromLook({ look, report: article.report });
+  expect(styles.heads[3]).toMatchObject({ from: 'look', face: { smallCaps: true } });
+  expect(styles.heads[3].size).toBeCloseTo((10 * 96) / 72, 6);
+  const css = styleVariables(styles);
+  expect(css['--pg-h4-variant']).toBe('small-caps');
+  expect(css['--pg-h4-size']).toBe(`${styles.heads[3].size}px`);
+});
+
 test('the galley and line breaker take their list margin from the same look', () => {
   const input = {
     look: article.look,
