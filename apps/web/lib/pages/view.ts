@@ -98,7 +98,7 @@ import {
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf, listIndent } from './indent';
 import { listBoxOf } from './nodes/list';
-import { isHard } from './nodes/hardview';
+import { envOf, isHard, isReferenceList } from './nodes/hardview';
 import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, openParagraphAt, readScreen, selectionPlace } from './selection';
@@ -1448,7 +1448,8 @@ function boxSettled(
 /** Whether a block is laid out on an estimate. */
 const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.rough);
 
-const hasOwnBox = (node: PMNode) => node.type.name === 'frozen' || isHard(node);
+const hasOwnBox = (node: PMNode) =>
+  node.type.name === 'frozen' || (isHard(node) && !isReferenceList(envOf(node.attrs.src)));
 
 /**
  * A block far from the screen, drawn cheaply (far.ts): its slice and box only. Its text wraps as
@@ -1466,6 +1467,7 @@ function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Deco
  * than nothing is a margin, and its lines start where TeX's do. So is the room above a block that
  * draws its own box (`boxed`: a framed source block or a PDF crop). With padding, the frame or
  * crop wrapper would cover the preceding text or floats even when the crop itself starts lower.
+ * Reference lists use the text flow's padding to the heading that starts the list.
  *
  * So is the room down to the head of the column a block starts (a block that did not fit in what
  * was left of the column before, slices.ts `place`): that room is above its slice, and a slice is

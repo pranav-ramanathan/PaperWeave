@@ -347,9 +347,14 @@ describe('pinnedLines', () => {
     return { ctx, at };
   }
 
-  test('the gap before a hard crop stays outside its wrapper', () => {
+  test.each([
+    ['a verbatim crop', '\\begin{verbatim}\na\n\\end{verbatim}', true],
+    ['a title', '\\maketitle', true],
+    ['a BibTeX reference list', '\\bibliography{refs}', false],
+    ['a biblatex reference list', '\\printbibliography', false],
+  ])('the gap above %s respects its wrapper', (_name, src, outside) => {
     const text = schema.nodes.paragraph.create(null, schema.text('The line above the crop.'));
-    const crop = schema.nodes.raw_block.create({ src: '\\begin{verbatim}\na\\end{verbatim}' });
+    const crop = schema.nodes.raw_block.create({ src });
     const doc = schema.topNodeType.create(null, [text, crop]);
     const { ctx } = pinnedPart(text, 0, 0);
     const { f } = ctx;
@@ -372,8 +377,11 @@ describe('pinnedLines', () => {
       const decoration = layout.decos
         .find(text.nodeSize, doc.content.size)
         .find((item) => item.from === text.nodeSize && item.to === doc.content.size);
+      const style = outside
+        ? `height:${height - pad}px;padding-top:0;margin-top:${pad}px`
+        : `height:${height}px;padding-top:${pad}px`;
       expect(decoration).toMatchObject({
-        type: { attrs: { style: `height:${height - pad}px;padding-top:0;margin-top:${pad}px` } },
+        type: { attrs: { style } },
       });
     }
   });

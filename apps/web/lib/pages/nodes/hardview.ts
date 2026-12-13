@@ -255,7 +255,7 @@ const CSS = `
 `;
 
 /** The blocks that print the reference list (P52). */
-const REFERENCES = /^(?:bibliography|printbibliography)$/;
+export const isReferenceList = (what: string) => /^(?:bibliography|printbibliography)$/.test(what);
 
 /** "a theorem", "an align", "the maketitle": how the status names a block of a kind. */
 const article = (what: string) => (/^[aeiou]/i.test(what) ? `an ${what}` : `a ${what}`);
@@ -1160,7 +1160,7 @@ export function createHard(env: HardEnv): Hards {
         offset: (r: Rect) =>
           Math.max(0, Math.min(env.colW - r.w * PX, Math.round(r.x * PX - env.x0))),
         // The reference list is drawn as the PDF prints it, each entry a link to its record.
-        ...(b && doc && REFERENCES.test(kind)
+        ...(b && doc && isReferenceList(kind)
           ? {
               list: (pieces: readonly Rect[]) => listOf(b, doc, pieces),
               entry: (i: number) => hrefOf(b.files, b.build, i),
