@@ -7,6 +7,7 @@ import { blockHash, lineMap, parse, parsePrelude, parseSyncTeX } from '@paperwea
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { DecorationSet } from '@tiptap/pm/view';
 import { describe, expect, test, vi } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
 import { looks } from '../../../../packages/layout/src/fixtures';
@@ -38,8 +39,8 @@ import {
   tooWide,
   untilMade,
 } from './settle';
-import { ARTICLE, frameFromLook } from './sheets';
-import { partOf, typingOf } from './view';
+import { ARTICLE, frameFromLook, PX } from './sheets';
+import { lay, partOf, typingOf } from './view';
 import { pageShows } from './shown';
 
 // ---------------------------------------------------------------- A build, typeset by hand
@@ -345,6 +346,37 @@ describe('pinnedLines', () => {
     const at = (width: number) => partOf(node, 1, { ...set, width, indent: 0 }, ctx, null, null);
     return { ctx, at };
   }
+
+  test('the gap before a hard crop stays outside its wrapper', () => {
+    const text = schema.nodes.paragraph.create(null, schema.text('The line above the crop.'));
+    const crop = schema.nodes.raw_block.create({ src: '\\begin{verbatim}\na\\end{verbatim}' });
+    const doc = schema.topNodeType.create(null, [text, crop]);
+    const { ctx } = pinnedPart(text, 0, 0);
+    const { f } = ctx;
+    const x = f.x / PX;
+    ctx.pins.set(text, {
+      build: 'build',
+      ends: [],
+      lines: [{ page: 1, x, y: (f.y + 24) / PX, width: f.colW / PX }],
+    });
+    ctx.parts.role.push((node) =>
+      node === crop
+        ? { kind: 'box', height: 20, at: { page: 1, x, y: (f.y + 96) / PX } }
+        : undefined,
+    );
+
+    for (const upTo of [0, 1]) {
+      const layout = lay(doc, null, DecorationSet.empty, ctx, upTo, null);
+      const { pad, height } = layout.placement.blocks[1]!;
+      expect(pad).toBeGreaterThan(0);
+      const decoration = layout.decos
+        .find(text.nodeSize, doc.content.size)
+        .find((item) => item.from === text.nodeSize && item.to === doc.content.size);
+      expect(decoration).toMatchObject({
+        type: { attrs: { style: `height:${height - pad}px;padding-top:0;margin-top:${pad}px` } },
+      });
+    }
+  });
 
   test('the view uses the paper’s hyphenation penalty before the next build', () => {
     const text = 'a hyphenation is real';

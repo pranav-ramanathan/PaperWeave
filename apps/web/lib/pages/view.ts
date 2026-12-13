@@ -98,6 +98,7 @@ import {
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf, listIndent } from './indent';
 import { listBoxOf } from './nodes/list';
+import { isHard } from './nodes/hardview';
 import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, openParagraphAt, readScreen, selectionPlace } from './selection';
@@ -1447,6 +1448,8 @@ function boxSettled(
 /** Whether a block is laid out on an estimate. */
 const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.rough);
 
+const hasOwnBox = (node: PMNode) => node.type.name === 'frozen' || isHard(node);
+
 /**
  * A block far from the screen, drawn cheaply (far.ts): its slice and box only. Its text wraps as
  * the browser likes, in a box of its height that is neither laid out nor painted off the screen.
@@ -1454,16 +1457,15 @@ const roughOf = (laid: Laid) => !!laid.rough || laid.parts.some((part) => part.r
 function decorateFar(laid: Laid, p: Placement['blocks'][number], f: Frame): Decoration {
   return Decoration.node(laid.start, laid.start + laid.node.nodeSize, {
     class: `pg-b pg-far s${p.slice}${laid.flush ? ' pg-ni' : ''}${laid.whole ? ' pg-wide' : ''}`,
-    style: placeOf(p, f, laid.node.type.name === 'frozen'),
+    style: placeOf(p, f, hasOwnBox(laid.node)),
   });
 }
 
 /**
  * A block's box where the layout put it. Set where a build set it (slices.ts): a padding less
  * than nothing is a margin, and its lines start where TeX's do. So is the room above a block that
- * draws its own box (`boxed`: a paragraph that is not valid LaTeX yet, framed and washed): as its
- * padding, the frame would be drawn round the floats over that room (P15b: a figure and a table
- * at a page's head, held there, and the damaged paragraph after them set below them).
+ * draws its own box (`boxed`: a framed source block or a PDF crop). With padding, the frame or
+ * crop wrapper would cover the preceding text or floats even when the crop itself starts lower.
  *
  * So is the room down to the head of the column a block starts (a block that did not fit in what
  * was left of the column before, slices.ts `place`): that room is above its slice, and a slice is
@@ -1499,7 +1501,7 @@ function decorate(
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
-  const where = placeOf(p, f, laid.node.type.name === 'frozen');
+  const where = placeOf(p, f, hasOwnBox(laid.node));
   const list = laid.node.type.name === 'list';
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
