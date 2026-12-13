@@ -391,6 +391,22 @@ describe('printedRuns: inline commands that are not citations', () => {
     expect([...got]).toEqual([['\\method{}', { text: 'Weave', mono: false, em: 2.5 }]]);
   });
 
+  test('an unproved macro ending in xspace draws its letters in their face', () => {
+    const src = '\\method';
+    const macros = { [src]: '\\textsc{Weave}\\xspace' };
+    const runs = new Map<string, never>();
+    expect(commandShown(src, runs, macros)).toEqual({
+      text: 'Weave',
+      how: 'typeset',
+      says: src,
+      face: { shape: 'caps' },
+    });
+    expect(commandShown(src, runs, { ...macros, '\\xspace': 'changed' }).how).toBe('source');
+    expect(commandShown(src, runs, macros, undefined, false, new Set(['\\xspace'])).how).toBe(
+      'source',
+    );
+  });
+
   test('the width the PDF gave it, in ems of its size, where its first and last glyph start and end an item (G1-F18)', () => {
     // An item of its own (TeX changed fonts there, as \textsc does): "Weave" is 25 pt of the
     // item "Weave " at 10 pt, 2.5 em; set 1.4 times as wide (small capitals), 3.5 em.

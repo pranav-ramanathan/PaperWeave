@@ -99,7 +99,7 @@ import { flushOf } from './indent';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, readScreen } from './selection';
-import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
+import { type Pin, pinnedLines, rebreakBeforeTail, sameEnds, tooWide } from './settle';
 import type { CitationBlock } from './printed';
 import { shownOnPage } from './shown';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
@@ -818,12 +818,18 @@ export function partOf(
     // An unlike atom may be too wide for a line of its own. Where there is a word break, count
     // the rows ourselves: an overfull line can wrap in the browser at the atom's edge, over the
     // next paragraph or picture. An open field keeps the lines it was opened on.
-    const broken = breakText(para, set, ctx.measure, {
+    const options = {
       policy: ctx.policy,
       frozen,
-      overfull: (canWrap) => (open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap),
+      overfull: (canWrap: boolean) =>
+        open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap,
       keepFittingPrefix: () => !open() && unlike(),
-    });
+    };
+    let broken = breakText(para, set, ctx.measure, options);
+    if (wide && pin && !caret && !open() && broken.lines.length > 1) {
+      const withTail = rebreakBeforeTail(para, pin.ends, set, ctx.measure, options);
+      if (withTail && withTail.lines.length <= broken.lines.length) broken = withTail;
+    }
     // Asked only where it fell back, or had: `overfull` above has asked `unlike` already then.
     if ((broken.loose || ctx.loose.has(node)) && !unlike() && !open()) {
       if (broken.loose) ctx.loose.add(node);

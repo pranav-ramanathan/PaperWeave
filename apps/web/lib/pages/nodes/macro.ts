@@ -216,8 +216,13 @@ function set(
   const command = `\\${name}`;
   if (opaqueMacros?.has(command)) return null;
   if (Object.hasOwn(macros, command)) {
-    const body = expand(src, macros);
-    if (body === null) return null;
+    const expanded = expand(src, macros);
+    if (expanded === null) return null;
+    // A terminal \xspace decides spacing outside the atom, whose text has no trailing space.
+    const body =
+      Object.hasOwn(macros, '\\xspace') || opaqueMacros?.has('\\xspace')
+        ? expanded
+        : expanded.replace(/(?<!\\)\\xspace$/, '').trimEnd();
     const plain = words(body, roman, true);
     if (plain !== null) return plain.text ? plain : null;
     return set(body, macros, depth + 1, roman, opaqueMacros);

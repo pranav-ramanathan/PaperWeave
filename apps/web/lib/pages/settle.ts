@@ -32,6 +32,8 @@ import type { BuiltLine } from './anchors';
 import { asBuilt, asBuiltHeadings, carry, type End, type Here, type HereHeading } from './carry';
 import {
   ATOM,
+  type BreakOptions,
+  breakText,
   type FontKey,
   type Line,
   type Measure,
@@ -129,6 +131,50 @@ export function pinnedLines(
     from = to;
   }
   return lines;
+}
+
+/** Keep the proven ends after a prefix that no longer fits, in the width of the reflowed block. */
+export function rebreakBeforeTail(
+  para: Para,
+  ends: readonly End[],
+  set: Setting,
+  measure: Measure,
+  opts: BreakOptions,
+) {
+  const lines = pinnedLines(para, ends, set, measure);
+  if (!lines) return null;
+  const unindented = { ...set, indent: 0 };
+  let first = lines.length;
+  while (first > 1 && !tooWide(para, [lines[first - 1]], unindented)) first--;
+  // Only split at an interword space, with no hyphen or word continuing from the prefix.
+  while (first < lines.length && !lines[first - 1].trail) first++;
+  if (first === lines.length) return null;
+
+  const { to, trail } = lines[first - 1];
+  const end = to - trail;
+  const prefix = {
+    text: para.text.slice(0, end),
+    runs: para.runs
+      .filter((run) => run.from < end)
+      .map((run) => (run.to <= end ? run : { ...run, to: end, italic: undefined })),
+  };
+  const broken = breakText(prefix, set, measure, opts);
+  const last = broken.lines.length - 1;
+  const body = bodyFont(para);
+  broken.lines[last] = texLine(
+    para,
+    broken.lines[last].from,
+    to,
+    trail,
+    false,
+    set.width - (last === 0 ? set.indent : 0),
+    set.justify,
+    measure,
+    body ? measure(' ', body) : 0,
+  );
+  if (tooWide(para, broken.lines, set)) return null;
+  broken.lines.push(...lines.slice(first));
+  return broken;
 }
 
 export { tooWide };

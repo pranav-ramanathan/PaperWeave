@@ -546,6 +546,33 @@ describe('pinnedLines', () => {
     expect(retained.lines[0].to).toBe(2);
   });
 
+  test.each([
+    { suffix: 'tail words fit exactly.', last: 'tail words fit exactly.', count: 3 },
+    { suffix: 'tail words.', last: 'bbbb rest tail words.', count: 2 },
+  ])(
+    'an overfull pin keeps the fitting final row if it can rebreak into $count rows',
+    ({ suffix, last, count }) => {
+      const atom = schema.nodes.math_inline.create({ src: '$x$' });
+      const node = schema.nodes.paragraph.create(null, [
+        schema.text('aa aa '),
+        atom,
+        schema.text(` bb bbbb rest ${suffix}`),
+      ]);
+      const end = node.content.size - suffix.length;
+      const { ctx, at } = pinnedPart(node, end, 126);
+      ctx.policy = 'tex';
+      ctx.parts.unlike.push(() => 'waiting for the printed command');
+      const part = at(198);
+      expect(part).toMatchObject({ pinned: false, wide: true, over: false });
+      const rows = part.lines.map((line) => part.para.text.slice(line.from, line.to));
+      expect(rows).toHaveLength(count);
+      expect(rows.join('')).toBe(part.para.text);
+      expect(rows.at(-1)).toBe(last);
+      expect(part.lines[0].to).toBeLessThan(end);
+      expect(tooWide(part.para, part.lines, { ...set, width: 198, indent: 0 })).toBe(false);
+    },
+  );
+
   test("a loose TeX line: word spaces at most twice the face's, letters at most 3% larger (line-fit)", () => {
     // "aa bb" is 31 px with one gap; justified to 59.98 px its space would be 32 px, ten times
     // the face's. TeX's line ended there with room to spare (a forced break, a word that would
