@@ -88,6 +88,8 @@ export type Frame = {
   foreign: Foreign[];
   /** The sheets read (in the window, or all for a snapshot). */
   sheets: number[];
+  /** A snapshot reads every sheet, including any outside the window. */
+  allSheets?: boolean;
 };
 
 export type RecorderApi = {
@@ -158,6 +160,11 @@ export function installRecorder() {
     }
     return f;
   };
+  const spaceShare = (text: string, cs: CSSStyleDeclaration, space: number, scale = 1) => {
+    if (!(space > 0) || !/\S[ \u00a0]+\S/.test(text)) return NaN;
+    const spacing = parseFloat(cs.wordSpacing) || 0;
+    return +(((space + spacing) * scale) / space).toFixed(3);
+  };
   const words = (el: Node): string => {
     if (el.nodeType === 3) return el.nodeValue ?? '';
     if (!(el instanceof Element)) return '';
@@ -195,6 +202,7 @@ export function installRecorder() {
       marks,
       foreign: [],
       sheets: [],
+      allSheets: all,
     };
     if (!view || !galley) return empty;
     const H = innerHeight;
@@ -245,11 +253,14 @@ export function installRecorder() {
       clips.set(el, c);
       return c;
     };
+    const galleyHost = galley.parentElement;
+    const rootParent = root?.parentElement;
     const clipped = (
-      el: Element,
+      el: Element | null,
       r: { left: number; top: number; right: number; bottom: number },
     ) => {
-      for (let a = el.parentElement; a && a !== galley.parentElement; a = a.parentElement) {
+      // The note layer sits beside the galley's host, within the paper's own clipping boundary.
+      for (let a = el; a && a !== galleyHost && a !== rootParent; a = a.parentElement) {
         const c = clipOf(a);
         if (
           c &&
@@ -311,9 +322,45 @@ export function installRecorder() {
         }
         if (any) out.covered = n;
         if (n) out.coveredBy = over;
-        if (clipped(el, row.r)) out.clipped = true;
+        if (row.clipped ?? clipped(el.parentElement, row.r)) out.clipped = true;
       }
       rows.push(out);
+    };
+    const inView = (el: Element, r: DOMRect) => {
+      let left = Math.max(0, r.left);
+      let right = Math.min(W, r.right);
+      let top = Math.max(0, r.top);
+      let bottom = Math.min(H, r.bottom);
+      for (let a = el.parentElement; a && left < right && top < bottom; a = a.parentElement) {
+        const c = clipOf(a);
+        if (!c) continue;
+        left = Math.max(left, c.left);
+        right = Math.min(right, c.right);
+        top = Math.max(top, c.top);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      return left < right && top < bottom;
+    };
+    const picture = (c: HTMLCanvasElement, block: number, bw: number) => {
+      const r = c.getBoundingClientRect();
+      if (r.height <= 1 || !c.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        return;
+      // A visible canvas has no picture until it is painted. Offscreen crops keep their geometry
+      // even when Pages releases their pixels, so snapshots can still compare those sheets.
+      if ((c.width === 0 || c.height === 0) && inView(c, r)) return;
+      push(
+        {
+          block,
+          kind: 'picture',
+          r,
+          basePx: r.bottom,
+          size: 0,
+          text: c.getAttribute('aria-label') ?? '',
+          bw,
+        },
+        c,
+        false,
+      );
     };
     const children = [...galley.children];
     children.forEach((el, bi) => {
@@ -322,27 +369,7 @@ export function installRecorder() {
       if (br.bottom < top || br.top > bottom) return;
       const bw = +(br.width * PT).toFixed(2);
       // Pictures of the PDF (a figure, the title block) are canvases.
-      for (const c of e.querySelectorAll('canvas')) {
-        const r = c.getBoundingClientRect();
-        if (
-          r.height <= 1 ||
-          !c.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-        )
-          continue;
-        push(
-          {
-            block: bi,
-            kind: 'picture',
-            r,
-            basePx: r.bottom,
-            size: 0,
-            text: c.getAttribute('aria-label') ?? '',
-            bw,
-          },
-          e,
-          false,
-        );
-      }
+      for (const c of e.querySelectorAll('canvas')) picture(c, bi, bw);
       // Text fields drawn over a picture (the title's words): each drawn line of them. (The galley
       // is a text box too, around every block: only those inside the block are fields.)
       const fields = [...e.querySelectorAll<HTMLElement>('[role="textbox"]')];
@@ -465,15 +492,12 @@ export function installRecorder() {
         const cs = getComputedStyle(piece);
         if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
         const face = faceOf(cs);
-        const ws = parseFloat(cs.wordSpacing) || 0;
         const text = words(piece);
-        const gaps = /\S[ \u00a0]+\S/.test(text);
         // A list's run is narrowed or widened to the PDF's width (its spaces with it), and its box
         // is its line's: its text's own boxes are where its glyphs are, as an inline piece's are.
         const run = piece.classList.contains('pg-bib-run');
         const sx = run && cs.transform !== 'none' ? new DOMMatrixReadOnly(cs.transform).a : 1;
-        const share =
-          gaps && face.space > 0 ? +(((face.space + ws) * sx) / face.space).toFixed(3) : NaN;
+        const share = spaceShare(text, cs, face.space, sx);
         const range = document.createRange();
         if (run) range.selectNodeContents(piece);
         const rects = [...(run ? range : piece).getClientRects()].filter(
@@ -611,6 +635,66 @@ export function installRecorder() {
         push(row, e, true);
       }
     });
+    // The note text, marks and pictures are in layers beside the galley.
+    const noteLayer = root?.querySelector(':scope > .pg-fnl');
+    const printedFeet = new Set<Element>(
+      noteLayer?.querySelectorAll(':scope > .pg-fnrule, :scope > .pg-fn > :is(.pg-fnm, .pg-fnr)'),
+    );
+    for (const note of noteLayer?.querySelectorAll(':scope > .pg-fn') ?? []) {
+      const mark = note.querySelector<HTMLElement>(':scope > .pg-fnm sup');
+      const range = document.createRange();
+      for (const line of note.querySelectorAll<HTMLElement>(':scope > .pg-fnr')) {
+        if (!line.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const body = line.querySelector(':scope > .pg-fit') ?? line;
+        range.selectNodeContents(body);
+        const r = range.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 1) continue;
+        const cs = getComputedStyle(body);
+        const face = faceOf(cs);
+        let box: Parameters<typeof push>[0]['r'] = r;
+        let text = words(body);
+        let textClipped = clipped(body, r);
+        const share = spaceShare(text, cs, face.space);
+        if (
+          line.dataset.line === '0' &&
+          mark?.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        ) {
+          range.selectNodeContents(mark);
+          const m = range.getBoundingClientRect();
+          // The mark can overhang the line because it is drawn in a separate box.
+          textClipped = clipped(mark, m) || textClipped;
+          box = {
+            left: Math.min(m.left, r.left),
+            top: Math.min(m.top, r.top),
+            right: Math.max(m.right, r.right),
+            bottom: Math.max(m.bottom, r.bottom),
+          };
+          text = `${mark.textContent ?? ''} ${text}`;
+        }
+        push(
+          {
+            block: -2,
+            kind: 'line',
+            r: box,
+            basePx: r.top + face.ascent,
+            size: +(parseFloat(cs.fontSize) * PT).toFixed(2),
+            text: clean(text).trim(),
+            bw: 0,
+            clipped: textClipped,
+            ...(!Number.isNaN(share) ? { space: share, spaceMax: share } : {}),
+          },
+          note,
+          true,
+        );
+      }
+    }
+    for (const c of root?.querySelectorAll<HTMLCanvasElement>(
+      ':scope > .pg-feet > .pg-foot > .pg-hard-body > canvas.pg-hard-crop',
+    ) ?? []) {
+      printedFeet.add(c);
+      // An empty canvas only reserves the crop's room.
+      if (c.width > 0 && c.height > 0) picture(c, -1, 0);
+    }
     // The page numbers the sheets draw.
     for (const f of view.querySelectorAll<HTMLElement>('.pg-folio')) {
       // Its text's own box (the element's is its line's, leading and all).
@@ -708,7 +792,7 @@ export function installRecorder() {
       return [...el.childNodes].some((n) => n.nodeType === 3 && (n.nodeValue ?? '').trim() !== '');
     };
     const visit = (el: HTMLElement) => {
-      if (el === galley || el.classList.contains('pg-probe')) return;
+      if (el === galley || el.classList.contains('pg-probe') || printedFeet.has(el)) return;
       if (el.classList.contains('pg-sheet') || el.classList.contains('pg-folio')) return;
       const holds = el.contains(galley) || el.querySelector('.pg-sheet');
       if (!holds) {
@@ -805,6 +889,7 @@ export function installRecorder() {
       marks,
       foreign,
       sheets: sheets.map((s) => s.n),
+      allSheets: all,
     };
   };
 
