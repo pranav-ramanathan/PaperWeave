@@ -1,7 +1,7 @@
 // Visual edit -> source splices. The bridge never regenerates LaTeX: it works out which source
 // characters an edit touched and replaces exactly those.
 import { commentOpen, escape, type Item, parse, TEXT_WORDS, type Piece } from '@paperweave/latex';
-import type { Node as PMNode } from '@tiptap/pm/model';
+import type { Node as PMNode, Slice } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Transform } from '@tiptap/pm/transform';
 import { locate, markKey, type Model, type Phantom, width } from './project.ts';
@@ -465,8 +465,81 @@ const SPACING = new Set([
   ...['pagebreak', 'par', 'vfill', 'bigbreak', 'medbreak', 'smallbreak', 'cleardoublepage'],
 ]);
 
-/** A selection that was replaced: its ends in the document before, and the plain text put in. */
-export type Across = { from: number; to: number; text: string };
+/** A selection that was replaced: its ends in the document before, and the plain paragraphs put in. */
+export type Across = { from: number; to: number; paras: string[] };
+
+const hasDef = (pieces: Piece[], lo: number, hi: number) =>
+  pieces.some((p) => p.type === 'def' && p.e > lo && p.s < hi);
+
+/**
+ * Whether removing source `[from, to)` would delete a protected macro definition (`def`) or a
+ * non-removable block (preamble, command line, unmatched transparent environment, frozen block).
+ * Shared by `translate()` and selection replacement paths (`pasteSource`, `insertCommand`).
+ */
+export function hasProtectedSource(m: Model, from: number, to: number): boolean {
+  if (from >= to) return false;
+  const open: string[] = [];
+  for (const blk of m.blocks) {
+    const end = blk.start + blk.body.text.length;
+    if (end <= from) continue;
+    if (blk.start >= to) break;
+    const lo = Math.max(0, from - blk.start);
+    const hi = Math.min(blk.body.text.length, to - blk.start);
+    const { body } = blk;
+    if (body.kind === 'para' || body.kind === 'heading') {
+      if (hasDef(body.pieces, lo, hi)) return true;
+    } else if (body.kind === 'list') {
+      if (body.items.some((it) => hasDef(it.pieces, lo, hi))) return true;
+    } else if (body.kind === 'raw') {
+      if (from > blk.start || to < end) return true;
+      const w = TOP_WHOLE.exec(body.text);
+      if (w && w[1] === w[2] && w[1] === body.label && w[1] !== 'document') continue;
+      if (body.label === 'label' && /^\\label\{[^{}]*\}$/.test(body.text)) continue;
+      if (body.label === 'comment' || SPACING.has(body.label)) continue;
+      // A theorem or an abstract: its \begin line and its \end line, both inside.
+      if (m.parsed.transparent.has(body.label) && body.text.startsWith('\\begin'))
+        open.push(body.label);
+      else if (body.label === 'end' && open.length && body.text === `\\end{${open.at(-1)}}`)
+        open.pop();
+      else return true;
+    } else if (body.kind !== 'math') return true;
+  }
+  return open.length > 0;
+}
+
+/**
+ * Plain unmarked text or plain paragraphs in `slice`: `[]` when empty, `[text]` for inline text,
+ * or one string per paragraph. Null if any mark, atom, or non-paragraph block appears.
+ */
+export function plainSlice(slice: Slice): string[] | null {
+  const { content, openStart, openEnd } = slice;
+  if (!content.childCount) return [];
+  if (!openStart && !openEnd) {
+    let text = '';
+    let inline = true;
+    content.forEach((n) => {
+      if (!n.isText || n.marks.length) inline = false;
+      else text += n.text ?? '';
+    });
+    if (inline) return [text];
+  }
+  if (openStart > 1 || openEnd > 1) return null;
+  const paras: string[] = [];
+  let ok = true;
+  content.forEach((n) => {
+    if (n.type.name !== 'paragraph') {
+      ok = false;
+      return;
+    }
+    let text = '';
+    n.forEach((c) => {
+      if (!c.isText || c.marks.length) ok = false;
+      else text += c.text ?? '';
+    });
+    paras.push(text);
+  });
+  return ok ? paras : null;
+}
 
 /**
  * A selection that runs from one block into another, deleted or typed over, where the blocks are
@@ -492,8 +565,6 @@ function acrossBlocks(m: Model, before: PMNode, across: Across): Translation | n
   if (m.phantom) return null;
   const src = m.parsed.src;
   const end = (k: number) => m.blocks[k].start + m.blocks[k].body.text.length;
-  const hasDef = (pieces: Piece[], lo: number, hi: number) =>
-    pieces.some((p) => p.type === 'def' && p.e > lo && p.s < hi);
 
   // The left end: inside a paragraph (its head stays), or at the very start of a heading or list.
   let from: number;
@@ -501,13 +572,12 @@ function acrossBlocks(m: Model, before: PMNode, across: Across): Translation | n
   // A paragraph selected from its first character goes whole, as a heading does.
   const openL = name(bi) === 'paragraph' && $f.parentOffset > 0;
   if (name(bi) === 'paragraph' && !openL) {
-    if (hasDef((m.blocks[bi].body as { pieces: Piece[] }).pieces, 0, Infinity)) return null;
     from = m.blocks[bi].start;
     first = bi;
   } else if (openL) {
     const x = locate(m, before, across.from)!;
     const g = gapFor(x.pieces, x.off, '');
-    if (!g || hasDef(x.pieces, g.at, Infinity)) return null;
+    if (!g) return null;
     from = x.base + g.at;
     first = bi + 1;
   } else {
@@ -524,13 +594,12 @@ function acrossBlocks(m: Model, before: PMNode, across: Across): Translation | n
   // A paragraph selected to its last character goes whole too.
   const openR = name(bj) === 'paragraph' && $t.parentOffset < $t.parent.content.size;
   if (name(bj) === 'paragraph' && !openR) {
-    if (hasDef((m.blocks[bj].body as { pieces: Piece[] }).pieces, 0, Infinity)) return null;
     last = bj;
     to = end(bj);
   } else if (openR) {
     const y = locate(m, before, across.to)!;
     const g = gapFor(y.pieces, y.off, '');
-    if (!g || hasDef(y.pieces, 0, g.at)) return null;
+    if (!g) return null;
     to = y.base + g.at;
     last = bj - 1;
   } else {
@@ -549,31 +618,11 @@ function acrossBlocks(m: Model, before: PMNode, across: Across): Translation | n
     } else return null;
   }
 
-  // What lies between must be allowed to go.
-  const open: string[] = [];
-  for (let k = first; k <= last; k++) {
-    const body = m.blocks[k].body;
-    if (body.kind === 'para' || body.kind === 'heading') {
-      if (hasDef(body.pieces, 0, Infinity)) return null;
-    } else if (body.kind === 'list') {
-      if (body.items.some((it) => hasDef(it.pieces, 0, Infinity))) return null;
-    } else if (body.kind === 'raw') {
-      const w = TOP_WHOLE.exec(body.text);
-      if (w && w[1] === w[2] && w[1] === body.label && w[1] !== 'document') continue;
-      if (body.label === 'label' && /^\\label\{[^{}]*\}$/.test(body.text)) continue;
-      if (body.label === 'comment' || SPACING.has(body.label)) continue;
-      // A theorem or an abstract: its \begin line and its \end line, both inside.
-      if (m.parsed.transparent.has(body.label) && body.text.startsWith('\\begin'))
-        open.push(body.label);
-      else if (body.label === 'end' && open.length && body.text === `\\end{${open.at(-1)}}`)
-        open.pop();
-      else return null;
-    } else if (body.kind !== 'math') return null;
-  }
-  if (open.length) return null;
+  if (hasProtectedSource(m, from, to)) return null;
 
-  let insert = escape(across.text);
+  let insert = across.paras.map(escape).join('\n\n');
   if (!openL && !openR) {
+    if (across.paras.every((p) => !p)) insert = '';
     const prevEnd = first > 0 ? end(first - 1) : 0;
     const nextStart = m.blocks[last + 1]?.start ?? src.length;
     if (insert)
@@ -605,7 +654,20 @@ export function translate(
   across?: Across,
   /** Where the change split a block in two (Enter), if that is all it did. */
   cut?: number,
-  /** Where the preceding Enter inserted two LFs, for an immediate backward join only. */
+  /** Where the preceding Enter inserted two LFs, for an inverse join from either direction. */
+  splitAt?: number,
+): Translation | null {
+  const res = translateInner(m, before, after, hint, across, cut, splitAt);
+  return res && !res.edits.some((e) => hasProtectedSource(m, e.from, e.to)) ? res : null;
+}
+
+function translateInner(
+  m: Model,
+  before: PMNode,
+  after: PMNode,
+  hint?: { from: number; to: number; size: number },
+  across?: Across,
+  cut?: number,
   splitAt?: number,
 ): Translation | null {
   const dd = diff(before, after);
@@ -824,7 +886,12 @@ export function translate(
     if (x.block < 0 || y.block < 0) return { edits: [], phantom: null };
     const from = x.base + x.text.length;
     // This is the inverse of the recorded insertion. The rest of the gap was already there.
-    if (splitAt !== undefined && from <= splitAt && splitAt + 2 <= y.base)
+    if (
+      splitAt !== undefined &&
+      from <= splitAt &&
+      splitAt + 2 <= y.base &&
+      src.slice(splitAt, splitAt + 2) === '\n\n'
+    )
       return {
         edits: [{ from: splitAt, to: splitAt + 2, insert: '' }],
         phantom: m.phantom,
@@ -863,33 +930,24 @@ export function translate(
     const gx = gapFor(x.pieces, x.off, '');
     const gy = gapFor(y.pieces, y.off, '');
     if (x.block < 0 || !gx || !gy) return null;
-    const hasDef = (pieces: Piece[], lo: number, hi: number) =>
-      pieces.some((p) => p.type === 'def' && p.e > lo && p.s < hi);
-    if (hasDef(x.pieces, gx.at, Infinity) || hasDef(y.pieces, 0, gy.at)) return null;
     const body = m.blocks[x.block].body;
     if (body.kind !== 'list') return null;
-    for (let k = $a.index(1) + 1; k < $endA.index(1); k++)
-      if (hasDef(body.items[k].pieces, 0, Infinity)) return null;
     const from = x.base + gx.at;
     const to = y.base + gy.at;
+    if (hasProtectedSource(m, from, to)) return null;
     const insert = text ? escape(text) : '';
     const lead = guard(src.slice(0, from), insert || src[to] || '');
     return { edits: [{ from, to, insert: lead + insert }], phantom: m.phantom };
   }
 
-  // Delete or type across paragraphs: one splice from the first end to the second, joining them.
+  // Delete, type or paste plain paragraphs across paragraphs: one splice from the first end to the second.
   if ($a.depth === 1 && $endA.depth === 1 && !$a.sameParent($endA)) {
     const i = $a.index(0);
     const j = $endA.index(0);
     if (m.phantom && m.phantom.index >= i && m.phantom.index <= j) return null;
     for (let k = i; k <= j; k++) if (!para(before.child(k))) return null;
-    let text = '';
-    let plain = true;
-    after.slice(a, endB).content.forEach((n) => {
-      if (!n.isText || n.marks.length) plain = false;
-      text += n.text ?? '';
-    });
-    if (!plain) return null;
+    const paras = plainSlice(after.slice(a, endB));
+    if (!paras) return null;
     const x = locate(m, before, a)!;
     const y = locate(m, before, endA)!;
     const gx = gapFor(x.pieces, x.off, '');
@@ -897,15 +955,8 @@ export function translate(
     if (!gx || !gy) return null;
     const from = x.base + gx.at;
     const to = y.base + gy.at;
-    // A macro definition inside what goes can break the whole build: only the source editor may.
-    const hasDef = (pieces: Piece[], lo: number, hi: number) =>
-      pieces.some((p) => p.type === 'def' && p.e > lo && p.s < hi);
-    if (hasDef(x.pieces, gx.at, Infinity) || hasDef(y.pieces, 0, gy.at)) return null;
-    for (let k = i + 1; k < j; k++) {
-      const body = m.blocks[m.phantom && k > m.phantom.index ? k - 1 : k].body;
-      if (body.kind !== 'para' || hasDef(body.pieces, 0, Infinity)) return null;
-    }
-    const insert = text ? escape(text) : '';
+    if (hasProtectedSource(m, from, to)) return null;
+    const insert = paras.map(escape).join('\n\n');
     const lead = guard(src.slice(0, from), insert || src[to] || '');
     return { edits: [{ from, to, insert: lead + insert }], phantom: m.phantom };
   }
