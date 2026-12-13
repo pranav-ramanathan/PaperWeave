@@ -24,10 +24,26 @@ import type { Caret, Frame, Row } from './record.ts';
 /** The page's geometry, from the build's look: columns and the text block, in points. */
 export type Geometry = {
   columns: { left: number; right: number }[];
+  /** Pages the build reports as set across the usual columns, numbered from 1. */
+  columnChanges?: number[];
   /** The line spacing (\baselineskip) and the space between paragraphs beyond it. */
   lineH: number;
   paraGap: number;
+  /** Known nominal baselines of an unobstructed column in the view. */
+  columnBaselines?: { first: number; last: number };
 };
+
+type FrameGeometry = Geometry & { byBuild?: ReadonlyMap<string, Geometry> };
+
+/** A held or landing frame uses the build that drew its lines, even if it knows a newer one. */
+const geometryFor = (f: Frame, g: FrameGeometry) => g.byBuild?.get(f.marks.settled) ?? g;
+
+export function geometryOnPage(g: Geometry, page: number): Geometry {
+  if (g.columns.length < 2 || !g.columnChanges?.includes(page)) return g;
+  const left = Math.min(...g.columns.map((c) => c.left));
+  const right = Math.max(...g.columns.map((c) => c.right));
+  return { ...g, columns: [{ left, right }] };
+}
 
 export const OVERLAP_PT = 0.5;
 export const OUTSIDE_PT = 1.5;
@@ -84,28 +100,33 @@ export function hidden(f: Frame): string[] {
 
 /** The column a row is in by its left edge (-1: none, in the gutter or a margin). */
 export function columnOf(r: Row, g: Geometry): number {
-  return g.columns.findIndex((c) => r.left >= c.left - OUTSIDE_PT && r.left <= c.right);
+  return geometryOnPage(g, r.sheet).columns.findIndex(
+    (c) => r.left >= c.left - OUTSIDE_PT && r.left <= c.right,
+  );
 }
 
 /** Whether a row is set across the page (into the next column: the title, a wide table). By the
  * row, not its block: a paragraph that runs on into the next column has a box around both. A line
  * only a little past its column (less than half the gutter) is in its column, and past it (3). */
 export const across = (r: Row, g: Geometry) => {
-  if (g.columns.length < 2) return false;
+  const { columns } = geometryOnPage(g, r.sheet);
+  if (columns.length < 2) return false;
   // A title's words (a field over its picture) belong to the title block, which spans the page.
   if (r.kind === 'field') return true;
-  const gutter = g.columns[1]!.left - g.columns[0]!.right;
-  return r.right - r.left > Math.max(...g.columns.map((c) => c.right - c.left)) + gutter / 2;
+  const gutter = columns[1]!.left - columns[0]!.right;
+  return r.right - r.left > Math.max(...columns.map((c) => c.right - c.left)) + gutter / 2;
 };
 
-export function outside(f: Frame, g: Geometry): string[] {
+export function outside(f: Frame, g: FrameGeometry): string[] {
   const out: string[] = [];
-  const left = Math.min(...g.columns.map((c) => c.left));
-  const right = Math.max(...g.columns.map((c) => c.right));
+  const build = geometryFor(f, g);
+  const left = Math.min(...build.columns.map((c) => c.left));
+  const right = Math.max(...build.columns.map((c) => c.right));
   for (const r of f.rows) {
     if (r.kind !== 'line' && r.kind !== 'box') continue;
     if (!r.text.trim()) continue;
-    const c = across(r, g) ? { left, right } : g.columns[columnOf(r, g)];
+    const page = geometryOnPage(build, r.sheet);
+    const c = across(r, page) ? { left, right } : page.columns[columnOf(r, page)];
     if (!c) out.push(`p${r.sheet} in the gutter: "${r.text.slice(0, 50)}" at ${r.left}`);
     else if (
       r.left < Math.min(c.left, r.printed?.left ?? Infinity) - OUTSIDE_PT ||
@@ -137,14 +158,14 @@ export function foreign(f: Frame): string[] {
 
 export type FrameCounts = { 1: string[]; 2: string[]; 3: string[]; 4: string[]; 7: string[] };
 
-export function frameCounts(f: Frame, g: Geometry): FrameCounts {
+export function frameCounts(f: Frame, g: FrameGeometry): FrameCounts {
   return { 1: overlaps(f), 2: hidden(f), 3: outside(f, g), 4: spaces(f), 7: foreign(f) };
 }
 
 /** A moment's number for each frame criterion: its worst frame, with what that frame showed. */
 export function worst(
   frames: Frame[],
-  g: Geometry,
+  g: FrameGeometry,
 ): Record<1 | 2 | 3 | 4 | 7, { n: number; what: string[] }> {
   const out = {
     1: { n: 0, what: [] },
@@ -168,11 +189,14 @@ function order(r: Row, g: Geometry) {
   const c = across(r, g) ? -1 : columnOf(r, g);
   return [r.sheet, c, r.base] as const;
 }
-const before = (a: Row, b: Row, g: Geometry) => {
-  const [s1, c1, y1] = order(a, g);
-  const [s2, c2, y2] = order(b, g);
+const before = (a: Row, b: Row, geometryA: Geometry, geometryB = geometryA) => {
+  const [s1, c1, y1] = order(a, geometryA);
+  const [s2, c2, y2] = order(b, geometryB);
   return s1 !== s2 ? s1 < s2 : c1 !== c2 ? c1 < c2 : y1 < y2 - 1;
 };
+
+const distance = (a: Row, b: Row) =>
+  Math.abs(a.sheet - b.sheet) * 1e4 + Math.abs(a.base - b.base) + Math.abs(a.left - b.left);
 
 function byText(rows: Row[]) {
   const by = new Map<string, Row[]>();
@@ -187,28 +211,45 @@ function byText(rows: Row[]) {
   return by;
 }
 
-/** Each row of `now` with the row of `then` that has its text (the nearest, where several do). */
-export function follow(then: Row[], now: Row[]) {
+type CanMatch = (was: Row, now: Row) => boolean;
+
+/** Pair individual occurrences one to one, taking the closest allowed pairs first within each
+ * priority. */
+function matchOccurrences(
+  then: Row[],
+  now: Row[],
+  { canMatch, preferSameBlock = false }: { canMatch?: CanMatch; preferSameBlock?: boolean } = {},
+) {
   const by = byText(then);
-  return now
-    .filter((r) => isText(r) && norm(r.text))
-    .map((r) => {
-      const c = by.get(norm(r.text)) ?? [];
-      const was =
-        c.length === 0
-          ? null
-          : c.reduce((a, b) =>
-              Math.abs(b.sheet - r.sheet) * 1e4 +
-                Math.abs(b.base - r.base) +
-                Math.abs(b.left - r.left) <
-              Math.abs(a.sheet - r.sheet) * 1e4 +
-                Math.abs(a.base - r.base) +
-                Math.abs(a.left - r.left)
-                ? b
-                : a,
-            );
-      return { now: r, was };
-    });
+  const matches = new Map<Row, Row>();
+  const matched = new Map<Row, Row>();
+  for (const [text, rows] of byText(now)) {
+    const earlier = by.get(text);
+    if (!earlier) continue;
+    if (rows.length === 1 && earlier.length === 1) {
+      if (canMatch && !canMatch(earlier[0]!, rows[0]!)) continue;
+      matches.set(rows[0]!, earlier[0]!);
+      matched.set(earlier[0]!, rows[0]!);
+      continue;
+    }
+    const pairs = rows.flatMap((r) =>
+      earlier
+        .filter((was) => !canMatch || canMatch(was, r))
+        .map((was) => ({
+          r,
+          was,
+          d: distance(was, r),
+          differentBlock: preferSameBlock && was.block !== r.block ? 1 : 0,
+        })),
+    );
+    pairs.sort((a, b) => a.differentBlock - b.differentBlock || a.d - b.d);
+    for (const { r, was } of pairs) {
+      if (matches.has(r) || matched.has(was)) continue;
+      matches.set(r, was);
+      matched.set(was, r);
+    }
+  }
+  return { matches, matched };
 }
 
 /** The row the caret is on, if it is drawn. */
@@ -252,48 +293,224 @@ export type Typing = {
   caret: { n: number; what: string[] };
 };
 
+/** The sheets two frames both read. A frame that reads none (the view torn down, or no sheet
+ * where the window is) shows the earlier frame's sheets with nothing on them. */
+const shownIn = (then: Frame, now: Frame) =>
+  new Set(now.sheets.length ? then.sheets.filter((n) => now.sheets.includes(n)) : then.sheets);
+
+/** Growth can displace a suffix of the last shared sheet, at most one row per new line. */
+function pushedPastLast(
+  rows: Row[],
+  matched: ReadonlyMap<Row, Row>,
+  last: number,
+  growth: number,
+  after: Row,
+  g: Geometry,
+  afterGeometry = g,
+): Set<Row> {
+  const pushed = new Set<Row>();
+  if (growth <= 0) return pushed;
+  const tail = rows
+    .filter((r) => r.sheet === last && !before(r, after, g, afterGeometry))
+    .sort((a, b) => order(b, g)[1] - order(a, g)[1] || b.base - a.base);
+  for (const r of tail.slice(0, growth)) {
+    if (matched.has(r)) break;
+    pushed.add(r);
+  }
+  return pushed;
+}
+
+/**
+ * The unmatched lines of a block, `anew` from the current frame and `gone` from the earlier
+ * frame. A paragraph broken into other lines has both: it counts as many lines as the larger.
+ */
+function rebroken(anew: Map<number, string[]>, gone: Map<number, string[]>): string[] {
+  const out: string[] = [];
+  for (const b of new Set([...anew.keys(), ...gone.keys()])) {
+    const a = anew.get(b) ?? [];
+    const o = gone.get(b) ?? [];
+    out.push(...(a.length >= o.length ? a : o));
+  }
+  return out;
+}
+const put = (m: Map<number, string[]>, b: number, s: string) => m.set(b, [...(m.get(b) ?? []), s]);
+
+/** The observed transfer of one tail row to the next column when Enter only adds paragraph glue. */
+function splitColumnTransfer(
+  rest: Frame,
+  frame: Frame,
+  origin: Row,
+  caret: Row,
+  g: Geometry,
+  matches: ReadonlyMap<Row, Row>,
+): Set<Row> | undefined {
+  const { columnBaselines: bounds, lineH, paraGap } = g;
+  if (!bounds || origin.sheet !== caret.sheet || !rest.marks.settled) return;
+  if (origin.block !== rest.caret?.block || caret.block !== frame.caret?.block) return;
+  if (rest.marks.settled !== frame.marks.settled) return;
+  if ([rest, frame].some(({ marks }) => marks.notes || marks.crops.length)) return;
+
+  const sheet = caret.sheet;
+  const source = columnOf(origin, g);
+  const destination = source + 1;
+  const columns = geometryOnPage(g, sheet).columns;
+  if (source < 0 || source !== columnOf(caret, g) || !columns[destination]) return;
+  const onSheet = (f: Frame) => f.rows.filter((r) => r.sheet === sheet && r.kind !== 'folio');
+  const earlier = onSheet(rest);
+  const current = onSheet(frame);
+  if ([...earlier, ...current].some((r) => r.kind !== 'line' || across(r, g) || columnOf(r, g) < 0))
+    return;
+  const inColumn = (rows: Row[], col: number) =>
+    rows.filter((r) => columnOf(r, g) === col).sort((a, b) => a.base - b.base);
+  const oldSource = inColumn(earlier, source);
+  const newSource = inColumn(current, source);
+  const rightBefore = inColumn(earlier, destination);
+  const rightAfter = inColumn(current, destination);
+  const tail = oldSource.at(-1);
+  const preceding = oldSource.at(-2);
+  const lastLeft = newSource.at(-1);
+  const head = rightBefore[0];
+  const arrival = rightAfter[0];
+  if (!tail || !preceding || !lastLeft || !head || !arrival) return;
+  if (oldSource.length !== newSource.length + 1 || tail.block <= origin.block) return;
+  if (matches.get(arrival) !== tail || matches.get(lastLeft) !== preceding) return;
+
+  const near = (a: number, b: number) => Math.abs(a - b) <= MOVE_PT;
+  const splitStart = newSource.findIndex((r) => r.block === caret.block);
+  const firstHalfEnd = newSource[splitStart - 1];
+  if (!firstHalfEnd || firstHalfEnd.block !== origin.block) return;
+  if (!near(newSource[splitStart]!.base - firstHalfEnd.base, lineH + paraGap)) return;
+  const pitch = lineH + (tail.block === preceding.block ? 0 : paraGap);
+  if (!near(tail.base - preceding.base, pitch)) return;
+  if (!near(lastLeft.base - preceding.base, paraGap)) return;
+  if (tail.base > bounds.last + MOVE_PT || tail.base + paraGap <= bounds.last + MOVE_PT) return;
+  if (!near(head.base, bounds.first) || !near(arrival.base, head.base)) return;
+  if (!near(tail.left - columns[source]!.left, arrival.left - columns[destination]!.left)) return;
+
+  const moved = new Set([arrival]);
+  const advance = lineH + (tail.block === head.block ? 0 : paraGap);
+  for (const [i, was] of rightBefore.entries()) {
+    const row = rightAfter[i + 1];
+    if (!row || matches.get(row) !== was) break;
+    if (row.base > bounds.last + MOVE_PT) break;
+    if (!near(row.left, was.left) || !near(row.base - was.base, advance)) break;
+    moved.add(row);
+  }
+  return moved;
+}
+
+export type TypingEvidence = {
+  /** The observed caret after Enter in a scripted split and join. */
+  split?: Pick<Frame, 't' | 'caret'>;
+  /** The settled frame after a scripted second click and before typing there. */
+  secondTarget?: Frame;
+};
+
+const rowsAbove = (f: Frame, at: Row, g: Geometry, atGeometry = g) =>
+  f.rows.filter((r) => isText(r) && norm(r.text) && r !== at && before(r, at, g, atGeometry));
+
 /**
  * Typing: `rest` is the frame before the first key, `frames` every frame from the first key on.
- * Rows are followed by their text; the caret's block is the edited one.
+ * Rows are followed by their text; the caret's block is the edited one. `all` is the page at rest
+ * on every sheet (a snapshot): where a line now drawn was, when it was on a sheet out of the window.
  */
-export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
+export function typing(
+  rest: Frame,
+  frames: Frame[],
+  g: FrameGeometry,
+  all?: Frame,
+  evidence?: TypingEvidence,
+): Typing {
   const out: Typing = {
     above: { n: 0, what: [] },
     below: { n: 0, what: [] },
     caret: { n: 0, what: [] },
   };
-  const restLines = (block: number) =>
-    rest.rows.filter((r) => isText(r) && r.block === block).length;
   // Where the person types: the caret's line before the first key (after it, where a selection
   // was deleted). Every line before it stays as it was: its words, its place.
   const first = frames.find((f) => caretRow(f));
-  const at0 = caretRow(rest) ?? (first ? caretRow(first) : null);
+  const restGeometry = geometryFor(rest, g);
+  const allGeometry = all ? geometryFor(all, g) : restGeometry;
+  const restCaret = caretRow(rest);
+  const at0 = restCaret ?? (first ? caretRow(first) : null);
+  const at0Geometry = !restCaret && first ? geometryFor(first, g) : restGeometry;
   const edited0 = rest.caret?.block ?? first?.caret?.block ?? -1;
-  const above0 = at0
-    ? rest.rows.filter((r) => isText(r) && norm(r.text) && r !== at0 && before(r, at0, g))
-    : [];
+  const split = evidence?.split;
+  const splitBlock =
+    rest.caret && split && split.t >= rest.t && split.caret?.block === edited0 + 1
+      ? edited0 + 1
+      : undefined;
+  const target = evidence?.secondTarget;
+  const secondTarget = target && target.t >= rest.t ? target : undefined;
+  const secondEdit = secondTarget?.caret?.block;
+  const above0 = at0 ? rowsAbove(rest, at0, restGeometry, at0Geometry) : [];
+  const at1 = secondTarget && caretRow(secondTarget);
+  const secondAbove =
+    secondTarget && at1
+      ? { frame: secondTarget, rows: rowsAbove(secondTarget, at1, geometryFor(secondTarget, g)) }
+      : undefined;
+  const kept = new Set(above0);
+  const restLines = (block: number) =>
+    rest.rows.filter((r) => isText(r) && r.block === block).length;
+  const restCount = restLines(edited0);
+  const additionalRestCount =
+    secondEdit === undefined || secondEdit === edited0 ? 0 : restLines(secondEdit);
+  const restText = rest.rows.filter((r) => isText(r) && norm(r.text));
+  const outsideWindow = all?.rows.filter((r) => !rest.sheets.includes(r.sheet));
+  // Where the caret is in a frame that does not draw it: where it was last drawn.
+  let at: Row | null = at0;
+  let atGeometry = at0Geometry;
+  let block = edited0;
   for (const f of frames) {
-    const at = caretRow(f);
-    if (!at) continue;
-    const block = f.caret!.block;
-    const same = f.rows.filter((r) => isText(r) && r.block === block).length === restLines(edited0);
+    const current = geometryFor(f, g);
+    const now = caretRow(f);
+    if (now) {
+      at = now;
+      atGeometry = current;
+    }
+    if (f.caret) block = f.caret.block;
+    // Enter adds one galley child right after the old caret block. While it is split, the new
+    // child is the second half of the edit, and the following children's indices are one higher.
+    const activeSplit = splitBlock !== undefined && block === splitBlock ? splitBlock : undefined;
+    const referenceBlock = (r: Row) =>
+      activeSplit !== undefined && r.block >= activeSplit ? r.block - 1 : r.block;
+    const secondBlock =
+      secondTarget && secondEdit === block && f.t >= secondTarget.t ? block : undefined;
+    const edited = (b: number) => b === edited0 || b === secondBlock;
+    // When the active edit is known, its text cannot stand in for an unrelated line with the
+    // same words. A proved split has the stronger correspondence of individual paragraphs.
+    const canMatch: CanMatch | undefined =
+      activeSplit !== undefined
+        ? (was, now) => was.block === referenceBlock(now)
+        : block >= 0 && (block === edited0 || secondBlock !== undefined)
+          ? (was, now) => edited(was.block) === edited(now.block)
+          : undefined;
+    // Both split children contribute to the edited paragraph's line count.
+    const editedBlock = activeSplit === undefined ? block : edited0;
+    const mine = f.rows.filter((r) => {
+      const original = referenceBlock(r);
+      return (
+        isText(r) &&
+        (original === editedBlock || (secondBlock !== undefined && original === edited0))
+      );
+    }).length;
+    const growth = mine - restCount - (secondBlock === undefined ? 0 : additionalRestCount);
+    const same = growth === 0 || mine === 0;
+    const addsGap = activeSplit !== undefined && growth === 0 && mine > 0 && current.paraGap > 0;
     const above: string[] = [];
     const below: string[] = [];
-    const shown = new Set(rest.sheets.filter((n) => f.sheets.includes(n)));
+    const shown = shownIn(rest, f);
+    const later = secondAbove && f.t >= secondAbove.frame.t ? secondAbove : undefined;
+    const shownAbove = later ? shownIn(later.frame, f) : shown;
     let currentText: ReturnType<typeof byText> | undefined;
-    for (const was of above0) {
-      if (!shown.has(was.sheet)) continue;
+    for (const was of later?.rows ?? above0) {
+      if (!shownAbove.has(was.sheet)) continue;
       const now = (currentText ??= byText(f.rows)).get(norm(was.text));
       if (!now) {
         above.push(`p${was.sheet} broken anew above the caret: "${was.text.slice(0, 40)}"`);
         continue;
       }
-      const near = now.reduce((a, b) =>
-        Math.abs(b.sheet - was.sheet) * 1e4 + Math.abs(b.base - was.base) <
-        Math.abs(a.sheet - was.sheet) * 1e4 + Math.abs(a.base - was.base)
-          ? b
-          : a,
-      );
+      const near = now.reduce((a, b) => (distance(b, was) < distance(a, was) ? b : a));
       if (
         near.sheet !== was.sheet ||
         Math.abs(near.base - was.base) > 0.05 ||
@@ -303,26 +520,77 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
           `p${was.sheet} moved ${(near.base - was.base).toFixed(2)} pt: "${was.text.slice(0, 40)}"`,
         );
     }
-    for (const { now, was } of follow(rest.rows, f.rows)) {
-      if (!shown.has(now.sheet)) continue;
+    const anew = new Map<number, string[]>();
+    const gone = new Map<number, string[]>();
+    const { matches, matched } = matchOccurrences(restText, f.rows, { canMatch });
+    const transferred =
+      addsGap && at0 && now ? splitColumnTransfer(rest, f, at0, now, current, matches) : undefined;
+    const known = outsideWindow?.length
+      ? matchOccurrences(
+          outsideWindow,
+          f.rows.filter((r) => !matches.has(r)),
+          { canMatch },
+        ).matches
+      : null;
+    for (const now of f.rows) {
+      if (!isText(now) || !norm(now.text)) continue;
+      if (!shown.has(now.sheet) || !at) continue;
       // Lines above the caret are counted above; the edited block's own lines are the edit.
-      if (before(now, at, g) || now === at) continue;
-      if (now.block === block || !was) continue;
+      if (before(now, at, current, atGeometry) || now === at) continue;
+      if (now.block === block || (secondBlock !== undefined && referenceBlock(now) === edited0))
+        continue;
+      if (transferred?.has(now)) continue;
+      const earlier = matches.get(now);
+      const was = earlier ?? known?.get(now);
+      if (!was) {
+        put(
+          anew,
+          referenceBlock(now),
+          `p${now.sheet} broken anew below the caret: "${now.text.slice(0, 40)}"`,
+        );
+        continue;
+      }
       if (
         Math.abs(was.base - now.base) <= MOVE_PT &&
         Math.abs(was.left - now.left) <= MOVE_PT &&
         was.sheet === now.sheet
       )
         continue;
-      if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g)) {
+      if (
+        was.sheet !== now.sheet ||
+        columnOf(was, earlier ? restGeometry : allGeometry) !== columnOf(now, current)
+      ) {
         if (same)
           below.push(`p${was.sheet}->p${now.sheet} changed column: "${now.text.slice(0, 40)}"`);
         continue;
       }
       const dy = now.base - was.base;
-      if (same || Math.abs(was.left - now.left) > MOVE_PT || !wholeLines(dy, g))
+      const followsEdit = same
+        ? addsGap && Math.abs(dy - current.paraGap) <= MOVE_PT
+        : wholeLines(dy, current);
+      if (Math.abs(was.left - now.left) > MOVE_PT || !followsEdit)
         below.push(`p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`);
     }
+    // Lost lines below the edit, allowing new lines to push the tail out of the window.
+    if (at) {
+      const belowEdit = restText.filter(
+        (r) => !kept.has(r) && r !== at0 && r.block !== edited0 && r.block !== secondBlock,
+      );
+      const pushed = pushedPastLast(
+        belowEdit,
+        matched,
+        Math.max(...shown),
+        growth,
+        at0 ?? at,
+        restGeometry,
+        at0 ? at0Geometry : atGeometry,
+      );
+      for (const was of belowEdit) {
+        if (!shown.has(was.sheet) || matched.has(was) || pushed.has(was)) continue;
+        put(gone, was.block, `p${was.sheet} gone below the caret: "${was.text.slice(0, 40)}"`);
+      }
+    }
+    below.push(...rebroken(anew, gone));
     if (above.length > out.above.n) out.above = { n: above.length, what: above };
     if (below.length > out.below.n) out.below = { n: below.length, what: below };
   }
@@ -349,9 +617,10 @@ export function typing(rest: Frame, frames: Frame[], g: Geometry): Typing {
  * the paragraph before it. Returns how far it is from the paper's own gap (lineH + paraGap), in
  * points, or null if the two lines are not in one column.
  */
-export function newParagraphGap(split: Frame, g: Geometry): number | null {
+export function newParagraphGap(split: Frame, geometry: FrameGeometry): number | null {
   const at = caretRow(split);
   if (!at || !split.caret) return null;
+  const g = geometryFor(split, geometry);
   const prev = split.rows
     .filter(
       (r) =>
@@ -407,10 +676,29 @@ export function editedBlocks(before: Frame, after: Frame): Set<number> {
 }
 
 /**
- * The build landing: `held` is the last frame before it was let through, `frames` every frame
- * after, the last at rest. `edited` are the blocks the edit changed (`editedBlocks`).
+ * The blocks a typed edit changed: the caret's block just before the first key, and where it ends
+ * (after a citation in one paragraph, then after maths in the next). The first typing frame may
+ * already have drawn a new paragraph brought up by Enter, then taken back by Backspace. A paragraph
+ * the page rebroke while the person typed elsewhere is what 10 and 14 count.
  */
-export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Geometry): Landing {
+export function typedBlocks(frames: Frame[], aim?: Frame): Set<number> {
+  const at = frames.filter((f) => f.caret);
+  return new Set(
+    [aim?.caret ?? at[0]?.caret, at.at(-1)?.caret].flatMap((c) => (c ? [c.block] : [])),
+  );
+}
+
+/**
+ * The build landing: `held` is the last frame before it was let through, `frames` every frame
+ * after, the last at rest. `edited` are the blocks the edit changed (`typedBlocks`, or for an
+ * undo `editedBlocks`).
+ */
+export function landing(
+  held: Frame,
+  frames: Frame[],
+  edited: Set<number>,
+  g: FrameGeometry,
+): Landing {
   const out: Landing = {
     moved: { n: 0, what: [] },
     jumped: { n: 0, what: [] },
@@ -418,16 +706,38 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
   };
   const heldLines = held.rows.filter((r) => isText(r) && edited.has(r.block));
   const heldLast = heldLines.sort((a, b) => b.sheet - a.sheet || b.base - a.base)[0];
+  const heldText = held.rows.filter((r) => isText(r) && norm(r.text));
+  const outsideEdit = heldText.filter((r) => !edited.has(r.block));
+  const heldGeometry = geometryFor(held, g);
+  // Landing lays out the same source. A repeat that moves into another's old position must still
+  // be paired with its own galley child first. A row in the edit can rebreak into the words of a
+  // row outside it, so pair those groups separately. Require the same child beyond held sheets.
+  const heldSheets = new Set(held.sheets);
+  const last = frames.at(-1);
+  let landedByHeld: ReadonlyMap<Row, Row> | undefined;
   for (const f of frames) {
+    const current = geometryFor(f, g);
     const mine = f.rows.filter((r) => isText(r) && edited.has(r.block)).length;
-    const sameCount = mine === heldLines.length || mine === 0;
+    const growth = mine - heldLines.length;
+    const sameCount = growth === 0 || mine === 0;
     const what: string[] = [];
-    const shown = new Set(held.sheets.filter((n) => f.sheets.includes(n)));
-    for (const { now, was } of follow(held.rows, f.rows)) {
+    const anew = new Map<number, string[]>();
+    const gone = new Map<number, string[]>();
+    const shown = shownIn(held, f);
+    const { matches, matched } = matchOccurrences(heldText, f.rows, {
+      preferSameBlock: true,
+      canMatch: (was, now) =>
+        edited.has(was.block) === edited.has(now.block) &&
+        (!f.allSheets || heldSheets.has(now.sheet) || was.block === now.block),
+    });
+    if (f === last) landedByHeld = matched;
+    for (const now of f.rows) {
+      if (!isText(now) || !norm(now.text)) continue;
+      const was = matches.get(now);
       if (!shown.has(now.sheet) || (was && !shown.has(was.sheet))) continue;
-      if (edited.has(now.block) || (was && edited.has(was.block))) continue;
+      if (edited.has(now.block)) continue;
       if (!was) {
-        what.push(`p${now.sheet} drawn anew: "${now.text.slice(0, 40)}"`);
+        put(anew, now.block, `p${now.sheet} drawn anew: "${now.text.slice(0, 40)}"`);
         continue;
       }
       const dy = now.base - was.base;
@@ -437,19 +747,30 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
         now.sheet === was.sheet
       )
         continue;
-      const below = heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, g);
+      const below =
+        heldLast && was.sheet === heldLast.sheet && !before(was, heldLast, heldGeometry);
       if (
         !sameCount &&
         below &&
         now.sheet === was.sheet &&
         Math.abs(now.left - was.left) <= MOVE_PT &&
-        wholeLines(dy, g)
+        wholeLines(dy, current)
       )
         continue;
       what.push(
         `p${was.sheet}->p${now.sheet} moved ${dy.toFixed(2)} pt: "${now.text.slice(0, 40)}"`,
       );
     }
+    // The tail may move past the window, but a snapshot can look for it on every sheet.
+    const pushed =
+      heldLast && !f.allSheets
+        ? pushedPastLast(outsideEdit, matched, Math.max(...shown), growth, heldLast, heldGeometry)
+        : null;
+    for (const was of outsideEdit) {
+      if ((!f.allSheets && !shown.has(was.sheet)) || matched.has(was) || pushed?.has(was)) continue;
+      put(gone, was.block, `p${was.sheet} gone: "${was.text.slice(0, 40)}"`);
+    }
+    what.push(...rebroken(anew, gone));
     if (what.length > out.moved.n) out.moved = { n: what.length, what };
     const b = buildsOf(f);
     // Seen: what the page draws changes when the part that lagged catches up (a citation drawn
@@ -462,15 +783,20 @@ export function landing(held: Frame, frames: Frame[], edited: Set<number>, g: Ge
       );
   }
   out.mixed.n = out.mixed.what.length ? 1 : 0;
-  const last = frames.at(-1);
-  if (last)
-    for (const { now, was } of follow(held.rows, last.rows)) {
-      if (!was) continue;
-      if (was.sheet !== now.sheet || columnOf(was, g) !== columnOf(now, g))
+  // 15 uses the same occurrence pairs as 14, in held reading order.
+  if (last && landedByHeld) {
+    const settled = geometryFor(last, g);
+    for (const was of heldText) {
+      const now = landedByHeld.get(was);
+      if (!now) continue;
+      const from = columnOf(was, heldGeometry);
+      const to = columnOf(now, settled);
+      if (was.sheet !== now.sheet || from !== to)
         out.jumped.what.push(
-          `p${was.sheet} col ${columnOf(was, g)} -> p${now.sheet} col ${columnOf(now, g)}: "${now.text.slice(0, 40)}"`,
+          `p${was.sheet} col ${from} -> p${now.sheet} col ${to}: "${now.text.slice(0, 40)}"`,
         );
     }
+  }
   out.jumped.n = out.jumped.what.length;
   return out;
 }

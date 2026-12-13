@@ -22,32 +22,45 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pdfText } from '../../apps/workers/src/linemap';
+import { frameFromLook, PX } from '../../apps/web/lib/pages/sheets.ts';
 import { reportOf, type ServedLook as Served } from '../../apps/web/lib/pages/styles.ts';
-import type { LineMap } from '../../packages/latex/src/linemap.ts';
+import { blockHash, type LineMap } from '../../packages/latex/src/linemap.ts';
+import type { PaperLook } from '../../packages/latex/src/look.ts';
 import { readZip, writeZip } from '../../packages/server/src/archive';
 import { type Held, nextAnswer, said } from '../../scripts/pages/feel/answers.ts';
 import { agreement, type Agreement, type ServedLook } from '../../scripts/pages/feel/breaks.ts';
 import {
   editedBlocks,
   type Geometry,
+  geometryOnPage,
   landing,
   newParagraphGap,
+  norm,
+  typedBlocks,
   typing,
+  type TypingEvidence,
   worst,
 } from '../../scripts/pages/feel/frames.ts';
 import { type Frame, installRecorder, type RecorderApi } from '../../scripts/pages/feel/record.ts';
 import {
+  BASE_PT,
   type Block,
+  LEFT_PT,
   paragraphGap,
   pdfLines,
+  type PdfLine,
   type Rect,
+  type Rest,
   rest,
+  RIGHT_PT,
 } from '../../scripts/pages/feel/rest.ts';
 import {
   type Baseline,
   better,
   type Criterion,
+  fewer,
   kept,
+  type Measured,
   table,
   worse,
   zero,
@@ -482,8 +495,10 @@ const citeAndMaths =
       // The caret should be right after it, as a person clicking there sees it. Where it is not,
       // that is counted (11), and the person types where the caret is (13 then counts the file).
       await still(page);
-      const caret = (await snapshot(page, 'caret')).caret;
-      ctx.note(`${what}Caret`, caret ?? null);
+      const target = await snapshot(page, 'caret');
+      const { caret } = target;
+      ctx.note(`${what}Caret`, caret);
+      if (what === 'math') ctx.note('secondTarget', target);
       const before = caret?.before ?? '';
       if (!bare(before).endsWith(bare(at.text).slice(-3)))
         ctx.misplaced(
@@ -622,6 +637,51 @@ const PAPERS: Paper[] = [
       { name: '10', act: undo, typed: false },
     ],
   },
+  {
+    // The parts of a conference paper that the two papers above lack and the owner's has, in our
+    // own words (fixtures/pages-feel/parts, in twocol's style): notes at a column's foot, a figure
+    // and a table at the top of the next column, theorems, a heading in small capitals, a web
+    // address and inline code, a list indented 2em, and an appendix in one column. The CI's stand-in
+    // for the owner's paper: a change that breaks these on it is seen here too.
+    name: 'parts',
+    root: 'main.tex',
+    files: () => [
+      ...folder(join(FIXTURES, 'parts')),
+      ...folder(join(FIXTURES, 'twocol'), ['confstyle.sty']),
+    ],
+    edits: [
+      // In the paragraph with the first note's mark.
+      { name: '1', act: typeAt('Footnotes are', 'Footnotes are', ' almost') },
+      // At the left column's foot, over the notes, until the words go on under the figure and
+      // the table at the top of the right column.
+      {
+        name: '2',
+        act: flow('the source that makes them.', 'the source that makes them.', 'column', RUN_ON),
+      },
+      // Enter in the paragraph that leads into the list, then Backspace.
+      { name: '4', act: splitJoin('Here is what the rest') },
+      // In a list item, set as ICML sets lists (indented 2em, the label 5pt from the text).
+      {
+        name: '6',
+        act: typeAt('Figures and tables that float', 'Figures and tables that float', ' as a rule'),
+      },
+      // In a lemma, set in italic.
+      {
+        name: '11',
+        act: typeAt(
+          'If every line of a column is in place,',
+          'If every line of a column is in place,',
+          ' as the PDF has it,',
+        ),
+      },
+      // In the appendix, in one column.
+      {
+        name: '12',
+        act: typeAt('A person who types in it', 'A person who types in it', ' on any page'),
+      },
+      { name: '10', act: undo, typed: false },
+    ],
+  },
 ];
 
 /** The official ICML 2027 kit, where FEEL_ICML_KIT names its folder (not in the repo: no licence). */
@@ -723,6 +783,7 @@ if (KIT)
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type Build = { id: string; status: string; stale: boolean };
+type FeelLook = ServedLook & { look: Served & Partial<Pick<PaperLook, 'columnChanges'>> };
 const latest = async (page: Page) =>
   (
     (await (await page.request.get(`/projects/${projectOf(page)}/builds`)).json()) as {
@@ -752,10 +813,10 @@ async function built(page: Page): Promise<Build> {
 }
 
 /** What the build made that the page reads: its line map and look, once the worker has made them. */
-async function madeOf(page: Page, build: string) {
+async function layoutOf(page: Page, build: string) {
   const base = `/projects/${projectOf(page)}/builds/${build}`;
   let map: (LineMap & { rects?: Rect[] }) | null = null;
-  let look: ServedLook | null = null;
+  let look: FeelLook | null = null;
   await expect
     .poll(
       async () => {
@@ -763,7 +824,7 @@ async function madeOf(page: Page, build: string) {
         if (l.status() === 200) map = (await l.json()) as LineMap & { rects?: Rect[] };
         const k = await page.request.get(`${base}/look`);
         if (k.status() === 200) {
-          const served = (await k.json()) as Served;
+          const served = (await k.json()) as FeelLook['look'];
           look = { look: served, report: reportOf(served) };
         } else if (k.status() === 404) return 'no look';
         return map && look ? 'made' : 'making';
@@ -771,9 +832,14 @@ async function madeOf(page: Page, build: string) {
       { message: 'the build’s line map and look are made', timeout: 120_000, intervals: [500] },
     )
     .toBe('made');
-  const pdf = await page.request.get(`${base}/pdf`);
+  return { map: map!, look: look! };
+}
+
+async function madeOf(page: Page, build: string) {
+  const layout = await layoutOf(page, build);
+  const pdf = await page.request.get(`/projects/${projectOf(page)}/builds/${build}/pdf`);
   expect(pdf.status()).toBe(200);
-  return { map: map!, look: look!, pdf: await pdfText(new Uint8Array(await pdf.body())) };
+  return { ...layout, pdf: await pdfText(new Uint8Array(await pdf.body())) };
 }
 
 const editorText = (page: Page) =>
@@ -790,14 +856,31 @@ async function exported(page: Page, root: string) {
   return Buffer.from(entries.find((e) => e.path === root)!.bytes).toString();
 }
 
-const geometryOf = (look: ServedLook, map: LineMap): Geometry & { block: Block } => {
+const geometryOf = (look: FeelLook, map: LineMap): Geometry & { block: Block } => {
   const L = look.look;
   const tex = (what: string) => look.report?.find((r) => r.what === what)?.tex ?? null;
-  const lineH = tex('line spacing (\\baselineskip)') ?? L.leading.value ?? 12;
+  const leading = tex('line spacing (\\baselineskip)') ?? L.leading.value;
+  const lineH = leading ?? 12;
   const first = L.margins.topToFirstBaseline ?? 72;
+  // The normal-column limit comes from the view's layout, with the measured look present.
+  const nominal =
+    L.usable &&
+    typeof L.margins.topToFirstBaseline === 'number' &&
+    typeof L.textBlock.firstToLastBaseline === 'number' &&
+    typeof L.textBlock.linesPerColumn === 'number' &&
+    L.textBlock.linesPerColumn > 0 &&
+    typeof leading === 'number' &&
+    leading > 0
+      ? frameFromLook(look)
+      : null;
   return {
     columns: L.columns.map((c) => ({ left: c.left, right: c.right })),
+    columnChanges: L.columnChanges ?? [],
     lineH,
+    columnBaselines:
+      nominal?.cols === 2
+        ? { first, last: first + (nominal.colH - nominal.lineH) / PX }
+        : undefined,
     paraGap: paragraphGap(
       map.blocks.filter((b) => b.confidence === 'exact'),
       lineH,
@@ -808,6 +891,130 @@ const geometryOf = (look: ServedLook, map: LineMap): Geometry & { block: Block }
     },
   };
 };
+
+/** Criterion 6 must compare the opening prose of the edited appendix page. */
+function checkPartsAppendix(
+  file: string,
+  source: string,
+  map: LineMap & { rects?: Rect[] },
+  snap: Frame,
+  lines: PdfLine[],
+  geometry: Geometry & { block: Block },
+  starts: Rest['starts'],
+) {
+  const lead = 'The appendix is set in a single column';
+  const typed = 'on any page';
+  const phrase = `A person who types in it ${typed}`;
+  const from = source.indexOf(lead);
+  expect(from, 'the appendix paragraph in the editor').toBeGreaterThanOrEqual(0);
+  expect(source.indexOf(lead, from + 1), 'the appendix paragraph is unique').toBe(-1);
+  const to = source.indexOf('\n\n', from);
+  const edit = source.indexOf(phrase, from);
+  expect(edit, 'the stock edit in the appendix paragraph').toBeGreaterThan(from);
+  const editEnd = edit + phrase.length;
+  expect(editEnd).toBeLessThan(to);
+  expect(source.indexOf(phrase, edit + 1), 'the edited phrase is unique').toBe(-1);
+  const blocks = map.blocks.filter((b) => b.file === file && b.from === from && b.to === to);
+  expect(blocks, 'the exact source range in the settled build map').toHaveLength(1);
+  const paragraph = blocks[0]!;
+  expect(paragraph).toMatchObject({
+    kind: 'para',
+    confidence: 'exact',
+    hash: blockHash(source.slice(from, to)),
+  });
+  const mapped = paragraph.lines.map((line, i) => ({
+    ...line,
+    from: i ? paragraph.lines[i - 1]!.next! : from,
+  }));
+  const sheets = [...new Set(mapped.map((line) => line.page))];
+  expect(sheets, 'the mapped appendix prose is on one sheet').toHaveLength(1);
+  const sheet = sheets[0]!;
+  const editLine = mapped.findIndex(
+    (line) => line.from <= editEnd - typed.length && editEnd <= line.to,
+  );
+  expect(editLine, 'the inserted words belong to a line after the opener').toBeGreaterThan(0);
+
+  const matchLine = (index: number, name: string) => {
+    const line = mapped[index]!;
+    const text = norm(source.slice(line.from, line.to));
+    const pdf = lines.filter((l) => l.page === sheet && norm(l.text) === text);
+    const drawn = snap.rows.filter(
+      (r) =>
+        r.sheet === sheet && r.kind !== 'picture' && r.kind !== 'folio' && norm(r.text) === text,
+    );
+    expect(pdf, `${name} has one PDF line with the mapped source text`).toHaveLength(1);
+    expect(drawn, `${name} has one drawn row with the mapped source text`).toHaveLength(1);
+    const [p] = pdf;
+    const [r] = drawn;
+    expect(r!.kind, name).toBe('line');
+    expect(Math.abs(p!.y - line.y), `${name} PDF baseline in the map`).toBeLessThanOrEqual(BASE_PT);
+    expect(
+      Math.abs(p!.left - line.x - (line.lead ?? 0)),
+      `${name} PDF left edge in the map`,
+    ).toBeLessThanOrEqual(LEFT_PT);
+    expect(Math.abs(r!.base - p!.y), `${name} drawn baseline`).toBeLessThanOrEqual(BASE_PT);
+    expect(Math.abs(r!.left - p!.left), `${name} drawn left edge`).toBeLessThanOrEqual(LEFT_PT);
+    expect(Math.abs(r!.right - p!.right), `${name} drawn right edge`).toBeLessThanOrEqual(RIGHT_PT);
+    return { pdf: p!, row: r! };
+  };
+  const opener = matchLine(0, 'appendix opener');
+  const second = matchLine(1, 'second appendix line');
+  const edited = matchLine(editLine, 'edited appendix line');
+  expect(
+    norm(opener.pdf.text).startsWith(norm(lead)),
+    'the mapped opener starts the paragraph',
+  ).toBe(true);
+  expect(second.row.block).toBe(opener.row.block);
+  expect(edited.row.block).toBe(opener.row.block);
+  const narrowWidth = Math.max(...geometry.columns.map((c) => c.right - c.left));
+  const wide = (l: { left: number; right: number }) => l.right - l.left > narrowWidth;
+  expect([opener.pdf, opener.row, edited.pdf, edited.row].every(wide)).toBe(true);
+
+  expect(
+    geometry.columnChanges,
+    'the build Look identifies the full-width appendix sheet',
+  ).toContain(sheet);
+  expect(geometryOnPage(geometry, sheet).columns).toHaveLength(1);
+  expect(
+    snap.sheets.some((page) => page < sheet && starts.ofByPage[page] === 2),
+    'an earlier sheet has two C6 comparisons',
+  ).toBe(true);
+  expect(snap.rows.some((r) => r.kind === 'picture' && [sheet - 1, sheet].includes(r.sheet))).toBe(
+    false,
+  );
+  const { block } = geometry;
+  const body = lines.filter((l) => l.col === 0 && l.y >= block.first - 2 && l.y <= block.last + 2);
+  expect(
+    norm(body.find((l) => l.page === sheet - 1)?.text ?? ''),
+    'the preceding sheet starts with the appendix heading',
+  ).toBe(norm('A The Appendix in One Column'));
+  expect(starts.ofByPage[sheet - 1]).toBe(1);
+  const prose = body.filter((l) => l.page === sheet);
+  expect(prose.slice(0, 2), 'the full-width PDF opens with the mapped prose').toEqual([
+    opener.pdf,
+    second.pdf,
+  ]);
+  expect(prose.filter((l) => l.text.length > 20 && wide(l)).length).toBeGreaterThanOrEqual(10);
+
+  const prefix = `p${sheet} column 1 starts `;
+  const onSheet = (what: string) => what.startsWith(prefix);
+  expect(starts.ofByPage[sheet]).toBe(1);
+  expect(starts.what.filter(onSheet)).toEqual([]);
+  // Removing only the confirmed opener makes the independently matched second line take its place.
+  const withoutOpener = { ...snap, rows: snap.rows.filter((row) => row !== opener.row) };
+  const control = rest(withoutOpener, lines, geometry, block, map.rects ?? null).starts;
+  const nextText = second.row.text.slice(0, 40);
+  expect(
+    snap.rows.filter((row) => row.sheet === sheet && row.text.slice(0, 40) === nextText),
+  ).toEqual([second.row]);
+  expect({ ...control, what: control.what.filter((what) => !onSheet(what)) }).toEqual({
+    ...starts,
+    n: starts.n + 1,
+  });
+  expect(control.what.filter(onSheet)).toEqual([
+    `${prefix}"${nextText}", the PDF's "${opener.pdf.text.slice(0, 40)}"`,
+  ]);
+}
 
 // ---------------------------------------------------------------------------------------------
 
@@ -849,8 +1056,10 @@ for (const paper of PAPERS)
     await page.evaluate(installRecorder);
     await still(page);
     let made = await madeOf(page, build.id);
-    const g = geometryOf(made.look, made.map);
-    details.geometry = g;
+    const initialGeometry = geometryOf(made.look, made.map);
+    const byBuild = new Map([[build.id, initialGeometry]]);
+    const g = { ...initialGeometry, byBuild };
+    details.geometry = initialGeometry;
 
     // 16: the page's breaker against TeX's lines, over the first build's body paragraphs.
     const original = (await editorText(page))!;
@@ -859,24 +1068,55 @@ for (const paper of PAPERS)
     if (process.env.FEEL_DEBUG)
       writeFileSync(
         join(RESULTS, `${tag}-build.json`),
-        JSON.stringify({ source: original, blocks: made.map.blocks, look: made.look.look }),
+        JSON.stringify({
+          source: original,
+          blocks: made.map.blocks,
+          look: made.look.look,
+          // The PDF's lines and pictures, to count a rest again from `start` in the details.
+          pdf: made.pdf,
+          rects: made.map.rects ?? null,
+        }),
       );
     add(16, agree.paragraphs - agree.same, 'first build', agree.differ);
+    // What the numbers are counted over: fewer than the baseline's fails (a number that falls
+    // because less was measured is not an improvement).
+    const measured: Measured = { 5: 0, 6: 0, 16: agree.paragraphs };
+    const columnCoverage: {
+      where: string;
+      build: string;
+      changes: number[];
+      of: Record<number, number>;
+    }[] = [];
+    details.columnCoverage = columnCoverage;
 
     /** The page at rest against its build's PDF (5, 6, 8), and its frame counts (1-4, 7). */
     const atRestNow = async (where: string) => {
       const snap = await snapshot(page, where);
-      const r = rest(snap, pdfLines(made.pdf, g), g, g.block, made.map.rects ?? null);
+      expect(snap.marks.settled, `${where}: the page is settled on the scored build`).toBe(
+        build.id,
+      );
+      expect(snap.marks.newest, `${where}: the newest build is the scored build`).toBe(build.id);
+      const settledGeometry = byBuild.get(build.id)!;
+      const lines = pdfLines(made.pdf, settledGeometry);
+      const r = rest(snap, lines, settledGeometry, settledGeometry.block, made.map.rects ?? null);
       add(5, r.placed.n, where, r.placed.what);
       add(6, r.starts.n, where, r.starts.what);
       add(8, r.missing.n, where, r.missing.what);
-      return snap;
+      measured[5] += r.placed.of;
+      measured[6] += r.starts.of;
+      columnCoverage.push({
+        where,
+        build: build.id,
+        changes: settledGeometry.columnChanges ?? [],
+        of: r.starts.ofByPage,
+      });
+      return { snap, lines, starts: r.starts };
     };
     const moment = (where: string, frames: Frame[]) => {
       const w = worst(frames, g);
       for (const c of [1, 2, 3, 4, 7] as const) add(c, w[c].n, where, w[c].what);
     };
-    const start = await atRestNow('start');
+    const { snap: start } = await atRestNow('start');
     details.start = start;
     if (process.env.FEEL_DEBUG)
       details.debug = await page.evaluate((G) => {
@@ -988,6 +1228,7 @@ for (const paper of PAPERS)
         const next = await built(page);
         if (next.id !== prev) {
           made = await madeOf(page, next.id);
+          byBuild.set(next.id, geometryOf(made.look, made.map));
           await expect
             .poll(() => held.some((h) => h.id === next.id && h.what === 'lines' && !h.pictures), {
               message: 'the page has asked for the new line map',
@@ -1020,6 +1261,18 @@ for (const paper of PAPERS)
         ).frames;
         await page.unrouteAll({ behavior: 'ignoreErrors' });
         if (process.env.FEEL_DEBUG) frames[where] = all;
+        const split = notes.split as Frame | undefined;
+        const secondTarget = notes.secondTarget as Frame | undefined;
+        if (secondTarget) notes.secondTarget = { t: secondTarget.t, caret: secondTarget.caret };
+        // If a build between the held and settled builds drew rows, score them with its look.
+        const observed = new Set(all.filter((f) => f.rows.length).map((f) => f.marks.settled));
+        if (split?.rows.length) observed.add(split.marks.settled);
+        if (secondTarget?.rows.length) observed.add(secondTarget.marks.settled);
+        for (const id of observed) {
+          if (!id || byBuild.has(id)) continue;
+          const layout = await layoutOf(page, id);
+          byBuild.set(id, geometryOf(layout.look, layout.map));
+        }
         const aim = all.filter((f) => f.label === 'aim');
         const typed = all.filter((f) => f.label === 'typing');
         const heldFrames = all.filter((f) => f.label === 'held');
@@ -1034,23 +1287,40 @@ for (const paper of PAPERS)
         // Typing (not undo): from the frame before the first key.
         const restFrame = aim.at(-1) ?? typed[0];
         if (edit.typed !== false && restFrame && typed.length) {
-          const t = typing(restFrame, typed, g);
+          const evidence: TypingEvidence = {
+            split: split && { t: split.t, caret: split.caret },
+            secondTarget,
+          };
+          if (process.env.FEEL_DEBUG && (evidence.split || evidence.secondTarget))
+            notes.typingEvidence = evidence;
+          const t = typing(restFrame, typed, g, before, evidence);
           add(9, t.above.n, where, t.above.what);
           add(10, t.below.n, where, t.below.what);
           add(11, t.caret.n, where, t.caret.what);
         }
-        const split = notes.split as Frame | undefined;
         if (split) {
           const off = newParagraphGap(split, g);
           notes.split = { gapOff: off };
           if (off === null || Math.abs(off) > 0.5)
             add(12, 1, where, [`the new paragraph's gap is ${off} pt from the paper's`]);
         }
-        const settled = await atRestNow(`${where}, at rest`);
+        const { snap: settled, lines, starts } = await atRestNow(`${where}, at rest`);
         if (landed.length) {
+          // Every frame of the landing that draws lines says which build they are drawn from.
+          expect(
+            landed.filter((f) => f.rows.length && !f.marks.settled).length,
+            `${where}: frames of the landing without the build their lines are drawn from`,
+          ).toBe(0);
           // Landing: from the last frame held.
           const heldLast = heldFrames.at(-1) ?? typed.at(-1) ?? restFrame!;
-          const l = landing(heldLast, [...landed, settled], editedBlocks(before, heldLast), g);
+          // The blocks typed in (a paragraph the page broke anew below them is not one: 10 and 14
+          // count it); for undo, every block it changed.
+          const keys =
+            edit.typed === false
+              ? new Set<number>()
+              : typedBlocks([...typed, ...heldFrames], aim.at(-1));
+          const edited = keys.size ? keys : editedBlocks(before, heldLast);
+          const l = landing(heldLast, [...landed, settled], edited, g);
           add(14, l.moved.n, where, l.moved.what);
           add(15, l.jumped.n, where, l.jumped.what);
           add(17, l.mixed.n, where, l.mixed.what);
@@ -1067,6 +1337,22 @@ for (const paper of PAPERS)
             `${saved !== target ? 'saved' : 'in the editor'}: ${JSON.stringify(got.slice(Math.max(0, i - 30), i + 30))}, the edit: ${JSON.stringify(target.slice(Math.max(0, i - 30), i + 30))}`,
           ]);
         }
+        if (paper.name === 'parts' && edit.name === '12') {
+          expect(inEditor, 'edit 12 editor source matches the intended edit').toBe(target);
+          expect(saved, 'edit 12 exported source matches the intended edit').toBe(target);
+          expect(build.id, 'edit 12 produced a new build').not.toBe(prev);
+          expect(settled.marks.settled, 'edit 12 settled on the measured build').toBe(build.id);
+          expect(settled.allSheets, 'edit 12 recorded all sheets at rest').toBe(true);
+          checkPartsAppendix(
+            paper.root,
+            target,
+            made.map,
+            settled,
+            lines,
+            byBuild.get(build.id)!,
+            starts,
+          );
+        }
         want = saved;
         lap('done');
         notes.seconds = took;
@@ -1074,17 +1360,24 @@ for (const paper of PAPERS)
     } finally {
       if (process.env.FEEL_DEBUG)
         writeFileSync(join(RESULTS, `${tag}-frames.json`), JSON.stringify(frames));
+      details.geometryByBuild = Object.fromEntries(byBuild);
       details.seconds = Math.round((Date.now() - t0) / 1000);
       details.scores = scores;
+      details.measured = measured;
       writeFileSync(join(RESULTS, `${tag}.json`), JSON.stringify(details, null, 1));
     }
     const base = JSON.parse(readFileSync(BASELINE, 'utf8')) as Baseline;
     console.log(table(paper.name, scores, base));
+    console.log(`feel check, ${paper.name}: counted over ${JSON.stringify(measured)}`);
     const lower = better(paper.name, scores, base);
     if (lower.length)
       console.log(
         `feel check, ${paper.name}: lower than the baseline (write these into it):\n  ${lower.join('\n  ')}`,
       );
+    expect(
+      fewer(paper.name, measured, base),
+      `${paper.name}: less measured than tests/e2e/pages-feel.baseline.json says`,
+    ).toEqual([]);
     expect(
       worse(paper.name, scores, base),
       `${paper.name}: numbers worse than tests/e2e/pages-feel.baseline.json (details in test-results/feel/${tag}.json)`,

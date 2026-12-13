@@ -1658,10 +1658,10 @@ describe('front matter: the title, authors and keywords as pieces (P20a)', () =>
     }
     // The fixtures' titles, plain authors and keywords are read (15 papers; pages-faces/boxfit's
     // `\title` and `\author` are the 30th and 31st, pages-feel/twocol's `\icmltitle` the 32nd,
-    // pages-bib/far's the 33rd);
+    // pages-bib/far's the 33rd, pages-feel/parts's `\icmltitle` the 34th);
     // the IEEE author (`\IEEEauthorblockN`) and the two elsarticle ones (`\author[a]`) are raw,
     // and none else.
-    expect({ read, raw }).toEqual({ read: 33, raw: 3 });
+    expect({ read, raw }).toEqual({ read: 34, raw: 3 });
   });
 
   test('random edits of the four templates’ front matter parse losslessly, as a full parse does', () => {
