@@ -104,7 +104,7 @@ export type FeatureEnv = {
    * Lay out again: `rebreak` after a size changed (text blocks forgotten are broken again),
    * `settle` after the pins changed.
    */
-  relayout(why: 'rebreak' | 'settle'): void;
+  relayout(why: 'rebreak' | 'settle', before?: () => void): void;
   /**
    * A field of the text's own (a formula's LaTeX) was left for somewhere outside the text, and
    * is closed now: the toolbar's tools act just after the construct that ends at `pos`, unless

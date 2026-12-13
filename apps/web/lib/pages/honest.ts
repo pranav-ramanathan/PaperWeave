@@ -32,12 +32,15 @@
 // parts, and the list says which (D7: Pages is shown with an approximate note, never a page that
 // claims more than it is). Pure: the facts come in, the words go out.
 //
-// Before any of that (G1-F26): a line of text the reader cannot see (covered.ts: cut off by its
-// box, or under a picture) is named, in red, in whatever state the build is. It is never one of
-// the parts "Approximate" counts, and never left unsaid because the build failed or is behind.
+// A line of text the reader cannot see (covered.ts: cut off by its box, or under a picture) is not
+// said here: the page's own check names it on the page's root, for tests (G1-F26), and the status
+// says what it would say without it. It is never one of the parts "Approximate" counts.
+//
+// Where it is said: one quiet indicator in the editor's toolbar row, outside the page area (the
+// owner's decision of 9 December, which replaces D7's note on the page), with the list and the
+// notes in its details (PagesView, features/settle.ts).
 import { STUCK } from '../buildstatus';
 import type { PdfState } from '../pdfstate';
-import { type Hidden, hiddenWords } from './covered';
 
 export const MATCHES = 'Matches the PDF';
 export const BUILDING = 'Building…';
@@ -87,8 +90,6 @@ export type PageFacts = {
   reading: boolean;
   /** What is not drawn as in the PDF (3 to 6 above). */
   unlike: readonly Unlike[];
-  /** Lines of text the reader cannot see (covered.ts), as last looked for; none: all are seen. */
-  hidden?: readonly Hidden[];
   /** Where the latest build failed: its first error (G1-F31). */
   error?: BuildError | null;
   /** The latest build has waited too long to be built (buildstatus.ts `waitedTooLong`). */
@@ -104,13 +105,10 @@ export type PageState =
   | 'ahead'
   | 'reading'
   | 'approximate'
-  | 'matches'
-  | 'covered';
+  | 'matches';
 
 /** What the status says, and the state it is in (for the style sheet and for tests). */
 export function pageStatus(f: PageFacts): { state: PageState; words: string } {
-  // A hidden line first, whatever the build is doing: nothing else the status says is worth more.
-  if (f.hidden?.length && !f.reading) return { state: 'covered', words: hiddenWords(f.hidden) };
   switch (f.pdf) {
     case 'unknown':
       return { state: 'quiet', words: '' };

@@ -42,16 +42,16 @@ import {
   readPdfLine,
   TOLERANCE_PT,
 } from '../../scripts/pages/fidelity';
-import { atRest, person, pointAfter, run, showSource } from './helpers';
+import { atRest, PAGES_SAID, PAGES_STATUS, person, pointAfter, run, showSource } from './helpers';
 import { covered, drawn } from './pages-drawn';
 import { inviteAndJoin, signInWithPaper } from './review-kit';
 
 export const VIEW = '[data-testid="pages-view"]';
 export const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 /** What the page says to the person (PagesView.ts): a key refused, an atom selected or deleted. */
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 /** The toolbar's line of news (FileEditor.tsx `Note`): a tool refused. */
 const NOTE = '[role="toolbar"][aria-label="Editor tools"] .note';
 const SOURCE = '.editor .source .cm-content';

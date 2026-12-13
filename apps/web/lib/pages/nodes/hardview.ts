@@ -100,7 +100,7 @@ import type { HeldEdits } from '../held';
 import { OVERLAP_SHARE } from '../honest';
 import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
-import { isFootnoteText, unprintedOf } from '../pageone';
+import { findPrintedText, isFootnoteText, unprintedOf } from '../pageone';
 import { type PdfDocLike, PdfDocs } from '../pdfdoc';
 import { escapedWords, escapePercents, percentWords, strayPercent } from '../percent';
 import {
@@ -121,7 +121,15 @@ import {
   type PrintedCaption,
 } from './float';
 import { isTable, TABLE_CSS, TableView } from './table';
-import { Front, FRONT_CSS, frontOf, type FrontField, type FrontLine, keyOf } from './title';
+import {
+  Front,
+  FRONT_CSS,
+  frontOf,
+  type FrontField,
+  type FrontLine,
+  isFrontBlock,
+  keyOf,
+} from './title';
 import {
   drawHard,
   type Hard,
@@ -306,8 +314,8 @@ export function commentHides(next: string, c: Command, ytext: Y.Text): boolean {
 export const isHard = (node: PMNode) =>
   node.type.name === 'raw_block' &&
   (/^\s*\\begin\s*\{(?!document\})/.test(node.attrs.src) ||
-    /^\s*\\(?:maketitle|bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
-    /^\s*\\twocolumn\s*\[/.test(node.attrs.src) ||
+    /^\s*\\(?:bibliography|printbibliography)(?![a-zA-Z])/.test(node.attrs.src) ||
+    isFrontBlock(node) ||
     !!sizedVerbatimAt(node.attrs.src));
 
 const CHANGED =
@@ -935,6 +943,8 @@ export function createHard(env: HardEnv): Hards {
     }
     if (j >= 0 && arriveAt(view, j, dir)) return;
     const sel =
+      findPrintedText($at, dir) ??
+      findPrintedText($at, dir > 0 ? -1 : 1) ??
       Selection.findFrom($at, dir, true) ??
       Selection.findFrom($at, dir > 0 ? -1 : 1, true) ??
       Selection.near($at, dir);
@@ -2116,7 +2126,7 @@ export function createHard(env: HardEnv): Hards {
 
   // ---- the build changed: every block is drawn again, and the layout with it -----------------
   let last: string | null = null;
-  const heard = () => {
+  const heard = (landed: boolean) => {
     const build = now()?.build ?? null;
     // The pictures of a build that is no longer the one shown are let go.
     if (last && last !== build) {
@@ -2127,7 +2137,7 @@ export function createHard(env: HardEnv): Hards {
     begin(env.doc());
     shownVersion++;
     for (const v of live) v.draw();
-    env.resize();
+    if (!landed) env.resize();
   };
   const unsubscribe = env.feed?.subscribe(heard);
   // Whether a block with no picture will get one says the PDF against the text: drawn again as

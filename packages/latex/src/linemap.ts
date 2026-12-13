@@ -11,7 +11,8 @@
 // the spike P02 (docs/pages-spike-linemap.md), which measured it on six papers: 84% of blocks
 // exact, and 0 wrong among 480 lines checked by hand and 6,594 checked against TeX's own marks.
 import { parse, textblocks, type Piece } from './parse.ts';
-import type { SyncTeX } from './synctex.ts';
+import { QUIET_LINE } from './quiet.ts';
+import type { SyncBox, SyncTeX } from './synctex.ts';
 
 /** A text item of a page as pdf.js gives it: `transform[4]`, `transform[5]` is its origin. */
 export type LineMapItem = { str: string; transform: number[]; width: number; height: number };
@@ -100,23 +101,20 @@ export function lineMapCounts(map: LineMap) {
 // The PDF's lines
 
 /** One line of the PDF: a line box of SyncTeX with the characters pdf.js found on it. */
-type PdfLine = {
-  page: number;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  d: number;
-  /** Its place in SyncTeX's order, which is the order of the page's content. */
-  order: number;
-  /** The source lines of what TeX put on it: [index into `inputs`, line]. */
-  recs: [number, number][];
+type TextBox = Pick<SyncBox, 'page' | 'x' | 'y' | 'w' | 'h' | 'd'> & {
   /** Its text, white space left out, in the spelling of canon(). */
   chars: string;
   /** A text item begins on it and runs past its end: its text cannot be trusted. */
   dirty: boolean;
   /** How far right of `x` its first text item starts (Infinity: it has none). */
   lead: number;
+};
+
+type PdfLine = TextBox & {
+  /** Its place in SyncTeX's order, which is the order of the page's content. */
+  order: number;
+  /** The source lines of what TeX put on it: [index into `inputs`, line]. */
+  recs: [number, number][];
 };
 
 /** Text may stick out of its line box by this much (margin kerning, an overfull line). */
@@ -184,14 +182,28 @@ function pdfLines(sync: SyncTeX, pages: LineMapPage[]) {
     line.recs.push([r.file, r.line]);
   }
   lines.sort((a, b) => a.order - b.order);
-  // The text of a line: the items whose baseline is in its box, left to right.
-  const onPage = new Map<number, PdfLine[]>();
+  assignPdfText(lines, pages);
+  // Which lines hold something of a source line, by file index and line.
+  const bySource = new Map<string, PdfLine[]>();
+  for (const l of lines)
+    for (const [file, n] of l.recs) {
+      const key = `${file}:${n}`;
+      const list = bySource.get(key);
+      if (!list) bySource.set(key, [l]);
+      else if (list.at(-1) !== l) list.push(l);
+    }
+  return bySource;
+}
+
+/** The text of a line: the items whose baseline is in its box, left to right. */
+export function assignPdfText(lines: TextBox[], pages: LineMapPage[]) {
+  const onPage = new Map<number, TextBox[]>();
   for (const l of lines) {
     const list = onPage.get(l.page);
     if (list) list.push(l);
     else onPage.set(l.page, [l]);
   }
-  const parts = new Map<PdfLine, { x: number; str: string; i: number }[]>();
+  const parts = new Map<TextBox, { x: number; str: string; i: number }[]>();
   pages.forEach((page, n) => {
     const here = onPage.get(n + 1);
     if (!here) return;
@@ -202,7 +214,7 @@ function pdfLines(sync: SyncTeX, pages: LineMapPage[]) {
       // From the PDF's space (y up from the view's bottom) to SyncTeX's (y down from its top).
       const x = e - page.view[0];
       const y = page.view[3] - f;
-      let best: PdfLine | null = null;
+      let best: TextBox | null = null;
       for (const l of here)
         if (
           // Starting in the line's box; or left of it and reaching into it: a list item's label
@@ -230,16 +242,6 @@ function pdfLines(sync: SyncTeX, pages: LineMapPage[]) {
     );
     l.lead = list[0]!.x - l.x;
   }
-  // Which lines hold something of a source line, by file index and line.
-  const bySource = new Map<string, PdfLine[]>();
-  for (const l of lines)
-    for (const [file, n] of l.recs) {
-      const key = `${file}:${n}`;
-      const list = bySource.get(key);
-      if (!list) bySource.set(key, [l]);
-      else if (list.at(-1) !== l) list.push(l);
-    }
-  return bySource;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -404,7 +406,7 @@ function mapBlock(
   // block, or the block is not exact.
   const notes = footnotes(text, pieces, start, U).map((n) => ({
     at: n.at,
-    run: noteLines(n.units, P, lineStart, lines.length),
+    run: noteLines(n.units, P, lineStart),
   }));
   // A line two notes could be is neither's.
   const claims = new Map<number, number>();
@@ -608,14 +610,14 @@ function footnotes(text: string, pieces: Piece[], start: number, U: Unit[]) {
 
 /**
  * The lines that are a note, and the marks it may begin with: a run of whole lines that read as
- * a mark (1 to MARK characters) and then the note's units, its text character for character and
- * what an atom in it printed as anything, ending where the run's last line ends. Null unless
- * exactly one run of lines reads so.
+ * a mark of minMark to maxMark characters and then the note's units, its text character for
+ * character and what an atom in it printed as anything, ending where the run's last line ends.
+ * Null unless exactly one run of lines reads so.
  */
-function noteLines(N: Unit[], P: PChar[], lineStart: number[], count: number) {
+function noteLines(N: Unit[], P: PChar[], lineStart: number[], minMark = 1, maxMark = MARK) {
   let run: { from: number; to: number; marks: Set<string> } | null = null;
-  for (let j = 0; j < count; j++)
-    for (let k = 1; k <= MARK && lineStart[j] + k < lineStart[j + 1]; k++) {
+  for (let j = 0; j < lineStart.length - 1; j++)
+    for (let k = minMark; k <= maxMark && lineStart[j] + k < lineStart[j + 1]; k++) {
       const end = readNote(N, P, lineStart[j] + k);
       if (end === null || !(end === P.length || P[end].line !== P[end - 1].line)) continue;
       const to = P[end - 1].line;
@@ -628,6 +630,49 @@ function noteLines(N: Unit[], P: PChar[], lineStart: number[], count: number) {
       );
     }
   return run;
+}
+
+/** Prove the crop of a literal note even when its printed mark is suppressed. */
+export function literalNoteRun(
+  text: string,
+  surrounding: string,
+  lines: { chars: string; dirty: boolean }[],
+) {
+  if (lines.some(({ chars, dirty }) => !chars || dirty)) return null;
+  const prose = parse(text).blocks.filter(({ body }) => body.kind !== 'ws');
+  const body = prose[0]?.body;
+  if (prose.length !== 1 || body?.kind !== 'para') return null;
+  const note = units(body.text, body.pieces, 0);
+  if (note.some((u) => !u.c) || note.filter((u) => /\p{L}/u.test(u.c)).length < 2) return null;
+  // A PDF match cannot prove ownership if the surrounding source could also have printed it.
+  const words = note.map((u) => u.c).join('');
+  for (const { body } of parse(surrounding).blocks) {
+    if (QUIET_LINE.test(body.text)) continue;
+    const parts = textblocks(body);
+    if (!parts.length) return null;
+    for (const part of parts) {
+      const visible = units(body.text, part, 0);
+      if (visible.some(({ c, from, to }) => !c && !QUIET_LINE.test(body.text.slice(from, to))))
+        return null;
+      if (
+        visible
+          .map((u) => u.c)
+          .join('')
+          .includes(words)
+      )
+        return null;
+    }
+  }
+  const P: PChar[] = [];
+  const starts = lines.map(({ chars }, line) => {
+    const start = P.length;
+    for (const c of chars) P.push({ c, line });
+    return start;
+  });
+  starts.push(P.length);
+  // A longer prefix can hide a competing match even though it cannot prove a note on its own.
+  const run = noteLines(note, P, starts, 0, Infinity);
+  return run && [...run.marks].some((mark) => [...mark].length <= MARK) ? run : null;
 }
 
 /**

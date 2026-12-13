@@ -17,7 +17,7 @@
 //
 // Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { atRest, person, pointAfter, run, showSource } from './helpers';
+import { atRest, PAGES_SAID, person, pointAfter, run, showSource } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -26,7 +26,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley.ProseMirror`;
 const ROOT = `${VIEW} .pg-root`;
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 
 /** The pi-reviewer's paper (g1-run3): two pages; Results starts near the top of page 2. */
 const MAIN = String.raw`\documentclass[11pt]{article}

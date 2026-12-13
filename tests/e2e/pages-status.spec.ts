@@ -23,7 +23,7 @@ import { lineMapNext } from '../../apps/workers/src/linemap';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { person, run, showSource, signIn } from './helpers';
+import { PAGES_STATUS, partsListed, person, run, showSource, signIn } from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -31,7 +31,7 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 const MATCHES = 'Matches the PDF';
 const AHEAD = 'Your text is ahead of the PDF.';
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'article-basic');
@@ -120,15 +120,13 @@ async function settled(page: Page, after: string | null = null) {
   return build;
 }
 
-/** What the status says, with the list "Show which" opens (empty where there is none). */
+/**
+ * What the status says, with the list the indicator's details hold (what "Show which" opened;
+ * empty where there is none).
+ */
 async function said(page: Page) {
   const status = (await page.locator(STATUS).textContent()) ?? '';
-  const which = page.locator(`${VIEW} .pg-which`);
-  let parts: string[] = [];
-  if ((await which.count()) && (await which.isVisible())) {
-    if ((await which.getAttribute('aria-expanded')) !== 'true') await which.click();
-    parts = await page.locator(`${VIEW} .pg-unlike li`).allTextContents();
-  }
+  const parts = await partsListed(page);
   console.log(`pages status: ${JSON.stringify({ status, parts })}`);
   return { status, parts };
 }

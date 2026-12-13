@@ -31,13 +31,13 @@
 // the line leaves it out (packages/layout items.ts). And every font change is one more box the
 // browser lays out and rounds on its own, so a line keeps a little room per box (`slackOf`).
 import {
-  type BreakParams,
   breakParagraph,
   breaksAtOffsets,
   faceGlue,
   type FontRef,
   italicCorrection,
   type Item,
+  LATEX_BREAK_PARAMS,
   type MetricsProvider,
   NOCORR,
   paragraphItems,
@@ -46,6 +46,7 @@ import {
   type TextRun,
   type WordInput,
 } from '@paperweave/layout';
+import type { Prelude } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import { Decoration } from '@tiptap/pm/view';
@@ -219,6 +220,12 @@ const SLACK = 0.02;
 /** How a block's lines are chosen: as a browser would, or as TeX does (decision D1). */
 export type BreakPolicy = 'first-fit' | 'tex';
 
+/** TeX's paragraph settings from the build, with lengths in TeX points. */
+export type TexBreaks = Pick<
+  Prelude,
+  'tolerance' | 'pretolerance' | 'hyphenpenalty' | 'emergencystretch'
+>;
+
 /** A line to keep as it was: one `breakText` made for the same setting, its text unchanged since.
  * Where it still starts and ends where it did, it is kept as the very object, not set again. */
 export type Kept = Line;
@@ -226,6 +233,7 @@ export type Kept = Line;
 export type BreakOptions = {
   /** Default `first-fit`. */
   policy?: BreakPolicy;
+  tex?: TexBreaks;
   /**
    * Lines to keep at the block's start, in order: the lines above the caret while the block is
    * typed in (DESIGN 4.2), whose text has not changed. Each is kept while it still ends where it
@@ -264,7 +272,7 @@ export function breakText(
   const split = opts.frozen?.findLastIndex((line) => line.citation) ?? -1;
   if (split >= 0) return breakContinuation(para, set, measure, opts, split);
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
-    const tex = texLines(para, set, measure, opts.frozen ?? []);
+    const tex = texLines(para, set, measure, opts.frozen ?? [], opts.tex);
     const firstOverfull = tex.lines.findIndex((line, i) => lineTooWide(para, line, set, i));
     if (firstOverfull < 0) return tex;
     if (opts.overfull?.(canBreakOverfull(para, tex.lines, set, tex.frozen))) return tex;
@@ -278,6 +286,7 @@ export function breakText(
       ? tex.lines.slice(0, Math.max(tex.frozen, firstOverfull))
       : null;
     const sloppy = texLines(para, set, measure, prefix ?? opts.frozen ?? [], {
+      ...opts.tex,
       tolerance: 10000,
     });
     if (!tooWide(para, sloppy.lines, set))
@@ -563,8 +572,8 @@ function nextFrom(items: readonly Item[], end: number, n: number): number {
 }
 
 /**
- * Break a text block by TeX's total fit (`packages/layout`'s breaker, TeX's parameters as LaTeX
- * leaves them, TeX's English hyphenation), keeping the frozen lines that still end where they did.
+ * Break a text block by TeX's total fit (`packages/layout`'s breaker, the paper's parameters,
+ * TeX's English hyphenation), keeping the frozen lines that still end where they did.
  * The breaker chooses the line ends with TeX's widths and glue; each line is then drawn with one
  * word spacing that makes what the browser draws fill it, as for first fit, which may be negative
  * (TeX shrinks a line's spaces as well as stretching them, the last line's too).
@@ -574,11 +583,17 @@ function texLines(
   set: Setting,
   measure: Measure,
   frozen: readonly Kept[],
-  params?: Partial<BreakParams>,
+  settings: TexBreaks = {},
 ): Broken {
   const { text } = para;
   const n = text.length;
   const body = bodyOf(para);
+  const {
+    tolerance = LATEX_BREAK_PARAMS.tolerance,
+    pretolerance = LATEX_BREAK_PARAMS.pretolerance,
+    emergencystretch = LATEX_BREAK_PARAMS.emergencystretch,
+    hyphenpenalty,
+  } = settings;
   // Between words of the body font, TeX's own glue where the setting has it: TeX's space is a
   // number of the font (\fontdimen2-4), not the width of a space character. A face that stands in
   // for the paper's own (the app's serif, before the look has come) has a space of 0.2 em where
@@ -589,6 +604,7 @@ function texLines(
     metrics: metricsOf(measure, body),
     indent: set.indent * PT,
     hyphenate: hyphenateEnglish,
+    ...(hyphenpenalty === undefined ? {} : { hyphenpenalty }),
     body: { name: body, size: 1 },
     ...(glue
       ? {
@@ -611,7 +627,11 @@ function texLines(
     at = end.to;
   }
   const breaks = ends.length ? breaksAtOffsets(items, ends) : [];
-  const result = breakParagraph(items, set.width * PT, { policy: 'tex', frozen: breaks, params });
+  const result = breakParagraph(items, set.width * PT, {
+    policy: 'tex',
+    frozen: breaks,
+    params: { tolerance, pretolerance, emergencystretch },
+  });
   const face = measure(' ', body);
   const lines: Line[] = [];
   let from = 0;

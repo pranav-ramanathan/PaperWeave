@@ -17,8 +17,21 @@ import { join } from 'node:path';
 import { lineMapNext } from '../../apps/workers/src/linemap';
 import { writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
+import type { Build, Diagnostic } from '../../packages/server/src/builds';
 import { connect } from '../../packages/server/src/db';
-import { atRest, axeFound, clickAfter, person, run, signIn, typingSaved } from './helpers';
+import {
+  atRest,
+  axeFound,
+  clickAfter,
+  openDetails,
+  PAGES_BAR,
+  PAGES_DETAILS,
+  PAGES_STATUS,
+  person,
+  run,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -26,7 +39,7 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley:not(.pg-probe)`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type B = { id: string; status: string; stale: boolean };
@@ -228,12 +241,22 @@ test('(c) a failed build says its first error and where, and “Show line” goe
     .toBe('failed');
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Pages' }).click();
   // The first error, in the build's words, and where.
-  await expect(page.locator(STATUS)).toHaveText(
-    `The last build failed: Undefined control sequence. LaTeX does not know \\tabref (main.tex, line ${line}).`,
-    { timeout: 60_000 },
-  );
-  const go = page.getByRole('button', { name: `Show line ${line}` });
+  const message = `The last build failed: Undefined control sequence. LaTeX does not know \\tabref (main.tex, line ${line}).`;
+  await expect(page.locator(STATUS)).toHaveText(message, { timeout: 60_000 });
+
+  // Match Safari's mouse behavior: the detail buttons do not take focus from the editor.
+  await page.locator(GALLEY).focus();
+  await page.locator(PAGES_BAR).evaluate((bar) => {
+    bar.addEventListener('mousedown', (e) => e.preventDefault());
+  });
+  await openDetails(page);
+  const details = page.locator(PAGES_DETAILS);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  await expect(details.getByText(message, { exact: true })).toBeVisible();
+  const go = details.getByRole('button', { name: `Show line ${line}` });
   await go.click();
+  await expect(details).toBeHidden();
+  await expect(page.locator(GALLEY)).toBeFocused();
   // The caret is on that line of the page: at the start of what was written on it.
   await expect
     .poll(() =>
@@ -258,6 +281,41 @@ test('(c) a failed build says its first error and where, and “Show line” goe
       'QWe compare \\tabref{tab:cost}. Our contributions are:',
     ),
   );
+});
+
+test('Pages details show the full build error without a jump to the open file', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const { page } = await open(browser, 'pages-words-other-file', CLEAN);
+  const message = 'An imported command is missing a required argument';
+  let diagnostic: Diagnostic = { severity: 'error', message, file: 'appendix.tex', line: 12 };
+  await page.route('**/projects/*/builds', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const builds = (await response.json()) as { latest: Build | null };
+    if (!builds.latest) return route.fulfill({ response });
+    await route.fulfill({
+      response,
+      json: {
+        ...builds,
+        latest: { ...builds.latest, status: 'failed', diagnostics: [diagnostic] },
+      },
+    });
+  });
+
+  let words = `The last build failed: ${message} (appendix.tex, line 12).`;
+  await expect(page.locator(STATUS)).toHaveText(words, { timeout: 20_000 });
+  await openDetails(page);
+  const details = page.locator(PAGES_DETAILS);
+  await expect(details.getByText(words, { exact: true })).toBeVisible();
+  await expect(details.getByRole('button', { name: /^Show line/ })).toHaveCount(0);
+
+  diagnostic = { severity: 'error', message };
+  words = `The last build failed: ${message}.`;
+  await expect(details.getByText(words, { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(details.getByRole('button', { name: /^Show line/ })).toHaveCount(0);
 });
 
 test('(d) Find in Pages finds what a macro and a citation print, as the page shows them', async ({

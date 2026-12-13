@@ -95,10 +95,11 @@ import {
   sliceOf,
 } from './anchors';
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
-import { flushOf } from './indent';
-import { unprintedOf } from './pageone';
+import { flushOf, listIndent } from './indent';
+import { listBoxOf } from './nodes/list';
+import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
-import { caretClick, readScreen } from './selection';
+import { caretClick, openParagraphAt, readScreen, selectionPlace } from './selection';
 import { type Pin, pinnedLines, rebreakBeforeTail, sameEnds, tooWide } from './settle';
 import type { CitationBlock } from './printed';
 import { shownOnPage } from './shown';
@@ -649,15 +650,13 @@ function settingOf(node: PMNode, flush: boolean, f: Frame): Setting {
   // A nested list's item is one list indent further in for each level (P28).
   if (node.type.name === 'list_item')
     return {
-      width: f.colW - listIndent(f) * (1 + (node.attrs.depth ?? 0)),
+      width: f.colW - listIndent(f.size, f.listMargin, node.attrs.depth),
       indent: 0,
       justify: true,
       space,
     };
   return { width: f.colW, indent: flush ? 0 : f.indent, justify: true, space };
 }
-
-const listIndent = (f: Frame) => q(2.5 * f.size);
 
 /** The old lines of the text block now at `pos`, kept while an editor uses them, or null. */
 type Hold = (part: Pick<Part, 'node' | 'pos' | 'key' | 'para'>, set: Setting) => Line[] | null;
@@ -820,6 +819,7 @@ export function partOf(
     // next paragraph or picture. An open field keeps the lines it was opened on.
     const options = {
       policy: ctx.policy,
+      tex: ctx.f.texBreaks,
       frozen,
       overfull: (canWrap: boolean) =>
         open() ? unlike() || !ctx.loose.has(node) : unlike() && !canWrap,
@@ -976,7 +976,7 @@ function builtOf(parts: readonly Part[], ctx: Ctx): number | undefined {
  * the first block (so that a step always breaks one at least); the others are laid out on the
  * lines they had, or on an estimate (`rough`).
  */
-function lay(
+export function lay(
   doc: PMNode,
   before: Layout | null,
   mapped: DecorationSet,
@@ -1164,7 +1164,7 @@ function lay(
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
-          inset: listIndent(f),
+          inset: listIndent(f.size, f.listMargin),
         };
         let settled = settledFor(ctx.settled, node, parts, ctx, set);
         const old = before?.blocks[bi];
@@ -1392,7 +1392,7 @@ function drawn(
     }
     made.set(laid.node, { from, lines });
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
-    add.push(...decorate(laid, p, f, pinned, moved));
+    add.push(...decorate(laid, p, f, ctx.pins, pinned, moved));
   };
   if (only) for (const b of only) draw(blocks[b], b);
   else blocks.forEach(draw);
@@ -1492,12 +1492,14 @@ function decorate(
   laid: Laid,
   p: Placement['blocks'][number],
   f: Frame,
+  pins: WeakMap<PMNode, Pin>,
   pinned = false,
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
   const where = placeOf(p, f, laid.node.type.name === 'frozen');
+  const list = laid.node.type.name === 'list';
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
   // A single line's horizontal position is still known when earlier edits reflow it vertically.
@@ -1514,7 +1516,8 @@ function decorate(
   // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
   // wrap onto a row of its own.
   const across = split && f.cols > 1 && !whole;
-  const left = measured && shift && !across ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const left =
+    measured && shift && !across && !list ? `;left:${target(p.slice, f).x + shift}px` : '';
   const wide =
     measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
@@ -1531,37 +1534,37 @@ function decorate(
     laid.parts.map((part) => ({ row: part.row, lines: part.lines.length })),
     laid.lh,
   );
-  const splitList = split && f.cols > 1 && laid.node.type.name === 'list';
+  const splitList = split && f.cols > 1 && list;
+  const itemFrame = laid.whole ? wholeOf(f) : f;
   laid.parts.forEach((part, i) => {
     const jump = margins[i];
     const column = (li: number) => target(sliceOfRow(p, part.row + li).slice, f).col;
-    // An item with rows in a later column than the first: each of them starts past an offset a
-    // column wide, the offset and a line as wide as the item's box from the list's indent. A line
-    // drawn a hair wider (TeX's line, justified: ICML's list indent is 2em, the page's 2.5em)
-    // would wrap under the offset, into the first column, over the rows there, and every row of
-    // the item after it would be a row lower, over the next item. Its lines are broken already,
-    // so it runs on instead (`pg-set`). That holds for an item that starts in the first column
-    // and goes on in the next too (ICML's page 1 with a one-line title: the page builder split
-    // its list inside an item, at the foot of the first column). Such an item keeps its marker
-    // where it is; one that starts in a later column has it drawn beside its first row there.
+    // A split item's box includes the offset for its later-column rows. Its marker belongs
+    // beside its first row and its lines already have explicit ends (`pg-set`).
     const rightItem = splitList && column(0) > 0;
     const goesOn = rightItem || (splitList && part.lines.some((_, li) => column(li) > 0));
     const kept = p.shown ? laid.settled.prefix?.items[i] : undefined;
-    if (jump !== null || goesOn || kept) {
+    const line = list && part.pinned ? pins.get(part.node)?.lines?.[0] : undefined;
+    const box = kept ?? (line && listBoxOf(line, itemFrame, part.node.attrs.depth ?? 0));
+    if (jump !== null || goesOn || box) {
+      const columnOffset = goesOn ? f.colW + f.colGap : 0;
       const style = [
         jump === null ? '' : `margin-top:${jump}px`,
-        kept ? `--pg-item-left:${kept.shift}px;--pg-item-width:${kept.width}px` : '',
+        box ? `--pg-item-left:${box.shift}px;--pg-item-width:${box.width + columnOffset}px` : '',
       ]
         .filter(Boolean)
         .join(';');
+      const classes = [
+        rightItem && 'pg-list-right',
+        box && 'pg-list-measured',
+        (goesOn || kept) && 'pg-set',
+      ]
+        .filter(Boolean)
+        .join(' ');
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
           ...(style ? { style } : {}),
-          ...(kept
-            ? { class: 'pg-list-measured pg-set' }
-            : goesOn
-              ? { class: rightItem ? 'pg-list-right pg-set' : 'pg-set' }
-              : {}),
+          ...(classes ? { class: classes } : {}),
         }),
       );
     }
@@ -1573,7 +1576,7 @@ function decorate(
           soft: true,
           citationRows,
           split,
-          width: kept?.width ?? part.width,
+          width: box?.width ?? part.width,
           jumpBefore: (li) => jumpAt(p, part.row + li),
           column,
         },
@@ -1836,7 +1839,7 @@ export type Mounted = {
    * The selection as two places in the file's text (for the toggle to Source, P23), as it is
    * shown: a caret the browser has just moved is taken first.
    */
-  place(): { anchor: number; head: number };
+  place(destination?: 'source'): { anchor: number; head: number };
   /**
    * Select between two places in the file's text, and bring them into view (P23); with `focus`
    * (the default) the view takes the keyboard too. With `scroll` false the view is not moved.
@@ -1880,6 +1883,42 @@ export interface PagesOptions {
   nonce: string;
   frame?: Frame;
   marked?: HTMLElement;
+}
+
+/** A replace step can take a notice that the browser included in its selection without drawing it. */
+function replacesInlineNotice(tr: Transaction): boolean {
+  return tr.mapping.maps.some((map, i) => {
+    let found = false;
+    map.forEach((from, to) => {
+      if (!found) found = hasInlineNotice(tr.docs[i], from, to);
+    });
+    return found;
+  });
+}
+
+export function pageEditGuard(bridge: Bridge, editable: () => boolean): Plugin {
+  return new Plugin({
+    filterTransaction(tr, state) {
+      if (tr.getMeta('projection')) return true;
+      if (tr.docChanged) {
+        if (!editable()) return false;
+        if (replacesInlineNotice(tr)) {
+          bridge.onReject();
+          return false;
+        }
+      }
+      // A key that only moves the selection must not leave the caret where nothing can be typed
+      // (between blocks). A selected atom is still allowed.
+      if (
+        !tr.docChanged &&
+        tr.selectionSet &&
+        ((tr.selection instanceof TextSelection && !tr.selection.$head.parent.inlineContent) ||
+          (tr.selection instanceof NodeSelection && !tr.selection.node.isAtom))
+      )
+        return false;
+      return bridge.filter(tr, state);
+    },
+  });
 }
 
 export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOptions): Mounted {
@@ -2077,7 +2116,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
     caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
-    relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
+    relayout(why, before) {
+      if (before) press.stageBeforeLayout(before);
+      layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true });
+    },
     toolsAfter: (pos) => keepAfter?.(pos),
   };
   /** Set once the view is made (`keepAfter`, below). */
@@ -2121,6 +2163,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       init: (_, state) => lay(state.doc, null, DecorationSet.empty, ctx, first, null),
       apply(tr, before, old, state) {
         const told = tr.getMeta(layoutKey) as Told | undefined;
+        press.beforeLayout(
+          tr.docChanged,
+          Boolean(told),
+          ctx.frozen !== null && ctx.frozen !== state.selection.$head.parent,
+        );
         if (told && ('remeasure' in told || 'policy' in told)) {
           if ('remeasure' in told) {
             ctx.measure.clear();
@@ -2410,23 +2457,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
   });
 
-  const guard = new Plugin({
-    filterTransaction(tr, state) {
-      if (!editable && tr.docChanged && !tr.getMeta('projection')) return false;
-      // A key that only moves the selection must not leave the caret where nothing can be typed
-      // (between blocks). A selected atom is still allowed.
-      if (
-        !tr.docChanged &&
-        tr.selectionSet &&
-        !tr.getMeta('projection') &&
-        ((tr.selection instanceof TextSelection && !tr.selection.$head.parent.inlineContent) ||
-          (tr.selection instanceof NodeSelection && !tr.selection.node.isAtom))
-      )
-        return false;
-      return bridge.filter(tr, state);
-    },
-  });
-
   /**
    * Keep the eye still through a change of the layout (G1-F28). Whatever moves the lines (a build
    * settling, a page laid out after the keys, someone else's edit, the person's own key moving a
@@ -2565,10 +2595,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // The caret before the first text, where a person starts. ProseMirror's own start selects
       // the first block whole when it is an atom (the preamble), and the view toggle carried that
       // to Source: the preamble selected, never chosen, with the selection's menu over the toolbar.
-      selection: Selection.findFrom(opening.resolve(0), 1, true) ?? undefined,
+      selection: textAtEdge(opening) ?? undefined,
       plugins: [
         layout,
-        guard,
+        pageEditGuard(bridge, () => editable),
         ...parts.plugins,
         keymap({
           [VISUAL_SHORTCUTS.undo]: undoKey,
@@ -2677,13 +2707,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   for (const start of parts.start) start(view);
 
   /** The selection as two places in the file's text, as it is shown (`place`). */
-  const placeNow = () => {
+  const placeNow = (destination?: 'source') => {
     // The caret as it is shown, which the editor may not have heard of yet (`readScreen`).
     readScreen(view);
     const { doc, selection } = view.state;
-    const head = toSrc(bridge.model, doc, selection.head, -1);
-    const anchor = selection.empty ? head : toSrc(bridge.model, doc, selection.anchor, -1);
-    return { anchor, head };
+    return selectionPlace(bridge.model, doc, selection, destination);
   };
   /**
    * The caret is in a paragraph just opened with Enter, which is not in the file until something
@@ -2693,15 +2721,6 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     const { selection } = view.state;
     const phantom = bridge.model.phantom;
     return !!phantom && selection.$head.depth === 1 && selection.$head.index(0) === phantom.index;
-  };
-  /**
-   * Open a paragraph at `pos`, between two blocks, with the caret in it: the bridge's paragraph
-   * that is not in the file until something is typed in it (as Enter at a paragraph's end).
-   */
-  const openAt = (pos: number) => {
-    const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph.create());
-    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
-    return true;
   };
   /**
    * Whether a caret at `$at` stands just after a block that was put in at a paragraph's end: at
@@ -2730,7 +2749,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     const $h = selection.$head;
     if (!selection.empty || $h.depth !== 1 || $h.parentOffset) return false;
     if ($h.parent.type.name !== 'heading' || !editable) return false;
-    return openAt($h.before(1));
+    return openParagraphAt(view, $h.before(1));
   };
 
   /**
@@ -2876,7 +2895,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           let pos = 0;
           for (let k = 0; k <= i; k++) pos += doc.child(k).nodeSize;
           view.focus();
-          openAt(pos);
+          openParagraphAt(view, pos);
           return;
         }
       }
@@ -2885,7 +2904,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // (Not on a jump: the outline's heading after a list is where the caret goes, not a new
       // paragraph before it.)
       if (how === 'nearest' && selection.empty && afterBlock(selection.$head))
-        openAt(selection.$head.before(1));
+        openParagraphAt(view, selection.$head.before(1));
       // A jump (the outline, a link to a line): the place a third of the way down the view, not
       // at its edge, where the eye has to look for it (G1-F28).
       if (how === 'third') revealCaret(view, 'third');
@@ -2938,7 +2957,7 @@ function setVariables(root: HTMLElement, f: Frame) {
   set('--pg-line', f.lineH);
   set('--pg-size', f.size);
   set('--pg-indent', f.indent);
-  set('--pg-list', listIndent(f));
+  set('--pg-list', listIndent(f.size, f.listMargin));
   set('--pg-x0', f.x);
   set('--pg-block', f.cols * f.colW + (f.cols - 1) * f.colGap);
   for (let level = 1; level <= 5; level++) {

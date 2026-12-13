@@ -8,7 +8,7 @@
 // loses some white space or the overhang of a picture; one that is too big shows another block's
 // ink, which is the wrong picture. So every doubt makes it smaller.
 //
-// Made from SyncTeX alone, as the build leaves it, and the source:
+// Made from SyncTeX and the source, with PDF text to resolve a footnote on a shared source line:
 //
 // 1. The block's records: those of its source lines, and of every line of a file it \inputs.
 // 2. Only boxes count, and only boxes that hold nothing else. A record is a point or a box; a box
@@ -28,8 +28,9 @@
 //
 // Pure: no I/O, no Node-only API.
 import { declaredTheorems } from './envs.ts';
+import { argumentsOf } from './floats.ts';
 import { includes } from './graph.ts';
-import { blockHash } from './linemap.ts';
+import { assignPdfText, blockHash, literalNoteRun, type LineMapPage } from './linemap.ts';
 import {
   type Block,
   DEFAULT_TRANSPARENT,
@@ -38,7 +39,7 @@ import {
   textblocks,
   THEOREM_LIKE,
 } from './parse.ts';
-import { printsFootnoteText } from './quiet.ts';
+import { printsFootnoteText, QUIET_LINE } from './quiet.ts';
 import type { SyncBox, SyncTeX } from './synctex.ts';
 
 /**
@@ -73,12 +74,14 @@ export type BlockRect = {
  * The rectangles of a build. `sync` is its SyncTeX read with parseSyncTeX(), and `synctex` the
  * same file as text, for the sizes of vertical boxes, which parseSyncTeX() does not keep. Without
  * it the body is learned from the lines alone, a little less exactly. `texts` are the revision's
- * source files that can be read as text, by path.
+ * source files that can be read as text, by path. `pdfPages` can disambiguate lines sharing a
+ * note's source line.
  */
 export function blockRects(input: {
   sync: SyncTeX;
   synctex?: string;
   texts: Record<string, string>;
+  pdfPages?: LineMapPage[];
 }): BlockRect[] {
   const { sync, texts } = input;
   if (!sync.boxes) throw new Error('block rectangles need SyncTeX read by parseSyncTeX()');
@@ -88,7 +91,7 @@ export function blockRects(input: {
   const out: BlockRect[] = [];
   let n = 0;
   for (const block of hardBlocks(sync, texts)) {
-    const rects = rectsOf(block, sync, boxes, tree, pages);
+    const rects = rectsOf(block, sync, boxes, tree, pages, input.pdfPages);
     if (!rects.length) continue;
     n++;
     const hash = blockHash(texts[block.path].slice(block.from, block.to));
@@ -122,7 +125,7 @@ type Hard = {
   first: number;
   last: number;
   /**
-   * The last line whose records are its: its last line, and the quiet lines after it (see QUIET).
+   * The last line whose records are its: its last line, and the quiet lines after it.
    * TeX may read on before it sets what a line asked for (\maketitle looks for what follows), and
    * tags what it sets with the line it has reached.
    */
@@ -134,6 +137,8 @@ type Hard = {
    * count (see FOOT), not the mark it leaves in the paragraph, whose line is the paragraph's.
    */
   foot?: boolean;
+  /** The braced text of a footnote that shares a source line with other ink, and its surrounding source. */
+  sharedNote?: { text: string; surrounding: string };
 };
 
 /** Commands alone on their line that print a block of their own. */
@@ -165,7 +170,14 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
     const lineOf = lines(src);
     const rows = src.split('\n');
     const blocks = parse(src).blocks;
-    const add = (from: number, to: number, env: string, text: string, foot = false) => {
+    const add = (
+      from: number,
+      to: number,
+      env: string,
+      text: string,
+      foot = false,
+      source?: Block,
+    ) => {
       // What the block reads from other files is the block's, and what those read, and so on.
       const whole = new Set<number>();
       const walk = (t: string) => {
@@ -184,8 +196,38 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
       let tail = last;
       // (A footnote is inside its paragraph: what TeX tags with the lines after it is the
       // paragraph's, which may end on the next, blank, line.)
-      if (!foot) while (tail < rows.length && QUIET.test(rows[tail])) tail++;
-      out.push({ path, file, from, to, env, first: lineOf(from), last, tail, whole, foot });
+      if (!foot) while (tail < rows.length && QUIET_LINE.test(rows[tail])) tail++;
+      let sharedNote: Hard['sharedNote'];
+      if (
+        source &&
+        env === 'footnotetext' &&
+        (text.startsWith('\\footnotetext') || text.startsWith('{'))
+      ) {
+        const start = src.lastIndexOf('\n', from - 1) + 1;
+        const nextLine = src.indexOf('\n', to - 1);
+        const end = nextLine < 0 ? src.length : nextLine;
+        if (!QUIET_LINE.test(src.slice(start, from)) || !QUIET_LINE.test(src.slice(to, end))) {
+          const note = argumentsOf(text, /\\footnotetext(?![a-zA-Z])/g)[0]?.text;
+          if (note) {
+            const before = src.slice(Math.min(start, source.start), from);
+            const after = src.slice(to, Math.max(end, source.start + source.body.text.length));
+            sharedNote = { text: note, surrounding: before + after };
+          }
+        }
+      }
+      out.push({
+        path,
+        file,
+        from,
+        to,
+        env,
+        first: lineOf(from),
+        last,
+        tail,
+        whole,
+        foot,
+        sharedNote,
+      });
     };
     blocks.forEach((b, i) => {
       // A footnote in running text: its text, where the build set it.
@@ -195,13 +237,13 @@ function hardBlocks(sync: SyncTeX, texts: Record<string, string>): Hard[] {
           if (p.type === 'raw' && /^\\footnote(?![a-zA-Z])/.test(atom))
             add(b.start + p.s, b.start + p.e, 'footnote', atom, true);
           else if (p.type === 'raw' && printsFootnoteText(atom))
-            add(b.start + p.s, b.start + p.e, 'footnotetext', atom, true);
+            add(b.start + p.s, b.start + p.e, 'footnotetext', atom, true, b);
         }
       if (b.body.kind !== 'raw') return;
       const { label } = b.body;
       const text = b.body.text.trimEnd();
       if (printsFootnoteText(text)) {
-        add(b.start, b.start + text.length, 'footnotetext', text, true);
+        add(b.start, b.start + text.length, 'footnotetext', text, true, b);
         return;
       }
       // A theorem the parser reads through: its \begin line, the blocks of its body, its \end.
@@ -303,23 +345,14 @@ function sized(text: string, boxes: SyncBox[]): SyncBox[] {
   return k === out.length ? out : boxes;
 }
 
-/**
- * A line that prints nothing and belongs to no block that prints: blank, a comment, or commands
- * that only move things (\clearpage, \label{...}, \centering, \begin{center}). TeX may tag what
- * it sets with such a line when it reads on past a block to see what follows (a table's cells
- * have been seen tagged with a \clearpage five lines after the table): what is tagged with it is
- * no other block's ink, so it does not make a box someone else's.
- */
-const QUIET = new RegExp(
-  String.raw`^\s*(?:(?:\\(?:clearpage|cleardoublepage|newpage|pagebreak|FloatBarrier|centering|noindent|par|smallskip|medskip|bigskip)(?![a-zA-Z])|\\(?:label|vspace\*?)\{[^{}]*\}|\\(?:begin|end)\{(?:center|flushleft|flushright)\})\s*)*(?:%.*)?$`,
-);
-
 /** Files of the paper that hold no block: its own class and style files, what LaTeX writes. */
 const SUPPORT = /\.(?:sty|cls|clo|cfg|def|aux|out|toc|lof|lot)$/;
 
 /** Whether a line of an input is quiet: it holds no ink of any block. */
 type Quiet = (file: number, line: number) => boolean;
 
+// TeX can tag a box with a quiet line it read while looking ahead, such as a table's cells with
+// a \clearpage after the table. The quiet line has no ink to claim the box.
 function quiet(sync: SyncTeX, texts: Record<string, string>): Quiet {
   const lines = new Map<number, Set<number>>();
   const all = new Set<number>();
@@ -327,7 +360,7 @@ function quiet(sync: SyncTeX, texts: Record<string, string>): Quiet {
     if (SUPPORT.test(path)) all.add(file);
     else if (Object.hasOwn(texts, path)) {
       const set = new Set<number>();
-      texts[path].split('\n').forEach((row, i) => QUIET.test(row) && set.add(i + 1));
+      texts[path].split('\n').forEach((row, i) => QUIET_LINE.test(row) && set.add(i + 1));
       lines.set(file, set);
     }
   });
@@ -543,7 +576,14 @@ type Box = SyncBox;
 const covers = (b: Box, l: Box) =>
   l.x >= b.x && l.x < b.x + b.w - 1 && l.y > b.y - b.h + 1 && l.y < b.y + b.d - 1;
 
-function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pages): Rect[] {
+function rectsOf(
+  block: Hard,
+  sync: SyncTeX,
+  boxes: Box[],
+  tree: Tree,
+  pages: Pages,
+  pdfPages?: LineMapPage[],
+): Rect[] {
   const owns = (file: number, lo: number, hi: number) =>
     block.whole.has(file) || (file === block.file && lo >= block.first && hi <= block.tail);
   // A box TeX made while reading the block (its own record is the block's) holds what TeX read
@@ -588,12 +628,30 @@ function rectsOf(block: Hard, sync: SyncTeX, boxes: Box[], tree: Tree, pages: Pa
       const line = pages.lineOf[n];
       if (line < 0 || !taken.has(line) || !madeHere(line)) taken.delete(n);
     }
+  const outsideNote = new Set<number>();
+  if (pdfPages && block.sharedNote) {
+    // A same-line \par tags the paragraph and the note with the same source line.
+    const ids = [...taken].filter((i) => pages.lineOf[i] === i).sort((a, b) => a - b);
+    if (ids.length > 1) {
+      const text = ids.map((i) => ({ ...boxes[i], chars: '', dirty: false, lead: Infinity }));
+      assignPdfText(text, pdfPages);
+      const run = literalNoteRun(block.sharedNote.text, block.sharedNote.surrounding, text);
+      if (run) {
+        ids.forEach((i, j) => {
+          if (j < run.from || j > run.to) outsideNote.add(i);
+        });
+        for (const n of taken) if (outsideNote.has(pages.lineOf[n])) taken.delete(n);
+      }
+    }
+  }
   /** The lines of other blocks on a page. */
   const foreign = new Map<number, Box[]>();
   const others = (page: number) => {
     let list = foreign.get(page);
     if (!list) {
-      list = (pages.lines.get(page) ?? []).filter((i) => !pure(i)).map((i) => boxes[i]);
+      list = (pages.lines.get(page) ?? [])
+        .filter((i) => outsideNote.has(i) || !pure(i))
+        .map((i) => boxes[i]);
       foreign.set(page, list);
     }
     return list;

@@ -14,6 +14,7 @@ import {
   nameOf,
   rolesOf,
   setupSummary,
+  textAtEdge,
   unprintedOf,
 } from './pageone';
 
@@ -127,6 +128,60 @@ test('a label after the words, \\@ and \\/ in a paragraph print nothing: no widt
     ['\\\\', false],
     ['\\label{ass:x}', true],
   ]);
+});
+
+test.each([1, 2])('%i grouped notices take no body space and keep their source', (count) => {
+  const notice = '{\\let\\thefootnote\\relax\\footnotetext{A \\emph{short}\nnotice.}}';
+  const notices = Array.from({ length: count }, () => notice).join('\n');
+  const doc = docOf(
+    [
+      '\\begin{document}',
+      '',
+      notices,
+      '',
+      '\\begin{abstract}',
+      'Text before ' + notice + ' and after.',
+      '\\end{abstract}',
+      '\\end{document}',
+    ].join('\n'),
+  );
+  const paragraphs = kids(doc).filter((node) => node.type.name === 'paragraph');
+  const [alone, inline] = paragraphs;
+  expect(alone.firstChild?.attrs.src).toBe(notice);
+  expect(inline.child(1).attrs.src).toBe(notice);
+  expect([hiddenInline(alone.firstChild!), hiddenInline(inline.child(1))]).toEqual([true, true]);
+  expect(unprintedOf(alone)).toBe('footnotetext');
+  const roles = rolesOf(doc, LOOK, 18);
+  expect(roles.get(alone)).toEqual({ kind: 'unprinted' });
+  expect(roles.get(inline)).toMatchObject({ kind: 'text', style: { tag: 'abstract' } });
+  expect(inline.textContent).toBe('Text before  and after.');
+  expect(textAtEdge(doc)?.$head.parent).toBe(inline);
+});
+
+test.each([1, 2])('%i notices without other text leave a place to start writing', (count) => {
+  const notice = '{\\let\\thefootnote\\relax\\footnotetext{A notice.}}';
+  const notices = Array.from({ length: count }, () => notice).join('\n');
+  const doc = docOf(`\\begin{document}\n\n${notices}\n\n\\end{document}`);
+  const para = kids(doc).find((node) => node.isTextblock)!;
+  expect(unprintedOf(para)).toBe('footnotetext');
+  expect(rolesOf(doc, LOOK, 18).get(para)).toBeUndefined();
+  expect(hiddenInline(para.firstChild!)).toBe(true);
+  expect(textAtEdge(doc)?.$head.parent).toBe(para);
+  expect(textAtEdge(doc, true)?.$head.parent).toBe(para);
+});
+
+test.each([
+  '{Visible \\let\\thefootnote\\relax\\footnotetext{A note.}}',
+  '{\\let\\thefootnote\\relax\\footnotetext{A note.}Visible}',
+  '{\\let\\thefootnote\\relax\\footnotetext{A note.}{Visible}}',
+  '{\\let\\thefootnote\\relaxation\\footnotetext{A note.}}',
+  '{\\let\\thefootnote\\relax\\footnotetextcustom{Visible}}',
+])('a group with other material keeps its visible inline atom: %s', (source) => {
+  const doc = docOf(`Before ${source} after.`);
+  const para = doc.firstChild!;
+  expect(para.child(1).attrs.src).toBe(source);
+  expect(hiddenInline(para.child(1))).toBe(false);
+  expect(rolesOf(doc, LOOK, 18).has(para)).toBe(false);
 });
 
 test('the abstract: a heading box, then its paragraphs in the abstract style, then nothing', () => {

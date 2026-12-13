@@ -583,12 +583,14 @@
   /* Words only, over the page: a press there is a press on the page under them. */
   pointer-events: none;
 }
-/* What the view said fades after a few seconds (PagesView, G1-F28): it covered a line of the
-   paper for as long as it stood. Its words stay in the live region, and in its place in the bar. */
+/* The words stay in the live region. The toolbar notice leaves the row as the fade ends. */
 .pg-said[data-faded] {
   opacity: 0;
   pointer-events: none;
   transition: opacity 400ms ease-out;
+  transition:
+    opacity 400ms ease-out,
+    position 0s 400ms allow-discrete;
 }
 @media (prefers-reduced-motion: reduce) {
   .pg-said[data-faded] {

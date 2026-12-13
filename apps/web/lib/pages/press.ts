@@ -45,6 +45,7 @@ export function pressOf<Told extends object>(root: HTMLElement, over: (tolds: To
   let until = -Infinity;
   let timer = 0;
   const due = new Map<string, Told>();
+  let staged: (() => void) | undefined;
   const win = root.ownerDocument.defaultView ?? window;
   const on = () => performance.now() < until;
   const end = () => {
@@ -105,12 +106,23 @@ export function pressOf<Told extends object>(root: HTMLElement, over: (tolds: To
       // The kind is the key: of two of a kind the later says all the earlier did.
       due.set(Object.keys(told)[0] ?? '', told);
     },
+    stageBeforeLayout(finish: () => void) {
+      staged = finish;
+    },
+    beforeLayout(docChanged: boolean, requested: boolean, caretLeft: boolean) {
+      // Document changes lay out the page even while the press holds requested relayouts.
+      if (!staged || !(docChanged || requested || (caretLeft && !on()))) return;
+      const finish = staged;
+      staged = undefined;
+      finish();
+    },
     /** Whether a layout is waiting for the press to be over. */
     waiting: () => on() && due.size > 0,
     destroy() {
       win.clearTimeout(timer);
       until = -Infinity;
       due.clear();
+      staged = undefined;
       win.removeEventListener('pointerdown', pressed, CAPTURE);
       win.removeEventListener('keydown', key, CAPTURE);
       win.removeEventListener('focusin', other, CAPTURE);

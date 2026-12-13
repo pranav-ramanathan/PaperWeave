@@ -2,7 +2,11 @@
 // which blocks these are). Each takes no room. They stay in the document, as they are in the
 // text, and are reached as DESIGN says:
 //
-// - a `\label` and a `% comment` on a line of its own: a small mark in the margin where it is.
+// - a `\label` and a `% comment` on a line of its own: a small mark in the margin where it is,
+//   drawn only under the pointer, with the keyboard on it, or with its block selected (a PDF has
+//   no marks; the owner's decision of 9 December). It sits in the margin of a first column and in
+//   the middle of the room between two others, clear of any line's text, so that a line end of
+//   the column before is never under it (on two columns it was drawn over them).
 //   Click it, or select the block and press Enter, or press Alt+M (the next one after the caret):
 //   its LaTeX opens in a small field under it, and what is typed replaces the block's own bytes
 //   when the field is left, as one contained command (`atomCommand`, as a hard block's source
@@ -10,7 +14,8 @@
 // - a `% comment` inside a paragraph: no width, no mark (Alt+M reaches it);
 // - a `\label{…}`, `\@` or `\/` inside a paragraph (`printsNothing`): no width, no mark; it is
 //   reached in Source;
-// - the preamble: the "Paper setup" strip above page 1, which opens it in the same field;
+// - the preamble: the "Paper setup" strip, in the details of the page's indicator (PagesView; above
+//   page 1 where the view has no bar of the frame's), which opens it in the same field;
 // - the abstract's `\begin{abstract}`: the heading the build printed ("Abstract").
 //
 // None of them shows its LaTeX in the page, and none leaves a row in it.
@@ -18,6 +23,7 @@ import type { Bridge, Command, CommandResult } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
 import type { EditorView, NodeView } from '@tiptap/pm/view';
+import { reveal } from '../eye';
 import type { SharedNodeView } from '../feature';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import {
@@ -44,13 +50,16 @@ export type UnprintedEnv = {
   /** Where the text block starts and how wide it is, from the root's left edge, in pixels. */
   x0: number;
   colW: number;
+  /** How many columns, and the room between two, in pixels (where the marks go). */
+  cols: number;
+  colGap: number;
 };
 
 export type Unprinteds = {
   sharedNodeViews: { raw_block: SharedNodeView };
   nodeViews: { raw_inline: (node: PMNode) => NodeView };
   plugin: Plugin;
-  /** The strip above page 1 that says what the paper is set up as. */
+  /** The strip that says what the paper is set up as (PagesView puts it in the details). */
   strip: HTMLElement;
   /** The editor's document changed: the strip is made again. */
   changed(doc: PMNode): void;
@@ -62,14 +71,16 @@ const key = new PluginKey('pages-unprinted');
 const CSS = `
 .pg-galley div.pw-atom.pg-nil{position:relative;height:0;overflow:visible;content-visibility:visible;text-indent:0;white-space:normal}
 .pg-galley div.pg-nil.ProseMirror-selectednode .pg-mark{box-shadow:0 0 0 2px rgb(20 110 220 / 60%)}
-.pg-mark{position:absolute;left:-30px;top:-9px;box-sizing:border-box;width:18px;height:18px;margin:0;padding:0;border:1px solid #b7c0d3;border-radius:9px;background:#f3f5fa;color:#44506f;font:600 11px/16px var(--pw-font-sans,system-ui),sans-serif;text-align:center;text-indent:0;cursor:pointer;opacity:.85}
+.pg-mark{position:absolute;left:calc(-1 * var(--pg-mark-x,30px));top:calc(-0.5 * var(--pg-mark-size,18px));box-sizing:border-box;width:var(--pg-mark-size,18px);height:var(--pg-mark-size,18px);margin:0;padding:0;border:1px solid #b7c0d3;border-radius:9px;background:#f3f5fa;color:#44506f;font:600 11px/16px var(--pw-font-sans,system-ui),sans-serif;text-align:center;text-indent:0;cursor:pointer;opacity:0}
 .pg-mark::before{content:attr(data-mark)}
-.pg-mark:hover,.pg-mark:focus-visible{opacity:1;background:#e5ebf8;outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
+.pg-mark:hover,.pg-mark:focus-visible,.pg-galley div.pg-nil.ProseMirror-selectednode .pg-mark{opacity:1}
+.pg-mark:hover,.pg-mark:focus-visible{background:#e5ebf8;outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
 .pg-galley span.pw-atom.pg-nil-inline{display:inline-block;width:0;height:var(--pg-line);overflow:hidden;vertical-align:top;text-indent:0;white-space:nowrap;font-size:0}
 .pg-galley p.pg-abs{font-size:var(--pg-abstract-size);line-height:var(--pg-abstract-line)}
 .pg-galley p.pg-b.pg-abs{margin:0 var(--pg-abstract-margin);text-indent:var(--pg-abstract-margin)}
 .pg-galley div.pw-atom.pg-abs-title{font:700 var(--pg-abstract-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;text-align:center;text-indent:0;white-space:normal;color:#111}
 .pg-setup{box-sizing:border-box;display:flex;gap:12px;align-items:baseline;width:fit-content;max-width:calc(100% - 2rem);margin:0 auto 12px;padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:var(--secondary);color:var(--secondary-foreground);font:400 13px/1.4 var(--pw-font-sans,system-ui),sans-serif}
+.pg-details .pg-setup{max-width:100%;margin:0;padding:4px 0;border:0;background:none;color:inherit}
 .pg-setup[hidden]{display:none}
 .pg-setup-sum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pg-setup button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
@@ -105,6 +116,13 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
   style.nonce = env.nonce;
   style.textContent = CSS;
   document.head.append(style);
+  // Where a mark goes, left of its block: in a first column's margin, 30 px out; in a column after
+  // one, in the middle of the room between them, and no wider than that room leaves clear (a mark
+  // is a column's, and every column's is placed alike, so the first one's is there too).
+  const size = env.cols > 1 ? Math.max(8, Math.min(18, env.colGap - 4)) : 18;
+  const out = env.cols > 1 ? env.colGap / 2 + size / 2 : 30;
+  env.root.style.setProperty('--pg-mark-size', `${size}px`);
+  env.root.style.setProperty('--pg-mark-x', `${out}px`);
 
   // ---- the field ------------------------------------------------------------------------------
   type Open = {
@@ -199,12 +217,17 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
     view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(at), -1)).scrollIntoView());
   }
 
+  function focus({ mini, kind, box }: Open) {
+    mini.focus('end');
+    if (kind === 'preamble') reveal(box, box.getBoundingClientRect());
+  }
+
   function openAt(pos: number) {
     const view = env.view();
     const kind = kindAt(view.state.doc, pos);
     if (!kind || view.isDestroyed) return;
     if (open) {
-      if (open.pos === pos) return open.mini.focus('end');
+      if (open.pos === pos) return focus(open);
       leave('blur');
       if (open) return;
     }
@@ -244,7 +267,7 @@ export function createUnprinted(env: UnprintedEnv): Unprinteds {
     fit();
     place(box, view, pos, kind);
     env.say?.(`Editing ${name.toLowerCase()}.`);
-    mini.focus('end');
+    focus(open);
   }
 
   // ---- the node views -------------------------------------------------------------------------

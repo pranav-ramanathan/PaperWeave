@@ -1,12 +1,32 @@
-// A click just before the first word of a wrapped line must put the caret there. Both rows
-// share the same text offset, but Pages must draw the caret on the row that was clicked, and
-// keep it there when the build redraws the paragraph.
+// Pages: the caret is where you clicked, and undo shows you what it undid (CARET-UNDO; the feel
+// check's edits 3 and 10, docs/pages-feel.md).
+//
+// - A click just before the first word of a line that the paragraph wrapped onto (after a space,
+//   not a hyphen) put the caret at the end of the line above, past its last space: the place in
+//   the text is the same, but the caret was drawn a line up, at the column's right edge.
+// - Undo and redo changed the text where the change had been made, which could be pages away
+//   from what the person was looking at: the view stayed where it was, and the caret was left
+//   wherever it had been. Pressed in the title's field, they left the keyboard there, though the
+//   text they changed could be anywhere in the paper.
+//
+// The papers are the feel check's (fixtures/pages-feel/), in our own words. At twice the usual
+// pixel density, as the feel check draws them. Runs only where the web server was started with
+// PAGES=1 (README.md, "Test slots").
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
-import { atRest, choosePages, keysArrive, person, run, signIn, typingSaved } from './helpers';
+import { readZip, writeZip } from '../../packages/server/src/archive';
+import {
+  atRest,
+  choosePages,
+  keysArrive,
+  person,
+  run,
+  savedBytes,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -96,6 +116,10 @@ const caretOf = (page: Page) =>
     };
   }, GALLEY);
 
+/** Whether the keyboard is in the page's own text: not in a field of it (the title's), nor elsewhere. */
+const keyboardInText = (page: Page) =>
+  page.evaluate((GALLEY) => document.activeElement === document.querySelector(GALLEY), GALLEY);
+
 /**
  * Where `phrase` is drawn (spaces and line ends ignored): the box of its k-th character that is not
  * a space (from 1; 0: its first), and whether it is in the window.
@@ -174,6 +198,8 @@ function insertAfter(text: string, anchor: string, add: string) {
   expect(text.indexOf(anchor, i + 1), `"${anchor}" once in the source`).toBe(-1);
   return text.slice(0, i + anchor.length) + add + text.slice(i + anchor.length);
 }
+
+const pressUndo = (page: Page) => keysArrive(page, 2, () => page.keyboard.press('ControlOrMeta+z'));
 
 async function holdWrappedCaret(page: Page) {
   const paragraph = 'Papers are written in the same source format';
@@ -345,4 +371,173 @@ test('a click just before the first word of a wrapped line puts the caret there'
     },
     `the letter typed is drawn where the line clicked starts ("Q" at x ${q!.left.toFixed(1)}, y ${q!.top.toFixed(1)}-${q!.bottom.toFixed(1)}; "${word}" at y ${firstLetter!.top.toFixed(1)}; the letter before at x ${before!.left.toFixed(1)}, y ${before!.top.toFixed(1)}-${before!.bottom.toFixed(1)})`,
   ).toEqual({ onTheWordsLine: true, startsTheLine: true });
+});
+
+test('both letters typed in the title stay there after a click on a wrapped body line', async ({
+  browser,
+}) => {
+  test.setTimeout(10 * 60_000);
+  const page = await open(browser, 'twocol');
+  const { source } = await holdWrappedCaret(page);
+  const titleEnd = 'Two-Column Paper';
+  const titleField = page.getByRole('textbox', { name: 'Paper title', exact: true });
+  await titleField.scrollIntoViewIfNeeded();
+  const last = await charOf(page, titleEnd, 15);
+  expect(last?.inWindow, 'the last letter of the title is in the window').toBe(true);
+  await page.mouse.click(last!.right - 0.6, (last!.top + last!.bottom) / 2);
+  await expect(titleField).toBeFocused();
+
+  await keysArrive(page, 1, () => page.keyboard.type('X'));
+  await expect.poll(() => editorText(page)).toBe(insertAfter(source, titleEnd, 'X'));
+  await keysArrive(page, 1, () => page.keyboard.type('Z'));
+  await expect(titleField).toContainText('PaperXZ');
+  await expect(titleField).toBeFocused();
+  const project = /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+  await savedBytes(
+    page,
+    insertAfter(source, titleEnd, 'XZ'),
+    async () => {
+      const res = await page.request.get(`/projects/${project}/export`);
+      expect(res.status()).toBe(200);
+      const { entries } = await readZip(new Uint8Array(await res.body()));
+      return Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes).toString();
+    },
+    { within: 15_000, message: 'both letters are saved in the title' },
+  );
+});
+
+test('undo of a change on page 3, looked at from page 1, brings the change into the window', async ({
+  browser,
+}) => {
+  test.setTimeout(10 * 60_000);
+  const page = await open(browser, 'article');
+  const source = sourceOf('article');
+  const phrase = 'And reports and follow noise follow';
+  await scrollTo(page, phrase);
+  const where = await charOf(page, phrase, phrase.replace(/\s/g, '').length);
+  const sheet = await page.evaluate(
+    ({ x, y }) => {
+      const sheets = [...document.querySelectorAll('[data-testid="pages-view"] .pg-sheet')];
+      return sheets.findIndex((s) => {
+        const r = s.getBoundingClientRect();
+        return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+      });
+    },
+    { x: where!.right - 1, y: (where!.top + where!.bottom) / 2 },
+  );
+  expect(sheet, `"${phrase}" is on page 3`).toBe(2);
+  await page.mouse.click(where!.right - 0.6, (where!.top + where!.bottom) / 2);
+  await expect
+    .poll(async () => (await caretOf(page))?.before.trimEnd().endsWith('follow'))
+    .toBe(true);
+  await keysArrive(page, 6, () => page.keyboard.type(' zebra', { delay: 30 }));
+  await expect.poll(() => editorText(page)).toBe(insertAfter(source, phrase, ' zebra'));
+  await typingSaved(page);
+  await atRest(page);
+
+  // Back to page 1, with the wheel: the change is out of sight.
+  await page.mouse.move(700, 750);
+  await page.mouse.wheel(0, -20_000);
+  await expect
+    .poll(() => charOf(page, 'Part 1', 0).then((p) => p?.inWindow ?? false), {
+      message: 'page 1 is in the window',
+    })
+    .toBe(true);
+  await atRest(page);
+  expect((await charOf(page, `${phrase} zebra`, 0))!.inWindow, 'the change is out of sight').toBe(
+    false,
+  );
+
+  await pressUndo(page);
+  await expect.poll(() => editorText(page), { message: 'the change is undone' }).toBe(source);
+  await drawn(page);
+  const caret = await caretOf(page);
+  expect(caret, 'a caret in the text').not.toBeNull();
+  expect(
+    { inWindow: caret!.inWindow, before: caret!.before.trimEnd().endsWith('follow') },
+    `the caret is at the change, in the window (it is at y ${caret!.box.top.toFixed(0)} after "${caret!.before.slice(-30)}")`,
+  ).toEqual({ inWindow: true, before: true });
+  expect((await charOf(page, phrase, 0))!.inWindow, 'the place of the change is in sight').toBe(
+    true,
+  );
+  expect(await keyboardInText(page), 'the keyboard is in the text').toBe(true);
+  await typingSaved(page);
+});
+
+test('undo after retyping the title leaves the keyboard in the text, and shows each change', async ({
+  browser,
+}) => {
+  test.setTimeout(10 * 60_000);
+  const page = await open(browser, 'twocol');
+  const source = sourceOf('twocol');
+  const typedAt = 'Submissions to the workshop will be';
+  const body = insertAfter(source, typedAt, ' almost');
+  const at = await charOf(page, typedAt, typedAt.replace(/\s/g, '').length);
+  expect(at?.inWindow, `"${typedAt}" is in the window`).toBe(true);
+  await page.mouse.click(at!.right - 0.6, (at!.top + at!.bottom) / 2);
+  await expect
+    .poll(async () => (await caretOf(page))?.before.trimEnd().endsWith('will be'))
+    .toBe(true);
+  await keysArrive(page, 7, () => page.keyboard.type(' almost', { delay: 30 }));
+  await expect.poll(() => editorText(page)).toBe(body);
+  await typingSaved(page);
+
+  // The title, typed over in its field.
+  const brace = body.indexOf('\\icmltitle{') + '\\icmltitle{'.length;
+  const titleEnd = body.indexOf('}', brace);
+  const originalTitle = body.slice(brace, titleEnd);
+  const titleField = page.getByRole('textbox', { name: 'Paper title', exact: true });
+  // Its last letter: the 15th of "Two-Column Paper" that is not a space.
+  const last = await charOf(page, 'Two-Column Paper', 15);
+  expect(last?.inWindow, 'the title is in the window').toBe(true);
+  await page.mouse.click(last!.right - 0.6, (last!.top + last!.bottom) / 2);
+  await expect(titleField).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect
+    .poll(
+      () =>
+        titleField.evaluate((field) => {
+          const selection = document.getSelection();
+          if (
+            document.activeElement !== field ||
+            !selection?.rangeCount ||
+            !field.contains(selection.anchorNode) ||
+            !field.contains(selection.focusNode)
+          )
+            return null;
+          return selection.getRangeAt(0).toString().replace(/\s+/g, ' ').trim();
+        }),
+      { message: 'the complete title is selected in its field' },
+    )
+    .toBe(originalTitle);
+  const title = 'Following the Printed Page';
+  await keysArrive(page, title.length, () => page.keyboard.type(title, { delay: 30 }));
+  const retitled = `${body.slice(0, brace)}${title}${body.slice(titleEnd)}`;
+  await expect.poll(() => editorText(page)).toBe(retitled);
+  await typingSaved(page);
+  const galleyTop = () =>
+    page.locator(GALLEY).evaluate((g) => Math.round(g.getBoundingClientRect().top));
+  const top = await galleyTop();
+
+  // Undo: the title comes back, and the keyboard is in the text, not in the title's field.
+  await pressUndo(page);
+  await expect.poll(() => editorText(page), { message: 'the title is undone' }).toBe(body);
+  await drawn(page);
+  expect(await keyboardInText(page), 'the keyboard is in the text after the undo').toBe(true);
+  expect(await galleyTop(), 'the title was in sight: the view stays where it was').toBe(top);
+  await typingSaved(page);
+
+  // Undo again: the word typed in the text goes, and the caret is where it was.
+  await pressUndo(page);
+  await expect.poll(() => editorText(page), { message: 'the word is undone' }).toBe(source);
+  await drawn(page);
+  expect(await keyboardInText(page), 'the keyboard is in the text after the second undo').toBe(
+    true,
+  );
+  const caret = await caretOf(page);
+  expect(
+    { inWindow: caret?.inWindow, before: caret?.before.trimEnd().endsWith('will be') },
+    `the caret is where the word was (after "${caret?.before.slice(-30)}")`,
+  ).toEqual({ inWindow: true, before: true });
+  await typingSaved(page);
 });

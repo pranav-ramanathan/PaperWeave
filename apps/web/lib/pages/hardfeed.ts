@@ -5,8 +5,7 @@
 // - `/builds`: the newest build, and the newest with a PDF;
 // - `/builds/<id>/lines`: the rectangles of that one (202 while the worker is still making them).
 //
-// A build's picture is not swapped in before its rectangles are here: until then the pictures
-// of the build before stay, and say so (`now` is 'building'). Reading only; nothing is written.
+// Until the build lands, the previous pictures stay, and say so (`now` is 'building').
 //
 // The feed asks on a clock of its own, and also at once when the build pane hears of a build with
 // a PDF other than the one shown (`onBuilds`, the word the rest of Pages settles on): the blocks
@@ -30,10 +29,17 @@ export type HardBuild = {
   now: BuildNow;
 };
 
+export type HardLanding = {
+  ready(build: string): boolean;
+  /** Publish in the layout that applies this build's pins. */
+  land(build: string, fallback: Rect[]): void;
+};
+
 export type HardFeed = {
   current(): HardBuild | null;
-  /** Called after `current()` changed. Returns how to stop. */
-  subscribe(tell: () => void): () => void;
+  /** True in the listener when the layout applying the build is already scheduled. */
+  subscribe(tell: (landed: boolean) => void): () => void;
+  landing?: HardLanding;
   /** Ask now (after an edit, say), and not only on the clock. */
   poke(): void;
   stop(): void;
@@ -53,12 +59,24 @@ export const QUIET_MS = 5000;
 export function hardFeed(o: {
   url: string;
   fetch?: typeof fetch;
+  coordinated?: boolean;
   /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
   builds?: (tell: (h: Heard | null) => void) => () => void;
 }): HardFeed {
   const get: typeof fetch = o.fetch ?? ((...a) => fetch(...a));
-  const tell = new Set<() => void>();
+  const tell = new Set<(landed: boolean) => void>();
   let shown: HardBuild | null = null;
+  let ready: HardBuild | null = null;
+  let now: BuildNow = 'building';
+  const from = (build: string, rects: Rect[]): HardBuild => ({
+    build,
+    pdf: `${o.url}/${build}/pdf`,
+    log: `${o.url}/${build}/log`,
+    bbl: `${o.url}/${build}/bbl`,
+    files: o.url.replace(/\/builds$/, '/files'),
+    rects,
+    now,
+  });
   // The build whose rectangles are being waited for, and those it has none of.
   let wanted: string | null = null;
   const without = new Set<string>();
@@ -66,7 +84,7 @@ export function hardFeed(o: {
   /** When the rectangles of `wanted` were first answered "not made yet" (0: they were not). */
   let pendingSince = 0;
 
-  const set = (next: HardBuild) => {
+  const set = (next: HardBuild, landed = false) => {
     const a = shown;
     if (
       a &&
@@ -77,7 +95,7 @@ export function hardFeed(o: {
     )
       return;
     shown = next;
-    for (const t of [...tell]) t();
+    for (const t of [...tell]) t(landed);
   };
 
   async function work() {
@@ -86,11 +104,12 @@ export function hardFeed(o: {
     if (!res.ok) return undefined;
     const { latest, lastGood } = (await res.json()) as Builds;
     busy = latest?.status === 'queued';
-    const now: BuildNow =
+    now =
       latest?.status === 'queued' ? 'building' : latest?.status === 'failed' ? 'failed' : 'done';
-    // The same build as shown: only how the newest stands may have changed.
-    if (lastGood && shown && shown.build === lastGood.id) {
-      set({ ...shown, now });
+    // The rectangles of this build have already been read. Only the build status may change.
+    if (lastGood && (o.coordinated ? ready : shown)?.build === lastGood.id) {
+      if (shown)
+        set({ ...shown, now: shown.build !== lastGood.id && now === 'done' ? 'building' : now });
       return undefined;
     }
     if (!lastGood || without.has(lastGood.id)) {
@@ -107,7 +126,7 @@ export function hardFeed(o: {
       // Not made yet: what is shown stays, until it is.
       busy = true;
       pendingSince ||= Date.now();
-      if (shown) set({ ...shown, now: 'building' });
+      if (shown) set({ ...shown, now: shown.build === lastGood.id ? now : 'building' });
       return undefined;
     }
     pendingSince = 0;
@@ -117,15 +136,12 @@ export function hardFeed(o: {
       return undefined;
     }
     const body = (await lines.json()) as { rects?: Rect[] };
-    set({
-      build: lastGood.id,
-      pdf: `${o.url}/${lastGood.id}/pdf`,
-      log: `${o.url}/${lastGood.id}/log`,
-      bbl: `${o.url}/${lastGood.id}/bbl`,
-      files: o.url.replace(/\/builds$/, '/files'),
-      rects: body.rects ?? [],
-      now,
-    });
+    const next = from(lastGood.id, body.rects ?? []);
+    if (o.coordinated) {
+      ready = next;
+      if (shown)
+        set({ ...shown, now: shown.build !== next.build && now === 'done' ? 'building' : now });
+    } else set(next);
     return undefined;
   }
 
@@ -135,13 +151,22 @@ export function hardFeed(o: {
   const off = (o.builds ?? onBuilds)((h) => {
     const last = h?.lastGood;
     const good = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
-    if (good && good !== shown?.build && !without.has(good)) ask();
+    if (good && good !== (o.coordinated ? ready : shown)?.build && !without.has(good)) ask();
   });
   const soon = () => pendingSince > 0 && Date.now() - pendingSince < SOON_MS;
   const stop = whileShown(work, () => (soon() ? RETRY_MS : busy ? BUSY_MS : QUIET_MS));
   ask = stop.now;
   return {
     current: () => shown,
+    landing: o.coordinated
+      ? {
+          ready: (build) => ready?.build === build || without.has(build),
+          land(build, fallback) {
+            if (shown?.build === build) return;
+            set(ready?.build === build ? { ...ready, now } : from(build, fallback), true);
+          },
+        }
+      : undefined,
     subscribe(t) {
       tell.add(t);
       return () => void tell.delete(t);

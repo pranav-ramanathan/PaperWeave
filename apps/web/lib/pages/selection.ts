@@ -1,8 +1,33 @@
-// A wrapped line has two visual caret boxes at one text offset: after the space above and before
-// the first letter below. ProseMirror writes the former by default. Keep the latter when a person
-// clicks it, including when the paragraph is redrawn under the caret.
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+// Pages: where the caret is read from the screen and drawn, and where it is put after a step of
+// the history.
+//
+// - `readScreen`: the browser's selection taken before the event that normally tells the editor.
+// - `keepSide`: where a paragraph wraps onto its next line, one place in the text is two on the
+//   screen: after the last space of the line above, at its right edge, and before the first
+//   letter of the line below, at its left edge. The editor writes a caret at such a place as the
+//   first (`domAtPos(pos, -1)`, prosemirror-view's `selectionToDOM`). Where the paragraph wraps its
+//   lines itself (a paragraph typed in, until its build lands: no element at its line ends,
+//   `lineDecorations` in lines.ts), a click before the first word of a line got the first too: the
+//   caret was drawn at the end of the line above (the feel check's edit 3). Where a build set the
+//   lines, the editor writes it after the element that ends the line above, a place with no box of
+//   its own, whenever the paragraph under the caret is drawn again (`chromeKludge`,
+//   prosemirror-view's `updateStateInner`), as it is when a build lands. So a caret a press put at
+//   such a place, pressed on the line below, is put before that line's first letter, and kept
+//   there while it stays at that place. Explicit fallback clicks carry their row even when the
+//   text offset is unchanged.
+// - `showChange`: after undo or redo, the caret goes to the edit, the text takes the keyboard,
+//   and the editor scrolls just enough to show it (the feel check's edit 10). The file's Yjs
+//   history says which source characters changed. The bridge's projection may align a replacement
+//   at the far end of a run of identical characters. A selectable block changed by the step
+//   (the title block, a restored picture) is selected whole.
+import { type Bridge, fromSrc, type Model, toSrc } from '@paperweave/bridge';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import * as Y from 'yjs';
+import { frontOwnerOf } from './nodes/title';
+import { findPrintedText, unprintedOf } from './pageone';
+import { editsOf, PaperUndo } from './paper';
 
 /** The editor's watch on the page (prosemirror-view's `DOMObserver`): what is used of it here. */
 type Observer = {
@@ -20,6 +45,31 @@ export function readScreen(view: EditorView) {
   // Flush pending input first, then read the caret if there was no pending input.
   observer.forceFlush();
   observer.flush();
+}
+
+/** The selection as two places in the file's text. */
+export function selectionPlace(
+  model: Model,
+  doc: PMNode,
+  selection: Selection,
+  destination?: 'source',
+) {
+  const head = toSrc(model, doc, selection.head, -1);
+  const anchor = selection.empty ? head : toSrc(model, doc, selection.anchor, -1);
+  if (
+    destination === 'source' &&
+    selection instanceof NodeSelection &&
+    unprintedOf(selection.node) === 'preamble'
+  )
+    return { anchor, head: anchor };
+  return { anchor, head };
+}
+
+/** Open a paragraph between blocks without writing to the file until someone types in it. */
+export function openParagraphAt(view: EditorView, pos: number) {
+  const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph.create());
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
+  return true;
 }
 
 type Point = { node: Node; offset: number };
@@ -137,4 +187,149 @@ export function keepSide() {
       };
     },
   });
+}
+
+/** A change of a file, with its endpoints kept through the rest of the step. */
+type HistoryRange = {
+  text: Y.Text;
+  start: Y.RelativePosition;
+  end: Y.RelativePosition;
+  inserted: boolean;
+};
+
+type Projection = { model: Model; doc: PMNode };
+
+/** Select an atom only where its source overlaps an insert, or a removal was inside it. */
+function selectionAfter(
+  model: Model,
+  doc: PMNode,
+  from: number,
+  to: number,
+  before: Projection | null,
+): Selection | null {
+  const inserted = from < to;
+  // Read the last changed character itself, so an insert ending at the next block does not
+  // select that block. Deletions at a block boundary give no evidence of a change inside it.
+  const at = fromSrc(model, doc, inserted ? to - 1 : to);
+  const $at = doc.resolve(at);
+  const node = $at.nodeAfter;
+  if ($at.depth === 0 && node?.isAtom && NodeSelection.isSelectable(node)) {
+    const i = $at.index(0);
+    const phantom = model.phantom?.index;
+    const block = model.blocks[phantom !== undefined && i > phantom ? i - 1 : i];
+    if (block) {
+      const start = block.start;
+      const end = start + block.body.text.length;
+      if (inserted ? start < to && from < end : start < to && to < end) {
+        // The printed title can be elsewhere, even though the field's bytes are in this atom.
+        const owner =
+          before && block.body.kind === 'raw' && block.body.front
+            ? frontOwnerOf(model, doc, i, from - start, to - start, before)
+            : undefined;
+        return NodeSelection.create(doc, owner ?? at);
+      }
+    }
+  }
+  const $end = doc.resolve(fromSrc(model, doc, to));
+  return (
+    findPrintedText($end, -1) ??
+    findPrintedText($end, 1) ??
+    Selection.findFrom($end, -1, true) ??
+    Selection.findFrom($end, 1, true)
+  );
+}
+
+/** Show the rightmost source change once all the projections of a history step have landed. */
+export function showChange(view: () => EditorView, bridge: Bridge, history: Y.UndoManager) {
+  const paper = history instanceof PaperUndo ? history : null;
+  const pending: HistoryRange[] = [];
+  let before: Projection | null = null;
+  let queued = false;
+  const show = () => {
+    queued = false;
+    const previous = before;
+    before = null;
+    const ranges = pending.splice(0);
+    if (!ranges.length) return;
+    const v = view();
+    if (v.isDestroyed || !v.editable || !v.dom.getClientRects().length) return;
+    const doc = v.dom.ownerDocument;
+    const now = doc.activeElement as HTMLElement | null;
+    const elsewhere =
+      !!now &&
+      now !== doc.body &&
+      !v.dom.contains(now) &&
+      (now.isContentEditable || now.matches('input, textarea, select'));
+    if (elsewhere) return;
+
+    const places = ranges.flatMap(({ text, start, end, inserted }) => {
+      if (!text.doc) return [];
+      const a = Y.createAbsolutePositionFromRelativePosition(start, text.doc);
+      const b = Y.createAbsolutePositionFromRelativePosition(end, text.doc);
+      if (!a || !b || a.type !== text || b.type !== text || (inserted && a.index >= b.index))
+        return [];
+      return paper ? paper.historyPlaces(text, a.index, b.index) : [{ from: a.index, to: b.index }];
+    });
+    places.sort((a, b) => b.to - a.to || a.from - b.from);
+    const model = bridge.model;
+    for (const { from, to } of places) {
+      const selection = selectionAfter(model, v.state.doc, from, to, previous);
+      if (!selection) continue;
+      v.focus();
+      v.dispatch(v.state.tr.setSelection(selection).scrollIntoView());
+      return;
+    }
+    const removal = places.find(({ from, to }) => from === to);
+    if (!removal) return;
+    // A paper without body text can map the removed atom's selection onto its neighbor.
+    const { doc: projected } = v.state;
+    const next = model.blocks.find(({ start }) => start >= removal.to);
+    v.focus();
+    openParagraphAt(v, next ? fromSrc(model, projected, next.start) : projected.content.size);
+  };
+
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(show);
+  };
+  const beforeHistory = (tr: Y.Transaction) => {
+    // A paper's joined text follows the file histories while their step is still in progress.
+    if (before || !(paper ? paper.undoing || paper.redoing : tr.origin === history)) return;
+    before = { model: bridge.model, doc: view().state.doc };
+    schedule();
+  };
+  const heard = (text: Y.Text, delta: Y.YTextEvent['delta']) => {
+    const edits = editsOf(delta);
+    if (edits.length) schedule();
+    // A delta's edits start in the old text. The anchors name positions in its new text.
+    let shift = 0;
+    for (const edit of edits) {
+      const from = edit.from + shift;
+      const to = from + edit.insert.length;
+      shift += edit.insert.length - (edit.to - edit.from);
+      const inserted = from < to;
+      // Bind the insert's edges to its own characters and a deletion point to its left.
+      const start = Y.createRelativePositionFromTypeIndex(text, from, inserted ? 0 : -1);
+      const end = inserted ? Y.createRelativePositionFromTypeIndex(text, to, -1) : start;
+      pending.push({ text, start, end, inserted });
+    }
+  };
+  const singleFile = (event: Y.YTextEvent, tr: Y.Transaction) => {
+    if (tr.origin === history) heard(bridge.ytext, event.delta);
+  };
+  const sourceDoc = bridge.ytext.doc;
+  sourceDoc?.on('beforeTransaction', beforeHistory);
+  let unwatch: () => void;
+  if (paper) unwatch = paper.observeHistory(heard);
+  else {
+    bridge.ytext.observe(singleFile);
+    unwatch = () => bridge.ytext.unobserve(singleFile);
+  }
+  return () => {
+    sourceDoc?.off('beforeTransaction', beforeHistory);
+    unwatch();
+    before = null;
+    pending.length = 0;
+  };
 }

@@ -3,6 +3,7 @@
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
 import type { HeadingStyle, Look, SpaceGlue } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import type { TexBreaks } from './lines';
 import { unprintedOf } from './pageone';
 
 /** Points to CSS pixels. */
@@ -78,6 +79,7 @@ export type Frame = {
   /** The body font's interword glue as TeX has it (`\fontdimen2` to `4` and `7`), at the body's
    * size; null where neither the build nor the font says (lines.ts then reads the face's). */
   glue?: SpaceGlue | null;
+  texBreaks?: TexBreaks;
   /** By level: 1 is `\section`. */
   heads: Record<number, HeadShape>;
   /** The glue TeX sets between blocks (spacing.ts). */
@@ -107,7 +109,10 @@ export type LookNumbers = Pick<
   | 'textBlock'
   | 'parIndent'
   | 'folio'
-> & { headings: Look['headings'] & { subsubsection?: HeadingStyle } };
+> & {
+  headings: Look['headings'] & { subsubsection?: HeadingStyle };
+  tex?: TexBreaks | null;
+};
 
 /** Computer Modern's word space, as `cmr10.tfm` has it: a third, a sixth and a ninth of an em. */
 const CM_GLUE = { width: 1 / 3, stretch: 1 / 6, shrink: 1 / 9, extra: 1 / 9 };
@@ -193,23 +198,21 @@ export function frameFromLook(file: {
     right &&
     right.left > col.right &&
     Math.abs(right.width - col.width) <= 1;
-  const head = (level: number, fallback: number): HeadShape => {
-    const kind = (['section', 'subsection', 'paragraph'] as const)[Math.min(level, 3) - 1];
+  const head = (kind: 'section' | 'subsection' | 'subsubsection', fallback: number): HeadShape => {
     const found = look.headings[kind];
-    const s = (level <= 2 ? found?.size : undefined) ?? fallback;
+    const s = found?.size ?? fallback;
     // LaTeX's article: 3.5ex and 2.3ex around a section, 3.25ex and 1.5ex below it (an ex is
     // about 0.43 of the body size).
     const ex = 0.43 * size;
-    const [above, below] = level === 1 ? [3.5 * ex, 2.3 * ex] : [3.25 * ex, 1.5 * ex];
+    const [above, below] = kind === 'section' ? [3.5 * ex, 2.3 * ex] : [3.25 * ex, 1.5 * ex];
     // The PDF's baselines around a heading of the level, as the look measured them (a run-in
     // heading has nothing below it).
-    const gaps = look.headings[(['section', 'subsection', 'subsubsection'] as const)[level - 1]];
     const px = (pt: number | null | undefined) =>
       typeof pt === 'number' && pt > 0 ? pt * PX : null;
     const own = new Map<string, { above: number | null; below: number | null }>();
     const twice = new Set<string>();
-    for (const h of gaps?.each ?? []) {
-      const mine = { above: px(h.above), below: gaps?.runIn ? null : px(h.below) };
+    for (const h of found?.each ?? []) {
+      const mine = { above: px(h.above), below: found?.runIn ? null : px(h.below) };
       const had = own.get(h.key);
       if (had && (had.above !== mine.above || had.below !== mine.below)) twice.add(h.key);
       own.set(h.key, mine);
@@ -220,7 +223,7 @@ export function frameFromLook(file: {
       lineH: q(1.2 * s * PX),
       above: q(above * PX),
       below: q(below * PX),
-      pitch: { above: px(gaps?.above), below: gaps?.runIn ? null : px(gaps?.below) },
+      pitch: { above: px(found?.above), below: found?.runIn ? null : px(found?.below) },
       own,
     };
   };
@@ -270,7 +273,12 @@ export function frameFromLook(file: {
         ? { offset: baselineOffset, topSkip: topSkip * PX }
         : undefined,
     glue: glueOf(look.body.font, size, sizePx, tex),
-    heads: { 1: head(1, size * 1.44), 2: head(2, size * 1.2), 3: head(3, size) },
+    texBreaks: look.tex ?? undefined,
+    heads: {
+      1: head('section', size * 1.44),
+      2: head('subsection', size * 1.2),
+      3: head('subsubsection', size),
+    },
     skips: {
       par,
       aboveDisplay: skip('above a display (\\abovedisplayskip)'),
@@ -483,9 +491,13 @@ export function wholeOf(f: Frame): Frame {
   return w;
 }
 
-/** The heading shape of a level, the deepest given standing for those below it. */
-export const headOf = (f: Frame, level: number) =>
-  f.heads[Math.max(1, Math.min(level, 3))] ?? f.heads[1];
+/** Deeper headings borrow level three's gaps and keep their body-size fallback. */
+export function headOf(f: Frame, level: number): HeadShape {
+  const head = f.heads[Math.max(1, Math.min(level, 3))] ?? f.heads[1];
+  return level > 3 && head.size !== f.size
+    ? { ...head, size: f.size, lineH: q(1.2 * f.size) }
+    : head;
+}
 
 /** The sheets behind the text: one white page per page of the layout, with its number. */
 export function drawSheets(root: HTMLElement) {

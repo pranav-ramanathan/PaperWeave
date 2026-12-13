@@ -3,7 +3,7 @@
 // page is drawn with, taken back to points, against what the PDF measured.
 import { looks } from '../../../../packages/layout/src/fixtures';
 import { expect, test } from 'vitest';
-import { frameFromLook } from './sheets';
+import { frameFromLook, headOf } from './sheets';
 import {
   faceOf,
   nominal,
@@ -42,6 +42,42 @@ test('article: the same numbers as the frame the sheets and the breaker use', ()
   expect(s.heads[1].size).toBeCloseTo(frame.heads[1].size, 6);
   expect(s.heads[2].size).toBeCloseTo(frame.heads[2].size, 6);
   expect(s.heads[1].lineH).toBe(frame.heads[1].lineH);
+});
+
+test('a measured subsubsection uses its own small-cap font and size', () => {
+  const look = {
+    ...article.look,
+    headings: {
+      ...article.look.headings,
+      subsubsection: { ...article.look.headings.subsection, font: 'CMCSC10', size: 9.375 },
+    },
+  };
+  const frame = frameFromLook({ look, report: article.report });
+  const styles = stylesFromLook({ look, report: article.report });
+  const css = styleVariables(styles);
+
+  expect(frame.heads[3]).toMatchObject({ size: 12.5, lineH: 15 });
+  expect(styles.heads[3]).toMatchObject({
+    from: 'look',
+    size: 12.5,
+    lineH: 15,
+    face: { smallCaps: true, weight: 400 },
+  });
+  expect(css['--pg-h4-font']).toMatch(/^"PW Latin Modern Caps"/);
+  expect(css['--pg-h4-weight']).toBe('400');
+  expect(css['--pg-h4-size']).toBe('12.5px');
+  expect(css['--pg-h4-line']).toBe('15px');
+  expect(headOf(frame, 4).size).toBe(frame.size);
+});
+
+test('the galley and line breaker take their list margin from the same look', () => {
+  const input = {
+    look: article.look,
+    report: [{ what: 'list indent (\\leftmargini)', tex: 18 }],
+  };
+  const frame = frameFromLook(input);
+  expect(frame.listMargin).toBe(24);
+  expect(styleVariables(stylesFromLook(input))['--pg-list']).toBe('24px');
 });
 
 test('every heading baseline sits on the body grid when pinned', () => {

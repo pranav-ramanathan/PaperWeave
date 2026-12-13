@@ -3,12 +3,13 @@
 // keys and edits can arrive, with what the status then says (honest.ts; its own cases are in
 // honest.test.ts).
 import { schema } from '@paperweave/bridge';
-import { blockHash, lineMap, parse, parseSyncTeX } from '@paperweave/latex';
+import { blockHash, lineMap, parse, parsePrelude, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { describe, expect, test, vi } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
+import { looks } from '../../../../packages/layout/src/fixtures';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { type FeatureEnv, mountFeatures } from './feature';
@@ -37,7 +38,7 @@ import {
   tooWide,
   untilMade,
 } from './settle';
-import { ARTICLE } from './sheets';
+import { ARTICLE, frameFromLook } from './sheets';
 import { partOf, typingOf } from './view';
 import { pageShows } from './shown';
 
@@ -344,6 +345,29 @@ describe('pinnedLines', () => {
     const at = (width: number) => partOf(node, 1, { ...set, width, indent: 0 }, ctx, null, null);
     return { ctx, at };
   }
+
+  test('the view uses the paper’s hyphenation penalty before the next build', () => {
+    const text = 'a hyphenation is real';
+    const node = schema.nodes.paragraph.create(null, schema.text(text));
+    const linesAt = (tex: ReturnType<typeof parsePrelude> | null) => {
+      const look = { ...looks['article-basic'].look, tex };
+      const { ctx, at } = pinnedPart(node, 0, 0);
+      ctx.f = frameFromLook({ look });
+      ctx.policy = 'tex';
+      ctx.pins.delete(node);
+      return at(measure('a hyphen-', 'f')).lines.map((line) => [line.to, line.hyphen]);
+    };
+    expect(linesAt(null)).toEqual([
+      [8, true],
+      [17, false],
+      [text.length, false],
+    ]);
+    expect(linesAt(parsePrelude('PWLOOK1|hyphenpenalty=10000|PWEND'))).toEqual([
+      [2, false],
+      [14, false],
+      [text.length, false],
+    ]);
+  });
 
   test('the view passes the part width and text scale when measuring a citation', () => {
     const cite = schema.nodes.cite.create({ src: '\\cite{work}' });

@@ -1386,10 +1386,11 @@ export function paginateSettled(
    * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
    * its first row's place is on the slice being filled and not above what is set (`behind`), and
    * those blocks can be set before it there (`between`, which sets them), the notes at the
-   * slice's foot so far as the build set them. That block, or -1 (nothing is set). Not where a
-   * box after `i` that the build set out of reading order, and that the walk would set apart
-   * again once in step, is on this slice above what is set: the rows laid out here are not clear
-   * of it.
+   * slice's foot so far as the build set them. A proved edit can also rejoin at the next slice's
+   * first row when the live rows still fit before the build's break. That block, or -1 (nothing
+   * is set). Not where a box after `i` that the build set out of reading order, and that the walk
+   * would set apart again once in step, is on this slice above what is set: the rows laid out here
+   * are not clear of it.
    *
    * Where the blocks typed in since the walk went out of step (at `start`) have build counts
    * (`Block.built`), the same number of rows or a change on the body grid, and the current slice
@@ -1421,7 +1422,7 @@ export function paginateSettled(
     const a = at[0]!;
     const set = empty ? 0 : y;
     if (floats.some((f) => f.b > i && !held[f.b] && f.slice === k && f.top < set - FIT)) return -1;
-    if (a.slice !== k || behind(a)) return -1;
+    if (behind(a) || (a.slice > k && (a.slice !== k + 1 || i !== j || slice.carried))) return -1;
     const wait = Array.from({ length: j - i }, (_, w) => i + w);
     const rows: Rows = [];
     for (const w of wait) for (let r = 0; r < rowsOf(blocks[w]); r++) rows.push([w, r]);
@@ -1457,6 +1458,20 @@ export function paginateSettled(
       if (delta === undefined || (delta !== 0 && rowHeight(blocks[t], rules) !== rules.leading))
         count.complete = false;
       else count.delta += delta;
+    }
+    if (a.slice !== k) {
+      // An old continuation may have filled a gap above the first proved row.
+      return local.seen &&
+        local.complete &&
+        !mixedLocal &&
+        a.top <= clearOf(done, a.slice, 0) + FIT &&
+        penaltyAt(flowing, j, 0, rules) < INF_PENALTY &&
+        !emptyColumn(blocks, shape, a.slice, j, 0) &&
+        withinBudget({ end: set, goal: foot.goal + foot.shrink }, k, { bottom }) &&
+        feetAsBuilt() &&
+        fixedFits(j, 0, a, { rows: [] }, { bottom: height(a.slice), whole: true })
+        ? j
+        : -1;
     }
     if (
       onlyHeadings &&

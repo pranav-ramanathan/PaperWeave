@@ -19,10 +19,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lineMapNext, pdfText } from '../../apps/workers/src/linemap';
 import { blockHash, canon, type LineMap, type MapLine } from '../../packages/latex/src/linemap.ts';
-import { writeZip } from '../../packages/server/src/archive';
+import { readZip, writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
-import { clickAfter, ORIGIN, person, run, signIn, typingSaved } from './helpers';
+import {
+  clickAfter,
+  ORIGIN,
+  PAGES_SAID,
+  PAGES_STATUS,
+  person,
+  pointAfter,
+  run,
+  signIn,
+  typingSaved,
+} from './helpers';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -30,7 +40,7 @@ test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1'
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley`;
 const ROOT = `${VIEW} .pg-root`;
-const STATUS = `${VIEW} .pg-status`;
+const STATUS = PAGES_STATUS;
 
 const VOCABULARY = (
   'the a measured signal of each run improves when its window is held steady and every ' +
@@ -381,6 +391,73 @@ test('reduced motion: settling changes the lines and animates nothing', async ({
   expect(await page.locator(`${GALLEY} .pg-settled`).count()).toBeGreaterThan(0);
   expect(await animations(page)).toBe(0);
   lineForLine(await paragraphs(page), await pdfLines(page, b0));
+});
+
+test('a rejected Delete during a drag leaves the notice crop waiting for layout', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-settle-notice-drag');
+  const source = [
+    '\\documentclass{article}',
+    '\\begin{document}',
+    'Birds gathered {\\let\\thefootnote\\relax\\footnotetext{A notice from the first survey.}} near the river.\\par',
+    '',
+    'The next survey is in May.',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  await gateLines(page);
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await openPaper(page, 'Settle notice drag', source, 'near the river.');
+  const build = await nextBuild(page, null);
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  const map = `/projects/${projectOf(page)}/builds/${build}/lines`;
+  await expect
+    .poll(
+      async () => {
+        await mapBuilds();
+        return (await page.request.get(map)).status();
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(200);
+
+  const foot = page.locator(`${ROOT} .pg-foot[data-crop="footnotetext"]`);
+  const to = await pointAfter(page, GALLEY, 'river.');
+  await pointAfter(page, GALLEY, 'Birds');
+  await page.mouse.down();
+  try {
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    gates.get(page)!.open = true;
+    let sway = 0;
+    await expect
+      .poll(
+        async () => {
+          await page.mouse.move(to.x + (sway++ % 2), to.y);
+          return page.locator(ROOT).getAttribute('data-settled');
+        },
+        { timeout: 10_000, intervals: [200] },
+      )
+      .toBe(build);
+    await expect(foot).toHaveCount(0);
+
+    await page.keyboard.press('Delete');
+    await expect(page.locator(PAGES_SAID)).toHaveText(
+      'That edit spans LaTeX structure. Make it in the source editor.',
+    );
+    await expect(foot).toHaveCount(0);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(foot).toHaveAttribute('data-state', 'fresh');
+  const exported = await page.request.get(`/projects/${projectOf(page)}/export`);
+  expect(exported.ok()).toBe(true);
+  const { entries } = await readZip(new Uint8Array(await exported.body()));
+  expect(Buffer.from(entries.find(({ path }) => path === 'main.tex')!.bytes).toString()).toBe(
+    source,
+  );
 });
 
 /** Every paragraph: where its first line is drawn, from the view's root, and whether pinned. */

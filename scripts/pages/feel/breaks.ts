@@ -138,7 +138,11 @@ export function agreement(
     const para: Para = { text: p.text, runs: [{ from: 0, to: p.text.length, font: tfm }] };
     const indent = (first.lead ?? 0) > 1 ? frame.indent : 0;
     const set = { width: frame.colW, indent, justify: true, space: frame.glue };
-    const live = breakText(para, set, measure, { policy: 'tex', overfull: () => false }).lines;
+    const live = breakText(para, set, measure, {
+      policy: 'tex',
+      tex: frame.texBreaks,
+      overfull: () => false,
+    }).lines;
     const tex = b.lines
       .slice(0, -1)
       .map((l) => [p.at[(l.next ?? l.to) - b.from]!, l.hyphen] as const);

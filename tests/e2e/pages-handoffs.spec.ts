@@ -21,7 +21,7 @@
 // saved. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import { expect, type Browser, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { atRest, audit, person, pointAfter, run } from './helpers';
+import { atRest, audit, PAGES_SAID, person, pointAfter, run } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -29,7 +29,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 const VIEW = '[data-testid="pages-view"]';
 const GALLEY = `${VIEW} .pg-galley.ProseMirror`;
-const SAID = `${VIEW} .pg-said`;
+const SAID = PAGES_SAID;
 
 /** Prose that reads as prose, the same every run (as pages-keys.spec.ts makes it). */
 function prose(seed: number, words: number) {

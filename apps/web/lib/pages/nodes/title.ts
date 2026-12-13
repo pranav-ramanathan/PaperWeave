@@ -85,6 +85,13 @@ export function wordsOf(f: Field, text: string): string | null {
   return out;
 }
 
+const hasOwnFront = (src: string) => /^\s*\\twocolumn\s*\[/.test(src);
+
+/** A raw block the build draws the title in. */
+export const isFrontBlock = (node: PMNode) =>
+  node.type.name === 'raw_block' &&
+  (/^\s*\\maketitle(?![a-zA-Z])/.test(node.attrs.src) || hasOwnFront(node.attrs.src));
+
 /**
  * The fields the title block at `at` (an index of the visual document) prints: for `\maketitle`,
  * those written before it; for ICML's `\twocolumn[…]`, its own. As LaTeX keeps them: the last
@@ -93,7 +100,7 @@ export function wordsOf(f: Field, text: string): string | null {
  */
 export function frontOf(m: Model, doc: PMNode, at: number): FrontField[] {
   if (at < 0 || at >= doc.childCount) return [];
-  const own = /^\s*\\twocolumn\s*\[/.test(String(doc.child(at).attrs.src ?? ''));
+  const own = hasOwnFront(String(doc.child(at).attrs.src ?? ''));
   const all: FrontField[] = [];
   for (let i = own ? at : 0; i <= at && i < doc.childCount; i++) {
     if (!own && i === at) break;
@@ -115,6 +122,42 @@ export function frontOf(m: Model, doc: PMNode, at: number): FrontField[] {
   }
   const last = (name: Field['name']) => all.findLast((f) => f.name === name);
   return all.filter((f) => f.name === 'author' || f === last(f.name));
+}
+
+/** Position of the block printing a declaration changed by the edit in block `i`. */
+export function frontOwnerOf(
+  m: Model,
+  doc: PMNode,
+  i: number,
+  from: number,
+  to: number,
+  before: { model: Model; doc: PMNode },
+) {
+  const earlier = new Map<string, number[]>();
+  before.doc.forEach((node, _pos, j) => {
+    if (!isFrontBlock(node)) return;
+    const label = String(node.attrs.label);
+    const positions = earlier.get(label) ?? [];
+    positions.push(j);
+    earlier.set(label, positions);
+  });
+
+  let owner: number | undefined;
+  doc.forEach((node, pos, j) => {
+    if (owner !== undefined || !isFrontBlock(node)) return;
+    // Pair the title blocks in their order for each form, even when earlier blocks moved.
+    const priorAt = earlier.get(String(node.attrs.label))?.shift();
+    if (j < i) return;
+    const fields = frontOf(m, doc, j);
+    // A removal leaves a point, which must be inside the declaration's edges.
+    const touched = fields.filter((f) => f.index === i && f.s < to && from < f.e);
+    if (!touched.length) return;
+    // Paper setup can replace the entire preamble, including unchanged declarations.
+    const prior = priorAt === undefined ? [] : frontOf(before.model, before.doc, priorAt);
+    const source = new Map(prior.map((f) => [keyOf(prior, f), f.source]));
+    if (touched.some((f) => f.source !== source.get(keyOf(fields, f)))) owner = pos;
+  });
+  return owner;
 }
 
 /** A field's key: what it is and which of that kind (the second author), not where it is. */
@@ -276,13 +319,14 @@ export function placeOf(
 
 // ---- drawn and typed in ------------------------------------------------------------------------
 
+// A title being typed in shows its caret and no box round it: a PDF has none (the owner's decision
+// of 9 December). The LaTeX drawn as it is shows a dashed outline under the pointer only.
 export const FRONT_CSS = `
 .pg-hard-wrap .pg-front{position:absolute;z-index:1;box-sizing:border-box;margin:0;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font-family:var(--pages-font-body,var(--pw-font-serif)),serif;font-weight:400}
 .pg-root .pg-galley .pg-front,.pg-root .pg-galley .pg-front *{text-wrap-mode:wrap!important}
 .pg-front .pg-front-probe{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
 .pg-front .pg-front-probe span{display:inline-block;width:0;height:0}
 .pg-front .pg-front-text{outline:none;white-space:pre-wrap;border-radius:2px}
-.pg-front .pg-front-text:focus{box-shadow:0 0 0 1.5px #2f6fd0}
 .pg-front .pg-front-text .pg-front-line{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .pg-front .pg-front-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.6em;color:#14325c}
 .pg-front .pg-front-text .pg-front-break{display:block;height:0}

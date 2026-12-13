@@ -4,9 +4,10 @@
 // the PDF's font names are read by shape (family, weight, slant, small capitals), the sizes are
 // the look's own, and what the look does not measure (captions, the abstract, lists, footnotes)
 // is LaTeX's size table for the body's nominal size, marked as such in `from`.
-import type { Look } from '@paperweave/layout';
 import type { LookFrom } from '@paperweave/latex';
-import { q } from './sheets';
+import { listIndent } from './indent';
+import type { TexBreaks } from './lines';
+import { type LookNumbers, q } from './sheets';
 
 /** Points to CSS pixels. */
 const PX = 96 / 72;
@@ -203,7 +204,7 @@ export type PageStyles = {
 
 /** What of a look the styles are made from, as `frameFromLook` takes it. */
 export type StyleInput = {
-  look: Pick<Look, 'body' | 'leading' | 'headings'> & { theorems?: ServedTheorems };
+  look: Pick<LookNumbers, 'body' | 'leading' | 'headings'> & { theorems?: ServedTheorems };
   report?: { what: string; tex: number | null }[];
 };
 
@@ -225,21 +226,25 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     from: 'default',
   });
 
-  const found = (kind: 'section' | 'subsection' | 'paragraph') => look.headings[kind];
   // Defaults of article for what the look has no measurement of: sections at \Large (1.44),
   // subsections at \large (1.2), the rest at the body size, all bold sans of the body's family.
   const head = (
     level: 1 | 2 | 3 | 4 | 5,
-    kind: 'section' | 'subsection' | 'paragraph' | null,
+    kind: keyof LookNumbers['headings'] | null,
     ratio: number,
   ): HeadType => {
-    const h = kind ? found(kind) : undefined;
+    const h = kind ? look.headings[kind] : undefined;
     const pt = h?.size ?? ratio * size;
     const face = h
-      ? { ...faceOf(h.font), smallCaps: faceOf(h.font).smallCaps || h.smallCaps }
+      ? faceOf(h.font)
       : { ...bodyFace, weight: 700 as const, style: 'normal' as const, smallCaps: false };
+    const capsFamily = level === 3 && face.smallCaps ? capsOf(face.family) : null;
     return {
-      face,
+      face: {
+        ...face,
+        family: capsFamily ? `${capsFamily}, ${face.family}` : face.family,
+        smallCaps: face.smallCaps || (h?.smallCaps ?? false),
+      },
       size: pt * PX,
       lineH: q(1.2 * pt * PX),
       caps: h?.caps ?? false,
@@ -251,8 +256,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
   const heads = {
     1: head(1, 'section', 1.44),
     2: head(2, 'subsection', 1.2),
-    // `\subsubsection` is not measured: the body's size, set as the subsection is.
-    3: head(3, null, 1),
+    3: head(3, 'subsubsection', 1),
     4: head(4, 'paragraph', 1),
     5: head(5, null, 1),
   };
@@ -262,6 +266,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
   if (heads[5].from === 'default') heads[5] = { ...heads[5], face: heads[4].face };
 
   const sizePx = size * PX;
+  const listMargin = tex('list indent (\\leftmargini)');
   const faces = [bodyFace, ...Object.values(heads).map((h) => h.face)];
   const theorems: Record<string, TheoremType> = {};
   for (const [env, t] of Object.entries(look.theorems ?? {}))
@@ -282,7 +287,10 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     // article's abstract is \small in a quotation: 1.5em in from each side.
     abstract: { ...smaller(small), margin: q(1.5 * small * PX) },
     footnote: smaller(foot),
-    list: { indent: q(2.5 * sizePx), label: q(2 * sizePx) },
+    list: {
+      indent: listIndent(sizePx, listMargin === null ? null : listMargin * PX),
+      label: q(2 * sizePx),
+    },
     theorems,
     approximate: look.body.type === 'Type3' || faces.some((f) => !f.exact),
   };
@@ -374,7 +382,7 @@ export type ServedTheorems = Record<
  * browser takes nothing of the worker's code.
  */
 export type ServedLook = Pick<
-  Look,
+  LookNumbers,
   | 'page'
   | 'body'
   | 'leading'
@@ -392,26 +400,28 @@ export type ServedLook = Pick<
   reasons: string[];
   usable: boolean;
   from?: { vertical: LookFrom };
-  tex: {
-    baselineskip?: { width: number };
-    parindent?: number;
-    fsize?: number;
-    topskip?: { width: number };
-    /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
-    space?: number;
-    stretch?: number;
-    shrink?: number;
-    extraspace?: number;
-    /** The glue between blocks (TeX points); a look made before the prelude printed one has not. */
-    parskip?: { width: number };
-    abovedisplayskip?: { width: number };
-    belowdisplayskip?: { width: number };
-    topsep?: { width: number };
-    itemsep?: { width: number };
-    parsep?: { width: number };
-    leftmargini?: number;
-    flushbottom?: boolean;
-  } | null;
+  tex:
+    | (TexBreaks & {
+        baselineskip?: { width: number };
+        parindent?: number;
+        fsize?: number;
+        topskip?: { width: number };
+        /** The body font's \fontdimen2, 3, 4 and 7, in TeX points. */
+        space?: number;
+        stretch?: number;
+        shrink?: number;
+        extraspace?: number;
+        /** The glue between blocks (TeX points); a look made before the prelude printed one has not. */
+        parskip?: { width: number };
+        abovedisplayskip?: { width: number };
+        belowdisplayskip?: { width: number };
+        topsep?: { width: number };
+        itemsep?: { width: number };
+        parsep?: { width: number };
+        leftmargini?: number;
+        flushbottom?: boolean;
+      })
+    | null;
 };
 
 /** TeX's own numbers of a served look, named as `frameFromLook` and `stylesFromLook` read them. */
