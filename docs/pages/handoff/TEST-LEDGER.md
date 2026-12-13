@@ -1,11 +1,80 @@
-# Pages restart ledger · 12 December 2026
+# Pages restart ledger
 
-Read [the round brief](FEEL-ROUND.md). Fetch main and check open PRs first.
-Main at this checkpoint is `6aef53b7`. #580 and #581 landed, required checks
-passed and the paper showed no regression. The overlap notice was sent. The
-combined speed batch, eight Pages runners and overlapping CI setup have since merged.
+Read the round brief, fetch main, and check open PRs first. [Round brief](FEEL-ROUND.md)
 
-## How to continue
+## 13 December release checkpoint
+
+| Checkpoint | Revision or outcome |
+| --- | --- |
+| #596 published head | `e287142b` |
+| Required PR checks | Passed |
+| Optional PR checks | `timing` measured 51 ms against 50 ms. `pages-perf` failed during APT setup when the Microsoft package server returned HTTP 403. |
+| Resulting `main` revision | `669086b0` |
+| CI on resulting `main` | All 36 jobs passed |
+| Fresh owner-paper run on resulting `main` | All 14 builds succeeded. All criteria stayed within the committed baseline. |
+
+[PR #596](https://github.com/pranav-ramanathan/PaperWeave/pull/596) ·
+[PR CI run 49116710418](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49116710418) ·
+[Main CI run 49117416952](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49117416952)
+
+### Post-merge owner-paper comparison
+
+The fresh run on `669086b0` recorded these scores in criterion order.
+
+```text
+2 6 0 0 1861 36 160 388 8 65 0 1 0 572 25 13 9
+```
+
+Fix the edit 10 title-undo regression first. A neighboring verbatim crop obscured three
+prose rows for about 10 seconds after undo. The next map cleared the crop from the rows.
+The scorecard counted one overlap and three occlusions in each of the typing and landing
+phases. Edit 10 contributed all 94 additional criterion 14 counts in the rise from 478
+on `e287142b` to 572 on `669086b0`.
+
+### #596 scorecards and their limits
+
+The published head passed the feel checks for all three papers. The PR contains all 17
+criteria and compares against public CI on `3aceea66` and the archived owner run on
+`30ba8bed`, which has the same tree as `ccca63e4`.
+[Full scorecards](https://github.com/pranav-ramanathan/PaperWeave/pull/596) ·
+[Public comparison](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49039994478)
+
+| Paper | Recorded comparison |
+| --- | --- |
+| Article | Landing line movement fell from 93 to 50. Column or page changes fell from 2 to 0. |
+| Two columns | Landing line movement rose from 297 to 299, within the 419 limit. Column or page changes stayed at 5. |
+| Owner paper | All 14 builds succeeded. Overlap, clipping, and lines past the column went to zero. Saved-source mismatches stayed at zero. |
+
+The owner run on `e1d23fc8` and the run on `e287142b` had identical first 13 build inputs.
+The final source after four undos differed under the existing history grouping. The landing
+score cleared the limit. The source difference prevents attributing the score change to
+movement of identical restored text. A focused browser regression holds back the next map
+and checks restored source and positions. The owner's Mac trial is pending.
+
+At `5d287ad8`, #596's code passed 1,309 unit tests, typechecking, and lint. The tree at
+`e287142b` differs from that tested tree only in the browser test header formatting.
+[Verification in #596](https://github.com/pranav-ramanathan/PaperWeave/pull/596)
+
+### Resume strict calibration
+
+`origin/pages/strict-candidate` at `d983af1c` has the same tree as local `88b0064c`.
+All 168 CPU tests passed, along with typechecking, Prettier, and lint. The four fresh live
+paper runs are still pending.
+[Strict candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/d983af1c)
+
+1. Use `669086b0` as the verified main product for this comparison. Run article, two
+   columns, the owner paper, and Parts on the exact strict candidate. Keep the fixture,
+   viewport, and edit cadence matched for each comparison.
+2. Replay complete paired observations with both scorers on the same product. For
+   criterion 14, retain all-sheet landing frames and verify that the saved source,
+   including the final undo, matches before attributing any difference to scoring.
+3. Keep the committed baseline until the strict comparison and its coverage checks pass.
+   Explain changed counts against exact main before proposing a baseline update.
+
+The owner tabled the under-one-minute CI goal. The speed investigations below are
+reference. They were last recorded at `6aef53b7` on 12 December.
+
+## Earlier CI-speed work
 
 ### Main CI measurements
 
@@ -164,7 +233,7 @@ Do not publish a post-merge score from that run.
 - The bridge split now includes main at `9920deb4`. Independent review
   confirmed that the three files retain all seeds under CI selection.
 
-## Next local checkpoints
+## Earlier local checkpoints · 12 December
 
 - Recorder `pages/recorder-fast` at `689cbd29`. Apply only that commit to
   FEEL-CHECK, which has the missing spec. Run `pnpm e2e:recorder` with one
