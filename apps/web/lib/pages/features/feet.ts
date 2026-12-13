@@ -45,6 +45,7 @@ import {
 import { footnotes, onFootnotes } from '../footmarks';
 import { breakText, canvasMeasure, type Line, type Para, readPara } from '../lines';
 import { numbers } from '../nodes/footmark';
+import { footRuleOf, onFootRule } from '../pdf-rules';
 import { isFootnote } from '../regions';
 import { pinnedLines } from '../settle';
 import { PX } from '../sheets';
@@ -315,6 +316,7 @@ export const feet: PagesFeature = {
           s.parts.map((p) => [p.pos, p.from, p.to, p.set.lines.map((l) => [l.to, l.space, l.fit])]),
         ]),
         [...footnotes(bridge)].map(([k, v]) => k + v.mark),
+        footRuleOf(env.root),
       ]);
       const drawn = { printed, asText: slices.length > 0 };
       if (key === drawnFrom) return setDrawn(bridge, drawn);
@@ -324,9 +326,11 @@ export const feet: PagesFeature = {
       const out: Node[] = [];
       const nextSpots = new Map<number, { left: number; top: number; bottom: number }>();
       /**
-       * \footnoterule: 3pt above the column's first note's top, .4pt thick, .4 of the column wide;
-       * none where the class's is empty.
+       * \footnoterule: 3pt above the column's first note's top, .4pt thick, as wide as the build
+       * printed it (pdf-rules.ts `footRuleWidth`), else article's .4 of the column; none where the
+       * class's is empty.
        */
+      const ruleW = footRuleOf(env.root);
       const ruleOver = (k: number, top: number) => {
         if (ruled === false) return;
         const rule = document.createElement('div');
@@ -334,7 +338,7 @@ export const feet: PagesFeature = {
         rule.setAttribute('aria-hidden', 'true');
         rule.style.left = `${target(k, f).x}px`;
         rule.style.top = `${top - 3 * (96 / 72.27)}px`;
-        rule.style.width = `${0.4 * f.colW}px`;
+        rule.style.width = `${ruleW === null ? 0.4 * f.colW : ruleW * PX}px`;
         rule.style.height = `${0.4 * (96 / 72.27)}px`;
         out.push(rule);
       };
@@ -450,6 +454,7 @@ export const feet: PagesFeature = {
       onPrinted(bridge, () => env.relayout('rebreak')),
       onFootnotes(bridge, () => view && draw(view)),
       onFootPictures(bridge, () => view && draw(view)),
+      onFootRule(env.root, () => view && draw(view)),
     ];
 
     return {

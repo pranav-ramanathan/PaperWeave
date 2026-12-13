@@ -102,6 +102,7 @@ import type { Row } from '../keys';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { findPrintedText, isFootnoteText, unprintedOf } from '../pageone';
 import { type PdfDocLike, PdfDocs } from '../pdfdoc';
+import { edgeRules, footRuleWidth, type PdfRule, setFootRule } from '../pdf-rules';
 import { escapedWords, escapePercents, percentWords, strayPercent } from '../percent';
 import {
   footMark,
@@ -111,7 +112,7 @@ import {
   withoutTrailingComments,
 } from '../regions';
 import { readScreen } from '../selection';
-import { type Frame, q } from '../sheets';
+import { bodyOf, type Frame, furnish, q } from '../sheets';
 import {
   type CaptionPlace,
   Figure,
@@ -252,6 +253,14 @@ const CSS = `
 .pg-root[data-reading] .pg-hard-wrap{overflow:visible}
 .pg-root[data-reading] .pg-feet{position:static;max-width:44rem;margin:0 auto;padding:0 1rem;box-sizing:border-box}
 .pg-root[data-reading] .pg-foot{position:static!important;margin:.5em 0}
+/* The rules the PDF draws just outside a block's rectangle (pdf-rules.ts edgeRules): the block
+   paints that far above and below itself, and no further to its sides. */
+.pg-hard-wrap[data-ruled]{content-visibility:visible;overflow:visible;display:flow-root;clip-path:inset(var(--pg-rules-above,0) 0 var(--pg-rules-below,0) 0)}
+.pg-root:not([data-reading]) .pg-hard-wrap.pg-b[data-ruled]:not(.pg-x):has(> .pg-hard > .pg-hard-body > .pg-hard-crop){contain:size layout style}
+.pg-hard-rules{position:absolute;inset:0;pointer-events:none}
+.pg-hard-rules>div{position:absolute}
+.pg-root[data-reading] .pg-hard-rules{display:none}
+.pg-root[data-reading] .pg-hard-wrap[data-ruled]{clip-path:none}
 `;
 
 /** The blocks that print the reference list (P52). */
@@ -1286,6 +1295,7 @@ export function createHard(env: HardEnv): Hards {
       this.dom.dataset.state = state;
       this.caption(props);
       this.titleBlock(props);
+      this.ruled(props);
       this.tabled(props);
       this.dom.dataset.crop = envOfNode(this.node);
       this.dom.setAttribute('aria-label', this.spoken());
@@ -1334,6 +1344,69 @@ export function createHard(env: HardEnv): Hards {
         this.dom.dataset.front = k;
       };
       frontLinesOf(k, props.doc, pieces).then(read, () => read([]));
+    }
+
+    /** The build and pieces the rules outside the picture were last drawn for. */
+    private ruledFor = '';
+    /**
+     * The rules the PDF draws just above its first piece and just below its last, which SyncTeX
+     * leaves out of its rectangle (a title block's bars: pdf-rules.ts `edgeRules`), drawn where
+     * the PDF has them beside the picture, which itself stays where it is.
+     */
+    private ruled(props: ReturnType<HardView['props']>) {
+      const b = now();
+      const pieces = props.pieces;
+      const doc = props.doc;
+      const k =
+        b && doc && pieces?.length && this.drawing.state() !== 'source'
+          ? `${b.build}|${pieces.map((r) => `${r.page}:${r.x},${r.y},${r.w},${r.h}`).join(';')}`
+          : '';
+      if (k === this.ruledFor) return;
+      this.ruledFor = k;
+      this.drawing.el.querySelector(':scope > .pg-hard-rules')?.remove();
+      delete this.dom.dataset.ruled;
+      if (!k || !b || !doc || !pieces) return;
+      const first = pieces[0]!;
+      const last = pieces[pieces.length - 1]!;
+      const others = b.rects.filter((r) => r.n !== first.n);
+      const box = bodyOf(env.frame);
+      const body = { top: box.top / PX, bottom: box.bottom / PX };
+      Promise.all([
+        crops.printed(b.build, doc, first.page),
+        crops.printed(b.build, doc, last.page),
+      ]).then(
+        ([one, two]) => {
+          if (this.dead || this.ruledFor !== k) return;
+          const { above } = edgeRules(first, one.rules, one.runs, one.view, others, body);
+          const { below } = edgeRules(last, two.rules, two.runs, two.view, others, body);
+          if (!above.length && !below.length) return;
+          const layer = document.createElement('div');
+          layer.className = 'pg-hard-rules';
+          layer.setAttribute('aria-hidden', 'true');
+          let up = 0;
+          let down = 0;
+          const bar = (r: PdfRule, piece: Rect, at: string) => {
+            const el = document.createElement('div');
+            el.style.cssText = `${at};left:${props.offset(piece) + (r.x - piece.x) * PX}px;width:${r.w * PX}px;height:${r.h * PX}px;background:${r.color}`;
+            layer.append(el);
+          };
+          for (const r of above) {
+            up = Math.max(up, (first.y - r.y) * PX);
+            bar(r, first, `top:${(r.y - first.y) * PX}px`);
+          }
+          // From the foot of the block: below it still when what is above it grows (P20).
+          for (const r of below) {
+            const past = (r.y + r.h - last.y - last.h) * PX;
+            down = Math.max(down, past);
+            bar(r, last, `bottom:${-past}px`);
+          }
+          this.drawing.el.append(layer);
+          this.dom.style.setProperty('--pg-rules-above', `${-Math.ceil(up + 1)}px`);
+          this.dom.style.setProperty('--pg-rules-below', `${-Math.ceil(down + 1)}px`);
+          this.dom.dataset.ruled = '';
+        },
+        () => {},
+      );
     }
 
     /** Where a figure's printed caption is, once read (P29): undefined until then. */
@@ -2130,6 +2203,30 @@ export function createHard(env: HardEnv): Hards {
   /** The selection a press on a picture made, while it stands. */
   let pressedOn: Selection | null = null;
 
+  /**
+   * What the build's PDF prints around the text: the sheets' furniture (sheets.ts `furnish`), and
+   * the width of its footnote rule (features/feet.ts), read from the pages its notes are on.
+   */
+  const readPrinted = () => {
+    const b = now();
+    const doc = b ? (docs.open(b.build, b.pdf), docs.doc(b.build) ?? null) : null;
+    doc?.catch(() => {});
+    furnish(env.root, b && doc ? { build: b.build, doc } : null);
+    if (!b || !doc) return setFootRule(env.root, null);
+    const notes = b.rects.filter((r) => r.env === 'footnote' || r.env === 'footnotetext');
+    const pages = [...new Set(notes.map((r) => r.page))];
+    Promise.all(pages.map((n) => crops.printed(b.build, doc, n))).then(
+      (read) => {
+        if (now()?.build !== b.build) return;
+        const rules = new Map(pages.map((n, i) => [n, read[i]!.rules]));
+        setFootRule(
+          env.root,
+          footRuleWidth(notes, (n) => rules.get(n) ?? []),
+        );
+      },
+      () => {},
+    );
+  };
   // ---- the build changed: every block is drawn again, and the layout with it -----------------
   let last: string | null = null;
   const heard = (landed: boolean) => {
@@ -2140,12 +2237,14 @@ export function createHard(env: HardEnv): Hards {
       crops.dropTexts(last);
     }
     last = build;
+    readPrinted();
     begin(env.doc());
     shownVersion++;
     for (const v of live) v.draw();
     if (!landed) env.resize();
   };
   const unsubscribe = env.feed?.subscribe(heard);
+  readPrinted();
   // Whether a block with no picture will get one says the PDF against the text: drawn again as
   // that changes (only the label under a block without a picture can).
   // The records of the list's entries are known once the bibliography is read (P52).
@@ -2321,6 +2420,8 @@ export function createHard(env: HardEnv): Hards {
       offPdf();
       offBibliography();
       unsubscribe?.();
+      furnish(env.root, null);
+      setFootRule(env.root, null);
       for (const v of [...live]) v.destroy();
       for (const v of footViews.values()) v.destroy();
       feetLayer.remove();
