@@ -66,7 +66,7 @@ const pdfjs = join(
 function served(name: string) {
   const file = join(process.cwd(), 'apps/web/lib/pages', name);
   const js = stripTypeScriptTypes(readFileSync(file, 'utf8'), { mode: 'strip' });
-  return js.replace(/from '(?:\.\.?\/)+([a-z]+)'/g, "from '/__crops/$1.js'");
+  return js.replace(/from '(?:\.\.?\/)+([a-z-]+)'/g, "from '/__crops/$1.js'");
 }
 
 const HTML = `<!doctype html><meta charset="utf-8"><title>crops</title><body style="margin:0;background:#ccc">
@@ -138,6 +138,7 @@ async function mountHarness(page: Page) {
     const ts = {
       'crops.js': 'crops.ts',
       'pdfdoc.js': 'pdfdoc.ts',
+      'pdf-rules.js': 'pdf-rules.ts',
       'hard.js': 'nodes/hard.ts',
       'biblist.js': 'biblist.ts',
     }[name];
