@@ -207,6 +207,59 @@ test("the page's undo takes its edit back out of the files", () => {
   expect(paper.ytext.toString()).toBe(paperOf(contents(texts), 'main.tex').text);
 });
 
+test.each([
+  {
+    name: 'four edits at and beyond the boundary',
+    offsets: [0, 0, 1, 0],
+    checkpoints: [0, 1, 2, 3, 4],
+  },
+  {
+    name: 'two edits just inside the boundary',
+    offsets: [0, -1, 0, 1],
+    checkpoints: [0, 2, 3, 4],
+  },
+])('PaperUndo handles $name', ({ offsets, checkpoints }) => {
+  const files = { ...FILES, 'deep.tex': 'Deep original text.\n' };
+  const texts = opened(files);
+  const { ytext, undo, destroy } = paperText('main.tex', texts);
+  const clock = vi.spyOn(Date, 'now');
+  const edits = [
+    ['main.tex', 'Root opens', 'Revised opening'],
+    ['mid.tex', 'words', 'revised words'],
+    ['deep.tex', 'original', 'revised'],
+    ['main.tex', 'Root closes', 'Last line'],
+  ] as const;
+  const states: Record<string, string>[] = [files];
+  const expectState = (step: number, action: string) => {
+    expect(contents(texts), action).toEqual(states[step]);
+    expect(ytext.toString(), action).toBe(paperOf(states[step], 'main.tex').text);
+  };
+  try {
+    undo.addTrackedOrigin(PAGE);
+    let now = 1_000;
+    for (const [index, [file, before, after]] of edits.entries()) {
+      now += undo.captureTimeout + offsets[index];
+      clock.mockReturnValue(now);
+      const at = ytext.toString().indexOf(before);
+      edit(ytext, at, at + before.length, after);
+      const source = states[index];
+      states.push({ ...source, [file]: source[file].replace(before, after) });
+      expectState(index + 1, `edit ${index + 1}`);
+    }
+    for (const step of checkpoints.slice(0, -1).reverse()) {
+      undo.undo();
+      expectState(step, `undo to ${step} edits`);
+    }
+    for (const step of checkpoints.slice(1)) {
+      undo.redo();
+      expectState(step, `redo to ${step} edits`);
+    }
+  } finally {
+    destroy();
+    clock.mockRestore();
+  }
+});
+
 test('random edits of the paper, and of the files, keep the paper the files read', () => {
   for (let seed = 1; seed <= 40; seed++) {
     const r = rng(seed);
