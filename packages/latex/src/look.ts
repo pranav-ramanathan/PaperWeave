@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 5;
+export const LOOK_VERSION = 6;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -117,6 +117,12 @@ export type HeadingStyle = {
   below: number | null;
   belowAgree?: number;
   numberSample: string[];
+  /**
+   * The space the print leaves between the number and the title, in PDF points: where the number
+   * is an item of its own, the white from its end to the title's start (the commonest, to 0.1).
+   * Null where no heading of the kind shows it (the number runs on in the title's own item).
+   */
+  numberGap?: number | null;
   /**
    * Each heading of the kind found, in the source's order, with its own gaps: from the line above
    * it and to the line below, where that line is in its column and inside the text block and the
@@ -932,9 +938,10 @@ function matchHeadings(
   const kinds: HeadingCmd[] = ['section', 'subsection', 'subsubsection', 'paragraph'];
   const sorted = [...lines].sort((a, b) => a.page - b.page || b.y - a.y);
   const inCol = (l: Line) => cols.findIndex((c) => l.x0 >= c.left - 1 && l.x1 <= c.right + 1.5);
-  type Found = Omit<HeadingStyle, 'found' | 'numberSample' | 'each'> & {
+  type Found = Omit<HeadingStyle, 'found' | 'numberSample' | 'numberGap' | 'each'> & {
     cmd: string;
     number: string;
+    numberGap: number | null;
     own: HeadingGaps;
   };
   const found: Found[] = [];
@@ -970,15 +977,40 @@ function matchHeadings(
     // nor a running head above the block.
     const ownLine = (l: Line | undefined) =>
       l && c >= 0 && inCol(l) === c && (blockTopY === null || l.y <= blockTopY + 1) ? l : undefined;
+    // Small capitals: capitals in two sizes on the line (the initials at the nominal size, the
+    // rest 0.6 to 0.95 of it: Times has no small-capital face), or a small-capital font (cmcsc).
+    // The kind's size is then the nominal one, not that of the commonest run.
+    const capSizes = hit.items
+      .filter((i) => /[A-Z]/.test(i.str) && !/[a-z]/.test(i.str))
+      .map((i) => i.size);
+    const [capMax, capMin] = [Math.max(...capSizes), Math.min(...capSizes)];
+    const sized =
+      !runIn && capSizes.length > 1 && capMin >= 0.6 * capMax && capMin <= 0.95 * capMax;
+    const font = fonts[hit.key.slice(0, at)]?.name ?? hit.key.slice(0, at);
+    // The white between the heading number and its title: where the number is its own PDF item
+    // (a wide \quad, say), measure the gap to the next non-empty item; where pdf.js joined them
+    // into one item separated by a single word space (`\@svsec.~`), the gap is one word space
+    // (~0.25em of the item's size).
+    const at1 = number ? hit.items.findIndex((i) => i.str.trim() === number) : -1;
+    const next = at1 >= 0 ? hit.items.slice(at1 + 1).find((i) => i.str.trim() !== '') : undefined;
+    const joined =
+      at1 < 0 && number
+        ? hit.items.find((i) => i.str.trimStart().startsWith(`${number} `))
+        : undefined;
+    const numberGap =
+      at1 >= 0 && next && next.x >= hit.items[at1].x + hit.items[at1].w
+        ? r2(round(next.x - hit.items[at1].x - hit.items[at1].w, 0.1))
+        : joined
+          ? r2(round(0.25 * joined.size, 0.1))
+          : null;
     found.push({
       cmd: w.cmd,
-      font: fonts[hit.key.slice(0, at)]?.name ?? hit.key.slice(0, at),
-      size: Number(hit.key.slice(at + 1)),
+      font,
+      size: sized ? r2(round(capMax, 0.01)) : Number(hit.key.slice(at + 1)),
       caps: letters.length > 0 && letters === letters.toUpperCase(),
-      smallCaps:
-        new Set(hit.items.filter((i) => /[A-Z]{2}/.test(i.str)).map((i) => round(i.size, 0.1)))
-          .size > 1,
+      smallCaps: sized || /csc|smallcap|[-]sc$/i.test(font),
       number,
+      numberGap,
       align: centred ? 'centre' : 'left',
       runIn,
       above: gap(above),
@@ -1025,6 +1057,8 @@ function matchHeadings(
       'below',
     ] as const)
       set(k);
+    const gaps = hs.map((h) => h.numberGap).filter((g) => g !== null);
+    style.numberGap = gaps.length ? vote(gaps).v : null;
     // A line in another font only starts with the title (a list item's "Experiments on ..."): its
     // gaps are not the heading's.
     style.each = hs.map((h) =>

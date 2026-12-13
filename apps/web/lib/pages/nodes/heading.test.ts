@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { provisional } from '../numbers';
-import { agrees, arrivals, GAP_EM, headingNumbers, structureOf } from './heading';
+import { agrees, arrivals, GAP_EM, headingNumbers, numberGapOf, structureOf } from './heading';
 
 // The number a heading is drawn with: P19's count of the text, or the build's where the build is
 // of this very text. The paper is `article-basic`, whose real build prints 1, 2, 2.1 and 3.
@@ -214,4 +214,21 @@ describe('the document and the text agreeing on their headings', () => {
 
 it('sets the number off from the title by a quad, as article does', () => {
   expect(GAP_EM).toBe(1);
+});
+
+describe('the room after a number', () => {
+  const look = {
+    section: { numberSample: ['1'], numberGap: 3.2 },
+    subsection: { numberSample: ['1.1'], numberGap: null },
+    subsubsection: { numberSample: ['1.1.1'] },
+  };
+  it("is the PDF's, in points, for the level's command", () => {
+    expect(numberGapOf(look, 1)).toBe(3.2);
+  });
+  it('is null where the look did not measure it, so a quad stands (GAP_EM)', () => {
+    expect(numberGapOf(look, 2)).toBeNull();
+    expect(numberGapOf(look, 3)).toBeNull();
+    expect(numberGapOf(undefined, 1)).toBeNull();
+    expect(numberGapOf({}, 1)).toBeNull();
+  });
 });

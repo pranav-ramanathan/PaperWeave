@@ -29,17 +29,19 @@
       "font": "CMCSC10",
       "size": 9.96,
       "caps": false,
-      "smallCaps": false,
+      "smallCaps": true,
       "align": "centre",
       "runIn": false,
       "above": 24.8,
       "below": 17.9,
       "numberSample": ["1.", "2.", "4."],
       "fontAgree": 0.8,
+      "smallCapsAgree": 0.8,
       "alignAgree": 0.8,
       "runInAgree": 0.8,
       "aboveAgree": 0.2,
-      "belowAgree": 0.8
+      "belowAgree": 0.8,
+      "numberGap": 5
     },
     "subsection": {
       "found": 2,
@@ -51,7 +53,8 @@
       "runIn": true,
       "above": 18.6,
       "below": null,
-      "numberSample": ["2.1.", "3.1."]
+      "numberSample": ["2.1.", "3.1."],
+      "numberGap": 5
     }
   },
   "theorems": {},
@@ -65,7 +68,7 @@
     { "name": "CMTI8", "type": "Type1", "chars": 13, "sizes": [7.97] }
   ],
   "ms": 0,
-  "v": 5,
+  "v": 6,
   "confidence": "high",
   "reasons": [],
   "usable": true,
