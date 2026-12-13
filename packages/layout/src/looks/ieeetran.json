@@ -30,21 +30,21 @@
     "section": {
       "found": 5,
       "font": "NimbusRomNo9L-Regu",
-      "size": 7.97,
+      "size": 9.96,
       "caps": true,
-      "smallCaps": false,
+      "smallCaps": true,
       "align": "centre",
       "runIn": false,
       "above": 21.8,
       "below": 15.3,
       "numberSample": ["I.", "II.", "IV."],
-      "sizeAgree": 0.8,
       "capsAgree": 0.8,
-      "smallCapsAgree": 0.6,
+      "smallCapsAgree": 0.8,
       "alignAgree": 0.8,
       "runInAgree": 0.8,
       "aboveAgree": 0.2,
-      "belowAgree": 0.4
+      "belowAgree": 0.4,
+      "numberGap": 2.5
     },
     "subsection": {
       "found": 2,
@@ -56,7 +56,8 @@
       "runIn": false,
       "above": 19.8,
       "below": 15.6,
-      "numberSample": ["A.", "A."]
+      "numberSample": ["A.", "A."],
+      "numberGap": 2.5
     }
   },
   "theorems": {},
@@ -72,7 +73,7 @@
     { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 5,
+  "v": 6,
   "confidence": "high",
   "reasons": [],
   "usable": true,

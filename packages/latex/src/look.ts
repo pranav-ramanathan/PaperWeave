@@ -987,13 +987,22 @@ function matchHeadings(
     const sized =
       !runIn && capSizes.length > 1 && capMin >= 0.6 * capMax && capMin <= 0.95 * capMax;
     const font = fonts[hit.key.slice(0, at)]?.name ?? hit.key.slice(0, at);
-    // Where the number is an item of its own: the white from its end to the next item's start.
-    const at1 = number ? hit.items.findIndex((i) => i.str === number) : -1;
-    const next = hit.items[at1 + 1];
+    // The white between the heading number and its title: where the number is its own PDF item
+    // (a wide \quad, say), measure the gap to the next non-empty item; where pdf.js joined them
+    // into one item separated by a single word space (`\@svsec.~`), the gap is one word space
+    // (~0.25em of the item's size).
+    const at1 = number ? hit.items.findIndex((i) => i.str.trim() === number) : -1;
+    const next = at1 >= 0 ? hit.items.slice(at1 + 1).find((i) => i.str.trim() !== '') : undefined;
+    const joined =
+      at1 < 0 && number
+        ? hit.items.find((i) => i.str.trimStart().startsWith(`${number} `))
+        : undefined;
     const numberGap =
       at1 >= 0 && next && next.x >= hit.items[at1].x + hit.items[at1].w
         ? r2(round(next.x - hit.items[at1].x - hit.items[at1].w, 0.1))
-        : null;
+        : joined
+          ? r2(round(0.25 * joined.size, 0.1))
+          : null;
     found.push({
       cmd: w.cmd,
       font,

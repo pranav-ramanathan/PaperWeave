@@ -43,7 +43,8 @@
       "capsAgree": 0.8,
       "runInAgree": 0.8,
       "aboveAgree": 0.4,
-      "belowAgree": 0.8
+      "belowAgree": 0.8,
+      "numberGap": null
     },
     "subsection": {
       "found": 2,
@@ -56,7 +57,8 @@
       "above": 23.8,
       "below": 13.7,
       "numberSample": [],
-      "aboveAgree": 0.5
+      "aboveAgree": 0.5,
+      "numberGap": null
     }
   },
   "theorems": {},
@@ -69,7 +71,7 @@
     { "name": "LinBiolinumTB", "type": "Type1", "chars": 14, "sizes": [17.22] }
   ],
   "ms": 0,
-  "v": 5,
+  "v": 6,
   "confidence": "high",
   "reasons": [],
   "usable": true,

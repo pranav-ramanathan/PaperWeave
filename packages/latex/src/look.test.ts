@@ -566,14 +566,16 @@ describe('headings in small capitals, and the space after their number', () => {
     expect(look.headings.subsubsection).toMatchObject({ smallCaps: true, size: 10 });
   });
 
-  test('the gap after the number is read from the print; where the number is not an item, it is null', () => {
+  test('the gap after the number is read from separate items, a joined single-space item, or null when unnumbered', () => {
     const apart = withHeading(
       [at('2.3', 72, 574, 14, 10), at('Method', 91, 574, 30, 10)],
       'Method',
     );
     expect(apart.headings.subsubsection?.numberGap).toBe(5);
     const joined = withHeading([at('2.3 Method', 72, 574, 49, 10)], 'Method');
-    expect(joined.headings.subsubsection?.numberGap).toBeNull();
+    expect(joined.headings.subsubsection?.numberGap).toBe(2.5);
+    const unnumbered = withHeading([at('Method', 72, 574, 30, 10)], 'Method');
+    expect(unnumbered.headings.subsubsection?.numberGap).toBeNull();
   });
 });
 
@@ -720,7 +722,7 @@ describe("the look's version", () => {
     // The centered abstract's heading has its own size and baseline pitch.
     5: '5c43d45a07f60f623b0ee4634d35ea5d3297c28261c105f3ead17311c7e77762',
     // Headings in small capitals take the nominal size and a printed number gap is measured.
-    6: 'bdbf5abfc63dcff6155188a40b2f8fbe5c9d24f2a52707150ec711e71e71af7a',
+    6: 'f5c1659b61e7f779053aff5e18ac240c3e158c64cca2a2ea00df1cdaa9ec2469',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {

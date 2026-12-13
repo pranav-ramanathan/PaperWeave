@@ -39,7 +39,8 @@
       "sizeAgree": 0.6,
       "runInAgree": 0.6,
       "aboveAgree": 0.2,
-      "belowAgree": 0.6
+      "belowAgree": 0.6,
+      "numberGap": null
     },
     "subsection": {
       "found": 2,
@@ -52,7 +53,8 @@
       "above": 29.1,
       "below": 20.6,
       "numberSample": [],
-      "aboveAgree": 0.5
+      "aboveAgree": 0.5,
+      "numberGap": null
     }
   },
   "theorems": {},
@@ -64,7 +66,7 @@
     { "name": "CMBX10", "type": "Type1", "chars": 8, "sizes": [9.96] }
   ],
   "ms": 0,
-  "v": 5,
+  "v": 6,
   "confidence": "high",
   "reasons": [],
   "usable": true,
