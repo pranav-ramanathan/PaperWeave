@@ -86,6 +86,8 @@ export type Frame = {
   caret: Caret | null;
   marks: Marks;
   foreign: Foreign[];
+  /** Number of galley children, including blocks outside the window. */
+  blockCount?: number;
   /** The sheets read (in the window, or all for a snapshot). */
   sheets: number[];
   /** A snapshot reads every sheet, including any outside the window. */
@@ -201,6 +203,7 @@ export function installRecorder() {
       caret: null,
       marks,
       foreign: [],
+      blockCount: galley?.childElementCount,
       sheets: [],
       allSheets: all,
     };
@@ -888,6 +891,7 @@ export function installRecorder() {
       caret,
       marks,
       foreign,
+      blockCount: children.length,
       sheets: sheets.map((s) => s.n),
       allSheets: all,
     };

@@ -469,6 +469,19 @@ export function typing(
       atGeometry = current;
     }
     if (f.caret) block = f.caret.block;
+    else if (
+      splitBlock !== undefined &&
+      block === splitBlock &&
+      rest.blockCount !== undefined &&
+      f.blockCount === rest.blockCount
+    ) {
+      // Backspace restored the original block indices before the caret was drawn again.
+      block = edited0;
+      if (at0) {
+        at = at0;
+        atGeometry = at0Geometry;
+      }
+    }
     // Enter adds one galley child right after the old caret block. While it is split, the new
     // child is the second half of the edit, and the following children's indices are one higher.
     const activeSplit = splitBlock !== undefined && block === splitBlock ? splitBlock : undefined;

@@ -367,7 +367,12 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
         row({ block: 1, text: 'First second.', base, right: 129 }),
         row({ ...following, block: 2, base: base + 12 }),
       ],
-      { t: 10, sheets: [1], caret: caret({ block: 1, top: base - 8, bottom: base + 2 }) },
+      {
+        t: 10,
+        sheets: [1],
+        blockCount: 3,
+        caret: caret({ block: 1, top: base - 8, bottom: base + 2 }),
+      },
     );
     const split = frame(
       [
@@ -375,7 +380,12 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
         row({ block: 2, text: 'second.', base: base + 12, right: 105 }),
         row({ ...following, block: 3, base: base + 24 }),
       ],
-      { t: 20, sheets: [1], caret: caret({ block: 2, x: 72, top: base + 4, bottom: base + 14 }) },
+      {
+        t: 20,
+        sheets: [1],
+        blockCount: 4,
+        caret: caret({ block: 2, x: 72, top: base + 4, bottom: base + 14 }),
+      },
     );
     const joined = { ...before, t: 40 };
     const evidence = { split: { t: 30, caret: split.caret } };
@@ -387,6 +397,21 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     expect(typing(before, [split, joined], ONE, undefined, evidence).below).toEqual({
       n: 0,
       what: [],
+    });
+  });
+
+  it('10: a join restores the original block indices even when the caret is not drawn', () => {
+    const { before, split, joined, evidence } = oneLineSplit(100);
+    const hidden = { ...joined, caret: null };
+    expect(typing(before, [split, hidden], ONE, undefined, evidence).below).toEqual({
+      n: 0,
+      what: [],
+    });
+
+    const moved = { ...hidden, rows: shift(hidden.rows, (r) => (r.block === 2 ? 5 : 0)) };
+    expect(typing(before, [split, moved], ONE, undefined, evidence).below).toEqual({
+      n: 1,
+      what: ['p1 moved 5.00 pt: "Unrelated follow-up."'],
     });
   });
 
@@ -408,6 +433,8 @@ describe('typing (9, 10, 11) and a new paragraph (12)', () => {
     );
     const evidence = { split: { t: settledSplit.t, caret: settledSplit.caret } };
     expect.soft(typing(before, [window, joined], ONE, undefined, evidence).below.n).toBe(0);
+    const hidden = { ...window, t: 25, caret: null };
+    expect.soft(typing(before, [window, hidden, joined], ONE, undefined, evidence).below.n).toBe(0);
 
     const twoTail = oneLineSplit(676);
     const original = {
