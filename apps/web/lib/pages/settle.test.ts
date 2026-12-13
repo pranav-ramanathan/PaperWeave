@@ -7,7 +7,7 @@ import { blockHash, lineMap, parse, parseSyncTeX } from '@paperweave/latex';
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { type FeatureEnv, mountFeatures } from './feature';
@@ -333,6 +333,27 @@ describe('pinnedLines', () => {
     const at = (width: number) => partOf(node, 1, { ...set, width, indent: 0 }, ctx, null, null);
     return { ctx, at };
   }
+
+  test('the view passes the part width and text scale when measuring a citation', () => {
+    const cite = schema.nodes.cite.create({ src: '\\cite{work}' });
+    const node = schema.nodes.paragraph.create(null, [schema.text('Earlier work '), cite]);
+    const { ctx } = pinnedPart(node, 1, 0);
+    ctx.pins.delete(node);
+    ctx.fonts.size = (tag) => (tag === 'abstract' ? 7.5 : 10);
+    const size = vi.fn(() => 9);
+    ctx.parts.inlineWidth.set('cite', size);
+    partOf(node, 1, { ...set, width: 279 }, ctx, null, null, 'abstract');
+    ctx.pins.set(node, {
+      build: 'prior two-column build',
+      ends: [],
+      lines: [{ page: 1, x: 55, y: 80, width: 234 }],
+    });
+    partOf(node, 1, { ...set, width: 648 }, ctx, null, null);
+    expect(size.mock.calls).toEqual([
+      [cite, 0.75, 279],
+      [cite, 1, 648],
+    ]);
+  });
 
   test('the view keeps the normal word-space floor on a pinned line with an open field', () => {
     const node = schema.nodes.paragraph.create(null, [

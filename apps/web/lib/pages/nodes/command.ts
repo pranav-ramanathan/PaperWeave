@@ -51,6 +51,8 @@ export type Shown = {
   how: 'build' | 'typeset' | 'key' | 'pending' | 'unknown' | 'quiet' | 'source';
   /** For a screen reader: what it names. */
   says: string;
+  /** A raw command that forwards to a citation. */
+  citation?: boolean;
   /** The build set it in a fixed-pitch face: it is drawn in the galley's monospaced one. */
   mono?: boolean;
   /** It is raised and small, as a footnote's mark (G1-F8). */
@@ -142,9 +144,12 @@ export type Atoms = {
   plugin: Plugin;
   /** The width of an atom as drawn, by node type, for the types this owns (`size`: its block's
    * text size over the body's, at which what is drawn in the text's size is measured). */
-  widths: Record<string, (node: PMNode, size?: number) => number>;
+  widths: Record<string, (node: PMNode, size?: number, available?: number) => number>;
   /** The same for a type that is shared: undefined for a node of it that this does not draw. */
-  sharedWidths: Record<string, (node: PMNode, size?: number) => number | undefined>;
+  sharedWidths: Record<
+    string,
+    (node: PMNode, size?: number, available?: number) => number | undefined
+  >;
   /** The node views for a type that is shared: undefined for a node this does not draw. */
   sharedNodeViews: Record<
     string,
@@ -427,6 +432,42 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     const fit = width / natural;
     return natural > 0 && fit > 2 / 3 && fit < 1.5 ? { em, width, fit } : null;
   };
+  const isCitation = (kind: Kind, shown: Shown) => kind.noun === 'citation' || shown.citation;
+  const layout = new WeakMap<PMNode, { size: number; available: number }>();
+  const layoutFor = (node: PMNode) => layout.get(node) ?? { size: 1, available: env.colW };
+  const moved = new Set<PMNode>();
+  const rememberLayout = (node: PMNode, size: number, available: number) => {
+    const was = layout.get(node);
+    if (was?.size === size && was.available === available) return;
+    layout.set(node, { size, available });
+    if (!live.size) return;
+    // An unchanged atom can keep its node view when its containing block changes width.
+    if (!moved.size)
+      queueMicrotask(() => {
+        for (const a of live) if (moved.has(a.node) && !a.open && !a.noteBox) a.refit();
+        moved.clear();
+      });
+    moved.add(node);
+  };
+  const inColumn = (
+    kind: Kind,
+    shown: Shown,
+    marks: readonly string[],
+    { size, available }: ReturnType<typeof layoutFor>,
+  ): Shown => {
+    if (!isCitation(kind, shown)) return shown;
+    if (shown.how === 'build') {
+      const natural =
+        boxOf(shown, marks)?.width ??
+        measure(shown.text, marks, shown, classesOf(shown.face, marks));
+      // A citation is one editable box even when TeX broke it across rows.
+      if (size * natural >= available)
+        return { ...shown, text: '…', printedText: shown.printedText ?? shown.text, em: undefined };
+    }
+    if (shown.room !== undefined && size * measure(shown.room, marks) >= available)
+      return { ...shown, room: undefined };
+    return shown;
+  };
   /** The placeholder's full width at body size and the padding on each side in ems. */
   const pendingRoom = (shown: Shown, marks: readonly string[]) => {
     if (shown.room === undefined) return null;
@@ -446,23 +487,28 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const kindOf = (node: PMNode) => {
     return byType.get(node.type.name)?.find((k) => !k.draws || k.draws(node));
   };
-  const width = (node: PMNode, size = 1) => {
+  const width = (node: PMNode, size?: number, available?: number) => {
     const kind = kindOf(node);
     if (!kind) return undefined;
+    const original = kind.shown(node.attrs.src, node);
+    const was = layoutFor(node);
+    const at = { size: size ?? was.size, available: available ?? was.available };
+    if (available !== undefined && isCitation(kind, original))
+      rememberLayout(node, at.size, available);
     if (current && current.node === node && current.open)
       return fieldWidth(current.open.mini.value());
-    const shown = kind.shown(node.attrs.src, node);
+    const marks = marksOf(node);
+    const shown = inColumn(kind, original, marks, at);
     // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
     if (shown.how === 'source') return env.source(shown.text);
     if (shown.how === 'quiet') return 0;
     // Drawn in its block's size (the abstract's, smaller), and measured in the body's.
-    const marks = marksOf(node);
     const box = boxOf(shown, marks);
-    if (box) return size * box.width;
+    if (box) return at.size * box.width;
     const room = pendingRoom(shown, marks);
-    if (room) return size * room.width;
+    if (room) return at.size * room.width;
     const face = classesOf(shown.face, marks);
-    return size * measure(shown.text, marks, shown, face);
+    return at.size * measure(shown.text, marks, shown, face);
   };
   /**
    * Why an atom the build printed is not drawn as the PDF has it (G1-F27), or null: a face its
@@ -477,7 +523,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     if (current && current.node === node && current.open) return null;
     const shown = kind.shown(node.attrs.src, node);
     if (shown.how !== 'build') return null;
-    const box = boxOf(shown, marksOf(node));
+    const marks = marksOf(node);
+    if (inColumn(kind, shown, marks, layoutFor(node)) !== shown)
+      return `${node.attrs.src} is too wide to draw as one citation`;
+    const box = boxOf(shown, marks);
     if (shown.face === null || (box && Math.abs(box.fit - 1) > FIT))
       return `${node.attrs.src} is drawn in another face or size than in the PDF`;
     return null;
@@ -508,13 +557,18 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
 
     /** Refit a box or recalculate placeholder padding when its face arrives. */
     refit() {
-      const shown = this.kind.shown(this.node.attrs.src, this.node);
-      if (shown.room !== undefined) {
+      const original = this.kind.shown(this.node.attrs.src, this.node);
+      const marks = marksOf(this.node);
+      const shown = inColumn(this.kind, original, marks, layoutFor(this.node));
+      if (
+        original.room !== undefined ||
+        (isCitation(this.kind, shown) && shown.text !== this.dom.textContent)
+      ) {
         this.show();
         return;
       }
       if (boxEm(shown) === undefined) return;
-      const box = boxOf(shown, marksOf(this.node));
+      const box = boxOf(shown, marks);
       const fit = this.dom.querySelector<HTMLElement>(':scope > .pw-c-fit');
       if (!box || !fit) {
         if (!box !== !fit) this.show();
@@ -526,14 +580,19 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     /** The atom drawn: what the build printed, or its key. */
     show() {
       const src: string = this.node.attrs.src;
-      const shown = this.kind.shown(src, this.node);
+      const marks = marksOf(this.node);
+      const shown = inColumn(
+        this.kind,
+        this.kind.shown(src, this.node),
+        marks,
+        layoutFor(this.node),
+      );
       const dom = this.dom;
       // Its LaTeX stands in as every raw atom has been drawn: by the galley's atom style.
       dom.className =
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
           : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${liftOf(shown) ? ` pw-c-${liftOf(shown)}` : ''}`;
-      const marks = marksOf(this.node);
       const face = classesOf(shown.face, marks);
       if (shown.how === 'build' || shown.how === 'typeset') dom.classList.add(...face);
       if (shown.preserveSpaces) dom.classList.add('pw-c-spaces');
@@ -953,7 +1012,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     ),
     plugin,
     widths: Object.fromEntries(
-      owned.map((k) => [k.type, (node: PMNode, size?: number) => width(node, size) ?? 0]),
+      owned.map((k) => [
+        k.type,
+        (node: PMNode, size?: number, available?: number) => width(node, size, available) ?? 0,
+      ]),
     ),
     sharedWidths: Object.fromEntries(shared.map((type) => [type, width])),
     redraw() {

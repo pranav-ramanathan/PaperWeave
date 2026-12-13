@@ -94,9 +94,29 @@ export function carry<T>(
   here: readonly Here<T>[],
   file?: string | null,
 ): Carried<T>[] {
+  const out: Carried<T>[] = [];
+  for (const { h, block, from } of matchBlocks(
+    blocks,
+    here,
+    (b) => b.confidence === 'exact' && b.lines.length > 0,
+    file,
+  )) {
+    const ends = endsOf(block, from - block.from, h);
+    if (ends) out.push({ node: h.node, block, ends, from });
+  }
+  return out;
+}
+
+/** Pair unchanged blocks by source hash, in order when the count on both sides agrees. */
+export function matchBlocks<T>(
+  blocks: readonly BlockLines[],
+  here: readonly Here<T>[],
+  include: (block: BlockLines) => boolean,
+  file?: string | null,
+): { h: Here<T>; block: BlockLines; from: number }[] {
   const want = new Map<string, BlockLines[]>();
   for (const b of blocks) {
-    if (b.confidence !== 'exact' || b.lines.length === 0) continue;
+    if (!include(b)) continue;
     if (file && b.file !== file) continue;
     const list = want.get(b.hash);
     if (list) list.push(b);
@@ -113,15 +133,11 @@ export function carry<T>(
     if (list) list.push({ h, from: span.from });
     else have.set(hash, [{ h, from: span.from }]);
   }
-  const out: Carried<T>[] = [];
+  const out: { h: Here<T>; block: BlockLines; from: number }[] = [];
   for (const [hash, found] of have) {
     const built = want.get(hash)!;
     if (built.length !== found.length) continue;
-    found.forEach(({ h, from }, i) => {
-      const block = built[i];
-      const ends = endsOf(block, from - block.from, h);
-      if (ends) out.push({ node: h.node, block, ends, from });
-    });
+    found.forEach(({ h, from }, i) => out.push({ h, block: built[i], from }));
   }
   return out;
 }

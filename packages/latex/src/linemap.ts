@@ -50,6 +50,8 @@ export type BlockLines = {
   kind: 'para' | 'item';
   /** Every line of the block if it is `exact`; none otherwise. */
   lines: MapLine[];
+  /** PDF line boxes for reading a split citation, whose internal break cannot pin the editor. */
+  citationLines?: Pick<MapLine, 'page' | 'x' | 'y' | 'width'>[];
   confidence: 'exact' | 'partial' | 'none';
   /** Why it is not exact: the first reason found. */
   why?: string;
@@ -251,6 +253,7 @@ type Unit = {
   space: boolean;
   /** An atom that always prints something: a formula, a citation, a reference. */
   prints: boolean;
+  cite?: boolean;
 };
 
 /**
@@ -261,8 +264,15 @@ type Unit = {
 function units(text: string, pieces: Piece[], start: number): Unit[] {
   const out: Unit[] = [];
   let space = false;
-  const push = (c: string, from: number, to: number, prints = false) => {
-    out.push({ c, from: start + from, to: start + to, space, prints });
+  const push = (c: string, from: number, to: number, type?: Piece['type']) => {
+    out.push({
+      c,
+      from: start + from,
+      to: start + to,
+      space,
+      prints: type === 'math' || type === 'cite' || type === 'ref',
+      ...(type === 'cite' ? { cite: true } : {}),
+    });
     space = false;
   };
   for (const q of pieces) {
@@ -270,7 +280,7 @@ function units(text: string, pieces: Piece[], start: number): Unit[] {
     else if (q.k === 'atom' || q.k === 'pre') {
       // A pre piece is an \item and its label, or a heading's command: something else prints.
       if (q.k === 'atom' || /\\/.test(text.slice(q.s, q.e)))
-        push('', q.s, q.e, q.k === 'atom' && ['math', 'cite', 'ref'].includes(q.type ?? ''));
+        push('', q.s, q.e, q.k === 'atom' ? q.type : undefined);
     } else if (q.k === 'esc') {
       const c = canon(q.ch ?? '');
       if (!c) space = true;
@@ -536,27 +546,33 @@ function mapBlock(
   const out = proveEnds(U, segs, P, lineStart, lines.length);
   if (lines.some((l) => l.dirty)) return fail('a text item runs past its line');
   if (!out) return fail('a line end is not proven');
-  const mapped: MapLine[] = lines.map((l, j) => ({
-    page: l.page,
-    x: round(l.x),
-    y: round(l.y),
-    width: round(l.w),
-    ...(Number.isFinite(l.lead) ? { lead: round(l.lead) || 0 } : {}),
-    ...(j < lines.length - 1 ? out[j] : { to, next: null, hyphen: false, how: 'end' as const }),
-  }));
   // SyncTeX's own word on each line: the source lines it names there must be the ones the map
   // puts there, give or take one (a word is named by the line TeX read when it finished it).
-  const odd = mapped.some((l, j) => {
-    const lo = file.lineOf(j ? mapped[j - 1].next! : from) - 1;
-    const hi = file.lineOf(l.to - 1) + 1;
-    return lines[j].recs.some(
+  const odd = lines.some((l, j) => {
+    const lo = file.lineOf(out[j - 1]?.next ?? from) - 1;
+    const hi = file.lineOf((out[j]?.to ?? to) - 1) + 1;
+    return l.recs.some(
       ([f, n]) => f === file.index && n >= first && n <= last && (n < lo || n > hi),
     );
   });
   if (odd) return fail('SyncTeX names another source line');
-  block.lines = mapped;
-  block.confidence = 'exact';
+  const boxOf = (l: PdfLine) => ({
+    page: l.page,
+    x: round(l.x),
+    y: round(l.y),
+    width: round(l.w),
+  });
   if (lead) block.lead = lead;
+  if (!out.every((l) => l.how !== 'inside-cite')) {
+    block.citationLines = lines.map(boxOf);
+    return fail('a line end falls inside a citation');
+  }
+  block.lines = lines.map((l, j) => ({
+    ...boxOf(l),
+    ...(Number.isFinite(l.lead) ? { lead: round(l.lead) || 0 } : {}),
+    ...(out[j] ?? { to, next: null, hyphen: false, how: 'end' }),
+  }));
+  block.confidence = 'exact';
   return block;
 }
 
@@ -643,16 +659,18 @@ function readNote(N: Unit[], P: PChar[], pos: number): number | null {
   return p;
 }
 
-type End = { to: number; next: number; hyphen: boolean; how: LineProof };
+type End = { to: number; next: number } & (
+  Pick<MapLine, 'how' | 'hyphen'> | { how: 'inside-cite'; hyphen: false }
+);
 
 /**
- * Prove the end of every line but the last, or give null if one cannot be. A line end is proven
- * in one of four ways, and not otherwise:
+ * Prove the end of every line but the last, or give null if one cannot be:
  * - `text`: the characters on both sides are pinned and next to each other in the source;
  * - `hyphen`: the same, with TeX's hyphen between and no space in the source;
  * - `after-atom`: the line ends with what atoms printed, the print began on this same line after
  *   pinned text, and the next line begins with the pinned text that follows the atoms;
  * - `before-atom`: the mirror of it.
+ * - inside one citation, with pinned text on both lines: only the citation's extent is known.
  * The "same line" condition keeps a foreign line (a footnote, a page number) from being taken for
  * an atom's print.
  */
@@ -710,6 +728,22 @@ function proveEnds(
         P[after.left].line === j + 1
       )
         end = { to: U[a].to, next: U[a + 1].from, hyphen: false, how: 'before-atom' };
+    } else if (segOf[p - 1] < 0 && segOf[p] < 0) {
+      const right = segs.findIndex((s) => s.left > p);
+      const before = segs[right - 1];
+      const after = segs[right];
+      if (
+        pinned(before) &&
+        pinned(after) &&
+        before.hi + 1 === after.lo &&
+        U[before.hi].cite &&
+        before.end < p &&
+        P[before.end - 1].line === j &&
+        P[after.left].line === j + 1
+      ) {
+        const cite = U[before.hi];
+        end = { to: cite.to, next: cite.from, hyphen: false, how: 'inside-cite' };
+      }
     }
     if (!end) return null;
     ends.push(end);

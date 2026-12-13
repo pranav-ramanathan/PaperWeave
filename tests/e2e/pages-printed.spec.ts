@@ -164,10 +164,9 @@ async function madeOf(page: Page, build: string) {
     )
     .toBe('made');
   const pdf = await page.request.get(`${base}/pdf`);
-  const text = (await pdfText(new Uint8Array(await pdf.body())))
-    .flatMap((p) => p.items.map((i) => i.str))
-    .join(' ');
-  return { map: map! as LineMap, ...(look! as PrintedLook), text };
+  const pages = await pdfText(new Uint8Array(await pdf.body()));
+  const text = pages.flatMap((p) => p.items.map((i) => i.str)).join(' ');
+  return { map: map! as LineMap, ...(look! as PrintedLook), pages, text };
 }
 
 /** Open a paper's root in Pages, with the recorder in the page. */
@@ -758,6 +757,58 @@ test('a late mono font refits an inferred URL and reevaluates its width guard', 
   } finally {
     release();
   }
+});
+
+test('the public two-column paper shows and edits its lone split citation', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const fixture = {
+    name: 'twocol',
+    root: 'main.tex',
+    files: () => folder(join(import.meta.dirname, '..', '..', 'fixtures', 'pages-feel', 'twocol')),
+  };
+  const source = sourceOf(fixture);
+  const command = '\\citep{marlow2019}';
+  const label = '(Marlow and Quist, 2019)';
+  const { page, email } = await person(browser, 'pages-printed-twocol-cite');
+  await open(page, email, fixture);
+  const build = await built(page);
+  const pdf = await madeOf(page, build);
+  await landed(page, build);
+  const first = pdf.pages[0].items.find((item) => item.str.endsWith('(Marlow'));
+  const second = pdf.pages[0].items.find((item) => item.str.startsWith('and Quist, 2019)'));
+  expect(first, 'the first PDF line ends inside the citation').toBeDefined();
+  expect(second, 'the next PDF line starts with the rest of the citation').toBeDefined();
+  expect(first!.transform[5]).toBeGreaterThan(second!.transform[5]);
+
+  const cite = page.locator(CITES);
+  await expect(cite).toHaveText(label);
+  const checkRows = async (printed: string, columns: Column[]) => {
+    const rows = blockOf(await rowsOf(page), 'The measurements in this paper');
+    expect(squash(rows.map((row) => row.text).join(''))).toContain(squash(printed));
+    for (const row of rows) {
+      expect(row.left, row.text).toBeGreaterThanOrEqual(columns[0]!.left - SLACK);
+      expect(row.right, row.text).toBeLessThanOrEqual(columns[0]!.right + SLACK);
+    }
+  };
+  await checkRows(label, pdf.columns);
+
+  await cite.click();
+  await page.keyboard.press('Enter');
+  const field = page.getByRole('textbox', { name: 'LaTeX of citation' });
+  await expect(field).toHaveValue(command);
+  const changed = '\\citep[see][]{marlow2019}';
+  await field.fill(changed);
+  await savedSource(page, source);
+  await page.keyboard.press('Enter');
+  await savedSource(page, source.replace(command, changed));
+
+  const next = await built(page, build);
+  const rebuilt = await madeOf(page, next);
+  await landed(page, next);
+  const nextLabel = '(see Marlow and Quist, 2019)';
+  expect(squash(rebuilt.text)).toContain(squash(nextLabel));
+  await expect(cite).toHaveText(nextLabel);
+  await checkRows(nextLabel, rebuilt.columns);
 });
 
 test('typing next to a citation keeps it printed', async ({ browser }) => {

@@ -70,6 +70,7 @@ export function commandShown(
   const run = runs.get(src);
   const set = typeset(src, macros, !inTypewriter, opaqueMacros);
   const face = set?.face ?? commandFace(src, macros, opaqueMacros);
+  const citation = (cite || run) && citationOf(src, macros, opaqueMacros);
   if (!run) {
     // A command that prints nothing where it stands: no room (`\newpage`).
     if (set && !set.text) return { text: '', how: 'quiet', says: src };
@@ -90,11 +91,9 @@ export function commandShown(
       if (face !== undefined) shown.face = face;
       return shown;
     }
-    const citation = cite && citationOf(src, macros);
-    if (citation) {
+    if (cite && (citation || (opaqueMacros?.size && citationOf(src, macros)))) {
       // A possible citation can still use evidence for its own spelling when a target is opaque.
-      const target = opaqueMacros?.size ? (citationOf(src, macros, opaqueMacros) ?? src) : citation;
-      return { ...cite(src, target), says: src };
+      return { ...cite(src, citation ?? src), says: src, ...(citation && { citation: true }) };
     }
     return { text: src, how: 'source', says: src };
   }
@@ -114,6 +113,7 @@ export function commandShown(
     says: src,
     mono: run.mono,
   };
+  if (citation) shown.citation = true;
   if (logo) shown.logo = true;
   if (set?.preserveSpaces) shown.preserveSpaces = true;
   // Raised or lowered by its LaTeX (the PDF's line holds it only where TeX left it on the line).

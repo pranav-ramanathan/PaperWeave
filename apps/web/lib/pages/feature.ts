@@ -246,14 +246,18 @@ export type FeatureLayout = {
    * An inline atom's width. `size`: the size of the text block it is in over the body's (the
    * abstract's is smaller): an atom drawn in its block's size is that much narrower or wider than
    * at the body's (G1-F18); one drawn at a size of its own (its LaTeX, an open field) is not.
+   * `available` is the width of the text block when laying it out.
    */
-  inlineWidth?: Record<string, (node: PMNode, size?: number) => number>;
+  inlineWidth?: Record<string, (node: PMNode, size?: number, available?: number) => number>;
   /**
    * An inline atom's width, for some of the nodes of a type another feature sizes the rest of
    * (CORE, as `sharedNodeViews` is for drawing): undefined for a node it does not size. The
    * features are asked in the list's order, then the one that owns the type, which must exist.
    */
-  sharedInlineWidth?: Record<string, (node: PMNode, size?: number) => number | undefined>;
+  sharedInlineWidth?: Record<
+    string,
+    (node: PMNode, size?: number, available?: number) => number | undefined
+  >;
 };
 
 /** A node view for some of the nodes of a type: undefined for the others. */
@@ -337,7 +341,7 @@ export type Parts = {
   glueAfter: ((node: PMNode) => number)[];
   newParagraph: ((node: PMNode) => boolean)[];
   blockHeight: Map<string, (node: PMNode) => number>;
-  inlineWidth: Map<string, (node: PMNode, size?: number) => number>;
+  inlineWidth: Map<string, NonNullable<FeatureLayout['inlineWidth']>[string]>;
   moves: ((event: KeyboardEvent) => boolean)[];
   keyDown: ((view: EditorView, event: KeyboardEvent, laidOut: boolean) => boolean)[];
   start: ((view: EditorView) => void)[];
@@ -380,7 +384,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
   };
   const owner = new Map<string, string>();
   const shared = new Map<string, SharedNodeView[]>();
-  const sharedWidth = new Map<string, ((node: PMNode, size?: number) => number | undefined)[]>();
+  const sharedWidth = new Map<string, NonNullable<FeatureLayout['sharedInlineWidth']>[string][]>();
   const claim = (what: string, type: string, name: string) => {
     const had = owner.get(`${what}|${type}`);
     if (had) throw new Error(`Pages features ${had} and ${name} both give the ${what} of ${type}`);
@@ -442,12 +446,12 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
   for (const [type, sizes] of sharedWidth) {
     const owned = parts.inlineWidth.get(type);
     if (!owned) throw new Error(`Pages feature gives some widths of ${type}, which nobody owns`);
-    parts.inlineWidth.set(type, (node, scale) => {
+    parts.inlineWidth.set(type, (node, scale, available) => {
       for (const size of sizes) {
-        const n = size(node, scale);
+        const n = size(node, scale, available);
         if (n !== undefined) return n;
       }
-      return owned(node, scale);
+      return owned(node, scale, available);
     });
   }
   return parts;

@@ -13,11 +13,13 @@
 // line map (packages/latex/src/linemap.ts) proves, for each paragraph it calls `exact`, which of
 // the PDF's characters on its lines are the block's own literal text. What lies between two such
 // runs, with one citation or reference in the source between them, is what that command printed.
+// The map can also prove those anchors when a citation crosses from the end of one line into
+// the start of the next, where there is no editor position for the line break.
 // That is true for every package (plain LaTeX, natbib, biblatex, cleveref, hyperref's \autoref),
 // where an .aux file's \bibcite and \newlabel hold the raw material and not the printing. The
 // .aux is the fallback for references (`refShown`, nodes/ref.ts), and for citations as below.
 //
-// CITE-AUX: a citation in a paragraph the line map cannot prove is never read that way. The
+// CITE-AUX: a citation without PDF anchors is never read that way. The
 // build's .aux gives each key its label (`\bibcite{key}{2}`, or natbib's number, year and authors;
 // the worker carries them on the map as `cites`), and the PDF says how a command prints them: a
 // `\cite{key}` it proved printed "[1]" for the label "1", a `\cite{a,b}` "[1, 3]", a
@@ -34,10 +36,10 @@
 //
 // Pure: no DOM, no network. The text of the PDF's pages, the line map and the text blocks as they
 // are now go in; the printed texts, by the LaTeX of the command, come out.
-import { type LineMap, type Piece, quietOf } from '@paperweave/latex';
+import { type LineMap, type MapLine, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
-import { asBuilt, carry, type Here } from './carry';
+import { asBuilt, endsOf, matchBlocks, type Here } from './carry';
 import {
   type AuxCite,
   citeByForm,
@@ -101,18 +103,39 @@ export function isCommand(src: string): boolean {
 /** The pages (1-based) whose text `printedRuns` reads: the blocks that have a citation, a reference or a command. */
 export function pagesNeeded(map: LineMap, here: readonly Here<unknown>[], file?: string | null) {
   const pages = new Set<number>();
-  const byNode = new Map<unknown, Here<unknown>>();
-  for (const h of here) byNode.set(h.node, h);
-  for (const c of carry(map.blocks, here, file))
-    if (hasPrintedAtom(byNode.get(c.node))) for (const l of c.block.lines) pages.add(l.page);
+  for (const { lines } of readableBlocks(map, here, file)) for (const l of lines) pages.add(l.page);
   return pages;
 }
 
 const isCite = (p: Piece) => p.k === 'atom' && (p.type === 'cite' || p.type === 'ref');
 const isCmd = (p: Piece, text: string) =>
   p.k === 'atom' && p.type === 'raw' && isCommand(text.slice(p.s, p.e));
-const hasPrintedAtom = (h: Here<unknown> | undefined) =>
-  !!h && h.pieces.some((p) => isCite(p) || isCmd(p, h.text));
+
+function* readableBlocks(map: LineMap, here: readonly Here<unknown>[], file?: string | null) {
+  const readable = new Set(
+    map.blocks
+      .filter((b) => (b.confidence === 'exact' && b.lines.length > 0) || b.citationLines?.length)
+      .map((b) => b.hash),
+  );
+  // A copy with unreadable lines still counts when pairing identical paragraphs.
+  for (const { h, block, from } of matchBlocks(
+    map.blocks,
+    here,
+    (b) => readable.has(b.hash),
+    file,
+  )) {
+    if (block.confidence === 'partial' && block.citationLines?.length) {
+      yield { h, lines: block.citationLines, lead: block.lead ?? 0, splitOnly: true };
+    } else if (
+      block.confidence === 'exact' &&
+      block.lines.length > 0 &&
+      h.pieces.some((p) => isCite(p) || isCmd(p, h.text)) &&
+      endsOf(block, from - block.from, h)
+    ) {
+      yield { h, lines: block.lines, lead: block.lead ?? 0, splitOnly: false };
+    }
+  }
+}
 
 /** A character of the block's lines in the spelling of `canon`, and where its text is in the line. */
 type PChar = { c: string; line: number; at: number };
@@ -244,13 +267,14 @@ export function printedReading(
   const out = new Map<string, Run>();
   if (!pages.length) return { runs: out, cite: null };
   const unsure = new Set<string>();
-  const byNode = new Map<unknown, Here<unknown>>();
-  for (const h of here) byNode.set(h.node, h);
   const unsized = new Set<string>();
-  for (const c of carry(map.blocks, here, file)) {
-    const h = byNode.get(c.node);
-    if (!h || !hasPrintedAtom(h)) continue;
-    for (const [src, run, cmd] of printedIn(c.block.lines, c.block.lead ?? 0, h, pages)) {
+  const splitCites = new Map<string, Run>();
+  for (const { h, lines, lead, splitOnly } of readableBlocks(map, here, file)) {
+    for (const [src, run, cmd] of printedIn(lines, lead, h, pages, splitOnly)) {
+      if (splitOnly) {
+        if (!splitCites.has(src)) splitCites.set(src, run);
+        continue;
+      }
       const had = out.get(src);
       if (!had) out.set(src, run);
       else if (cmd && (had.text !== run.text || had.mono !== run.mono)) unsure.add(src);
@@ -266,6 +290,7 @@ export function printedReading(
     out.set(src, { text: run.text, mono: run.mono });
   }
   for (const src of unsure) out.delete(src);
+  for (const [src, run] of splitCites) if (!out.has(src)) out.set(src, run);
   const cite = citeTyper(map, out, paper, macros, opaqueMacros);
   if (cite) addCitedByLabel(map, here, out, cite, file);
   return { runs: out, cite };
@@ -321,16 +346,17 @@ export function citeTyper(
   if (!map.cites || typeof map.cites !== 'object') return null;
   const cites = drawableCites(map.cites, paper);
   const direct = new Map([...proven].map(([src, run]) => [src, run.text] as const));
-  const forms = citeForms(direct, cites);
-  if (!forms.size) return null;
-  const inferred = natbibForms(forms, (cmd) => {
+  const effectiveName = (cmd: string) => {
     const name = '\\' + cmd.replace(/\*$/, '');
     if (opaqueMacros?.has(name)) return undefined;
     if (!Object.hasOwn(macros, name)) return cmd;
     // Only this simple forwarding shape says that the observed marks are the target's own.
     const as = citationOf('\\' + cmd + '{k}', macros, opaqueMacros);
     return as ? /^\\([a-zA-Z]+\*?)\{k\}$/.exec(as)?.[1] : undefined;
-  });
+  };
+  const forms = citeForms(direct, cites, effectiveName);
+  if (!forms.size) return null;
+  const inferred = natbibForms(forms, effectiveName);
   const conflicts = (src: string) => {
     const parts = citeParts(src);
     if (!parts) return false;
@@ -361,10 +387,11 @@ const STRAY = /[\p{Cc}\p{Co}\p{Cs}\uFFFD]/u;
 
 /** The citations, references and commands of one block, with what the PDF has between its literal runs. */
 function printedIn(
-  lines: LineMap['blocks'][number]['lines'],
+  lines: readonly Pick<MapLine, 'page' | 'x' | 'y' | 'width'>[],
   lead: number,
   h: Here<unknown>,
   pages: readonly (PageText | undefined)[],
+  splitOnly: boolean,
 ): [string, Run, boolean][] {
   // The PDF's characters on the block's lines: the line's text, one space between lines.
   let raw = '';
@@ -442,17 +469,21 @@ function printedIn(
     if (between.length !== 1 || !between[0].piece) return;
     const piece = between[0].piece;
     const src = h.text.slice(piece.s, piece.e);
+    let a = from;
+    let b = to;
+    while (a < b && /\s/.test(raw[a])) a++;
+    while (b > a && /\s/.test(raw[b - 1])) b--;
+    if (a >= b) return;
+    const text = raw.slice(a, b);
+    if (splitOnly) {
+      if (piece.type !== 'cite' || lineOf[b - 1] !== lineOf[a] + 1 || STRAY.test(text)) return;
+      const boundary = lineOf.indexOf(-1, a);
+      // A hyphen at the break could belong to the name or have been added by TeX.
+      if (/[-\u00ad\u2010\u2011]\s*$/.test(raw.slice(a, boundary))) return;
+    }
     if (isCite(piece)) {
-      const text = raw.slice(from, to).trim();
-      if (text) out.push([src, { text, mono: false }, false]);
+      out.push([src, { text, mono: false }, false]);
     } else if (isCmd(piece, h.text)) {
-      // Trimmed to its first and last printed character, which are on one line of the PDF.
-      let a = from;
-      let b = to;
-      while (a < b && /\s/.test(raw[a])) a++;
-      while (b > a && /\s/.test(raw[b - 1])) b--;
-      if (a >= b) return;
-      const text = raw.slice(a, b);
       if (STRAY.test(text) || lineOf[a] < 0 || lineOf[a] !== lineOf[b - 1]) return;
       let mono = true;
       for (let i = a; i < b; i++) if (raw[i] !== ' ' && !monoOf[i]) mono = false;

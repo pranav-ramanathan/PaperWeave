@@ -42,26 +42,42 @@ const NUMBERS: Numbers = {
   stale: false,
 };
 
-test('the breaker reserves the drawn width of both narrow and wide citation placeholders', () => {
+test('the breaker and citation view use the part width and text scale together', async () => {
   // Nimbus Roman advances at 10 px. The ellipsis is wider than the single digit it stands for.
   const size = 10;
-  const widths: Record<string, number> = { '[1]': 11.66, '[…]': 16.66, '[123456]': 36.66 };
+  const long = '(All the authors of the long cited paper, 2019)';
+  const boxed = '(The authors of another cited paper, 2020)';
+  const widths: Record<string, number> = {
+    '[1]': 11.66,
+    '[…]': 16.66,
+    '[123456]': 36.66,
+    '…': 10,
+    '(…)': 16.66,
+    [long]: 400,
+    [boxed]: 300,
+  };
   let fontsArrived = () => {};
   class Element {
     textContent = '';
+    attributes = new Map<string, string>();
     classList = { add() {} };
-    style = { paddingLeft: '', paddingRight: '', getPropertyValue: () => '' };
+    style = { width: '', paddingLeft: '', paddingRight: '', getPropertyValue: () => '' };
     append() {}
     remove() {}
-    setAttribute() {}
-    replaceChildren(text: string) {
-      this.textContent = text;
+    setAttribute(name: string, value: string) {
+      this.attributes.set(name, value);
+    }
+    replaceChildren(...children: (Element | string)[]) {
+      this.textContent = children
+        .map((child) => (typeof child === 'string' ? child : child.textContent))
+        .join('');
     }
     getBoundingClientRect() {
       const padding = [this.style.paddingLeft, this.style.paddingRight];
       return {
         width:
-          widths[this.textContent] + size * padding.reduce((w, p) => w + (parseFloat(p) || 0), 0),
+          (this.style.width ? size * parseFloat(this.style.width) : widths[this.textContent]) +
+          size * padding.reduce((w, p) => w + (parseFloat(p) || 0), 0),
       };
     }
   }
@@ -80,6 +96,7 @@ test('the breaker reserves the drawn width of both narrow and wide citation plac
     const printed = new Map([
       ['\\cite{a}', '[1]'],
       ['\\citep{b}', '[123456]'],
+      ['\\citet{long}', long],
     ]);
     const atoms = createAtoms(
       {
@@ -90,12 +107,17 @@ test('the breaker reserves the drawn width of both narrow and wide citation plac
         source: () => 0,
         version: () => 0,
         resize: () => {},
-        colW: 100,
+        colW: 312,
       },
       [
         citeKind(
           () => printed,
           () => NONE,
+        ),
+        commandKind(
+          () => new Map([['\\alias{printed}', { text: boxed, mono: false, em: 40 }]]),
+          () => ({ '\\alias': '\\citep{#1}' }),
+          (src, target) => citeShown(src, printed, NONE, () => long, target),
         ),
       ],
     );
@@ -116,6 +138,67 @@ test('the breaker reserves the drawn width of both narrow and wide citation plac
         expect(mark.getBoundingClientRect().width).toBeCloseTo(26.66);
         expect(atoms.widths.cite(node)).toBeCloseTo(mark.getBoundingClientRect().width);
       }
+    }
+    const node = schema.nodes.cite.create({ src: '\\citet{long}' });
+    const view = draw(node, {} as Parameters<typeof draw>[1], () => 0);
+    const mark = view.dom as unknown as Element;
+    expect(mark.textContent).toBe('…');
+    expect(mark.attributes.get('aria-label')).toContain(long);
+    expect(atoms.widths.cite(node)).toBe(mark.getBoundingClientRect().width);
+    expect(atoms.widths.cite(node)).toBe(10);
+    expect(atoms.notAsBuilt(node)).toContain('too wide');
+
+    const next = schema.nodes.cite.create({ src: '\\citet{new}' });
+    const pending = draw(next, {} as Parameters<typeof draw>[1], () => 0).dom as HTMLElement;
+    expect(pending.textContent).toBe('(…)');
+    expect(atoms.widths.cite(next)).toBe(16.66);
+
+    expect(atoms.widths.cite(node, 1, 648)).toBe(400);
+    await Promise.resolve();
+    expect(mark.textContent).toBe(long);
+    expect(atoms.widths.cite(node)).toBe(400);
+    expect(atoms.notAsBuilt(node)).toBeNull();
+
+    expect(atoms.widths.cite(node, 0.75, 279)).toBe(7.5);
+    await Promise.resolve();
+    expect(mark.textContent).toBe('…');
+    expect(atoms.widths.cite(node)).toBe(7.5);
+    expect(atoms.notAsBuilt(node)).toContain('too wide');
+
+    expect(atoms.widths.cite(node, 0.65, 279)).toBe(260);
+    await Promise.resolve();
+    expect(mark.textContent).toBe(long);
+    expect(atoms.notAsBuilt(node)).toBeNull();
+
+    expect(atoms.widths.cite(node, 1, 312)).toBe(10);
+    await Promise.resolve();
+    expect(mark.textContent).toBe('…');
+
+    widths[long] = 95;
+    fontsArrived();
+    expect(mark.textContent).toBe(long);
+    expect(atoms.widths.cite(node)).toBe(95);
+    expect(atoms.notAsBuilt(node)).toBeNull();
+
+    widths[long] = 400;
+    fontsArrived();
+    const aliasView = atoms.sharedNodeViews.raw_inline;
+    for (const [src, label] of [
+      ['\\alias{inferred}', long],
+      ['\\alias{printed}', boxed],
+    ]) {
+      const alias = schema.nodes.raw_inline.create({ src });
+      const dom = aliasView(alias, {} as Parameters<typeof aliasView>[1], () => 0)!
+        .dom as unknown as Element;
+      expect(atoms.sharedWidths.raw_inline(alias, 1, 312)).toBe(10);
+      expect(dom.textContent).toBe('…');
+      expect(dom.attributes.get('aria-label')).toContain(label);
+      expect(dom.style.width).toBe('');
+      expect(atoms.notAsBuilt(alias)).toContain('too wide');
+      expect(atoms.sharedWidths.raw_inline(alias, 1, 648)).toBe(400);
+      await Promise.resolve();
+      expect(dom.textContent).toBe(label);
+      expect(atoms.notAsBuilt(alias) ?? '').not.toContain('too wide');
     }
   } finally {
     vi.unstubAllGlobals();
@@ -734,6 +817,7 @@ See ${plain}, ${control} and ${bold}.
       text: '(2021)',
       how: 'build',
       says: '\\yrcite{roe21}',
+      citation: true,
     });
     expect(commandShown('\\yrcite{new1}', new Map(), macros, cite)).toMatchObject({
       text: '…',

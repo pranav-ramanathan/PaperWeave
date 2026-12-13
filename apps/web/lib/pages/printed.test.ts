@@ -158,6 +158,62 @@ describe('printedAtoms', () => {
     ]);
   });
 
+  test('a citation split across two PDF lines supplies its full label without pinning the block', () => {
+    const command = '\\citep{smith}';
+    const src = 'Earlier work ' + command + ', measured these lines.\n';
+    const { map, pages } = built(src, [
+      { y: 100, box: 1, words: [w('Earlier', 1), w('work', 1), w('(Smith', 1)] },
+      {
+        y: 112,
+        box: 1,
+        words: [w('and Brown, 2019),', 1), w('measured', 1), w('these', 1), w('lines.', 1)],
+      },
+    ]);
+    expect(map.blocks[0]).toMatchObject({ confidence: 'partial', lines: [] });
+    expect([...pagesNeeded(map, here(src), 'main.tex')]).toEqual([1]);
+    const printed = printedAtoms(map, pages, here(src), 'main.tex');
+    expect(citeShown(command, printed, { entries: {}, known: false })).toMatchObject({
+      text: '(Smith and Brown, 2019)',
+      how: 'build',
+    });
+    const edited = here(src.replace('Earlier', 'Previous'));
+    expect(printedAtoms(map, pages, edited, 'main.tex').size).toBe(0);
+
+    const unreadable = { ...map.blocks[0], citationLines: undefined };
+    const duplicate = { ...map, blocks: [map.blocks[0], unreadable] };
+    expect(printedAtoms(duplicate, pages, here(src), 'main.tex').size).toBe(0);
+  });
+
+  test('a split citation with a line-end hyphen gives no spelling', () => {
+    const command = '\\citep{alexander}';
+    const src = 'Earlier work ' + command + ' measured these lines.\n';
+    const { map, pages } = built(src, [
+      { y: 100, box: 1, words: [w('Earlier work', 1), w('(Alexan-', 1)] },
+      { y: 112, box: 1, words: [w('der, 2019)', 1), w('measured these lines.', 1)] },
+    ]);
+    expect([...pagesNeeded(map, here(src), 'main.tex')]).toEqual([1]);
+    expect(printedAtoms(map, pages, here(src), 'main.tex').has(command)).toBe(false);
+  });
+
+  test('an intact PDF reading takes precedence over a split reading of the same citation', () => {
+    const command = '\\citep{smith}';
+    const src =
+      'Earlier work ' + command + ' measured lines.\n\nLater work ' + command + ' did too.\n';
+    const { map, pages } = built(src, [
+      { y: 100, box: 1, words: [w('Earlier work', 1), w('(Smith', 1)] },
+      { y: 112, box: 1, words: [w('and Brown, 2019)', 1), w('measured lines.', 1)] },
+      {
+        y: 136,
+        box: 3,
+        words: [w('Later work', 3), w('(Smith et al., 2019)', 3), w('did too.', 3)],
+      },
+    ]);
+    expect(map.blocks.map((block) => block.confidence)).toEqual(['partial', 'exact']);
+    expect(printedAtoms(map, pages, here(src), 'main.tex').get(command)).toBe(
+      '(Smith et al., 2019)',
+    );
+  });
+
   test('only blocks the build saw unchanged are read', () => {
     const edited = SRC.replace('Next para has', 'Next long para has');
     const got = printedAtoms(map, pages, here(edited), 'main.tex');
@@ -902,6 +958,35 @@ ${preamble}
 \begin{document}
 Survey evidence \citep{k} supports the claim.
 \end{document}`;
+
+    test('a starred citation alias learns the long author list from an ambiguous sample', () => {
+      const { map } = withCitet(SRC3);
+      const paper = citationPaper(String.raw`\newcommand{\fullreftext}[1]{\citet*{#1}}`);
+      const { macros, opaque } = macroRegistry({ 'main.tex': paper }, 'main.tex');
+      const knownOpaque = new Set(opaque);
+      const proven = new Map([['\\fullreftext{k}', { text: 'Knuth (1984)', mono: false }]]);
+      const printed = new Map([...proven].map(([src, run]) => [src, run.text]));
+      const typed = citeTyper(map, proven, paper, macros, knownOpaque)!;
+      const shown = (src: string) =>
+        commandShown(
+          src,
+          proven,
+          macros,
+          (source, target) =>
+            citeShown(source, printed, { entries: {}, known: false }, typed, target),
+          false,
+          knownOpaque,
+        );
+
+      expect(typed('\\citet*{l}')).toBe('Larson, Smith, and Jones (2014)');
+      expect(shown('\\fullreftext{l}')).toMatchObject({
+        text: 'Larson, Smith, and Jones (2014)',
+        how: 'build',
+      });
+      expect(shown('\\fullreftext{k}')).toMatchObject({ text: 'Knuth (1984)', how: 'build' });
+      expect(shown('\\fullreftext{missing}')).toMatchObject({ text: '…', how: 'pending' });
+    });
+
     const optionalCitet = '\\renewcommand{\\citet}[2][]{\\citep{#2}}';
 
     const opaqueProjects: [string, Record<string, string>][] = [

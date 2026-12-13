@@ -707,7 +707,7 @@ export function partOf(
     (marks) => ctx.fonts.of(tag, marks),
     (atom) => {
       const sized = ctx.parts.inlineWidth.get(atom.type.name);
-      return sized ? sized(atom, scale) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
+      return sized ? sized(atom, scale, width) : ctx.measure(atom.attrs.src ?? '', ctx.fonts.atom);
     },
   );
   const kept = hold?.({ node, pos, key, para }, set) ?? null;

@@ -239,11 +239,13 @@ const runOfThree = (r: number[]) =>
 
 /**
  * Each command's form, from the citations the PDF proved (`proven`: by their LaTeX, what they
- * printed) and the parts of their keys (`cites`).
+ * printed) and the parts of their keys (`cites`). A forwarding alias uses its target's name
+ * to break ties between fields that print the same text.
  */
 export function citeForms(
   proven: Iterable<readonly [string, string]>,
   cites: Readonly<Record<string, AuxCite>>,
+  effectiveName?: (cmd: string) => string | undefined,
 ): Map<string, Form> {
   const forms = new Map<string, Form>();
   for (const [src, text] of proven) {
@@ -257,7 +259,8 @@ export function citeForms(
     if ((parts.pre !== undefined && !pre) || (parts.post !== undefined && !post)) continue;
     const form = forms.get(parts.cmd) ?? {};
     forms.set(parts.cmd, form);
-    const tokens = spell(text, keys as Fields[], { pre, post }, priority(parts.cmd));
+    const order = priority(effectiveName?.(parts.cmd) ?? parts.cmd);
+    const tokens = spell(text, keys as Fields[], { pre, post }, order);
     const shape =
       tokens && shapeOf(tokens, keys.length, { pre: pre !== undefined, post: post !== undefined });
     if (!shape) {
