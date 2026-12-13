@@ -844,11 +844,16 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       note.setAttribute('role', 'status');
       note.hidden = true;
       const place = env.bridge.atomCommand(this.view.state, pos, base);
-      // The sheet holds its line ends while the field is open. Keep a command in its printed
-      // room (a box's width, else where it stands) so a longer LaTeX spelling scrolls inside it.
-      const fitted = env.root.hasAttribute('data-reading')
-        ? 0
-        : parseFloat(getComputedStyle(this.dom).width) || this.dom.getBoundingClientRect().width;
+      // A pinned paragraph (`.pg-set`) holds TeX's line ends while the field is open, so keep
+      // its commands (and fitted monospace boxes) in their printed room to avoid an uncounted wrap
+      // over the paragraph below. An unpinned paragraph rebreaks freely, so its field widens as typed.
+      const pinned = Boolean(this.dom.closest?.('.pg-set'));
+      const monoBox =
+        this.dom.classList.contains('pw-c-box') && this.dom.classList.contains('pw-c-mono');
+      const fitted =
+        !env.root.hasAttribute('data-reading') && (pinned || monoBox)
+          ? parseFloat(getComputedStyle(this.dom).width) || this.dom.getBoundingClientRect().width
+          : 0;
       this.open = {
         mini,
         room: fitted > 0 ? fitted : undefined,

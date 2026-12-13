@@ -46,6 +46,11 @@ class Element {
   replaceChildren(...children: (Element | string)[]) {
     this.children = children;
   }
+  isConnected = false;
+  pinned = false;
+  closest(selector: string) {
+    return selector === '.pg-set' && this.pinned ? this : null;
+  }
   getBoundingClientRect() {
     const { width } = this.style;
     return { width: width.endsWith('em') ? fontSize * parseFloat(width) : natural };
@@ -168,7 +173,7 @@ test('a fitted URL keeps its room and closing it restores focus after a rebreak'
  * laid out with while the field is open, and the field never makes the line wider (it wrapped the
  * line onto a row nothing counted, over the paragraph below).
  */
-function openPrinted(printedEm: number) {
+function openPrinted(printedEm: number, pinned = true) {
   const src = '\\ours{Samuel1959}';
   vi.stubGlobal('document', {
     createElement: () => new Element(),
@@ -201,6 +206,7 @@ function openPrinted(printedEm: number) {
   const view = { state, nodeDOM: () => mark, focus() {}, dispatch() {} } as unknown as EditorView;
   const nodeView = atoms.sharedNodeViews.raw_inline(node, view, () => 3)!;
   const mark = nodeView.dom as unknown as Element;
+  mark.pinned = pinned;
   const before = atoms.sharedWidths.raw_inline(node)!;
   atoms.plugin.props.handleDoubleClickOn!.call(
     atoms.plugin,
@@ -238,6 +244,20 @@ test('an open command printed narrower than a usable field keeps its printed roo
     expect(open.atoms.sharedWidths.raw_inline(open.node)).toBeCloseTo(open.room, 2);
     expect(parseFloat(open.field.style.width)).toBeGreaterThan(open.room);
     expect(parseFloat(open.mark.style.width)).toBeCloseTo(open.room, 2);
+  } finally {
+    open.atoms.destroy();
+    vi.unstubAllGlobals();
+    natural = 160;
+  }
+});
+
+test('an open command in an unpinned paragraph widens freely as typed', () => {
+  natural = 60;
+  const open = openPrinted(5, false);
+  try {
+    expect(open.mark.classList.contains('pw-open')).toBe(true);
+    expect(parseFloat(open.field.style.width)).toBeGreaterThan(open.room);
+    expect(open.mark.style.width).toBe('');
   } finally {
     open.atoms.destroy();
     vi.unstubAllGlobals();
