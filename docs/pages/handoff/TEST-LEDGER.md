@@ -2,6 +2,71 @@
 
 Read the round brief, fetch main, and check open PRs first. [Round brief](FEEL-ROUND.md)
 
+## 13 December title undo release
+
+| Checkpoint                | Revision or outcome                                                           |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| #598 published head       | `85c9d763`                                                                    |
+| Required PR checks        | All passed                                                                    |
+| Optional PR checks        | `pages-perf` failed                                                           |
+| Focused verification      | 765 CPU tests passed. The first-page browser regression passed in 19 seconds. |
+| Resulting `main` revision | `e957cfc8`                                                                    |
+| CI on resulting `main`    | 35 jobs passed, including all required checks. Optional `pages-perf` failed.  |
+| Owner paper on `main`     | All 14 builds succeeded.                                                      |
+
+[PR #598](https://github.com/pranav-ramanathan/PaperWeave/pull/598) ·
+[PR CI run 49138728061](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49138728061) ·
+[Main CI run 49139532971](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49139532971)
+
+The exact PR-head owner-paper run completed all 14 builds. Its first 13 build inputs matched
+`0668ce54` byte for byte. Four undos restored the full title and ended at checkpoint 10.
+The comparison run ended at checkpoint 9. Criterion 1 fell from 2 to 0, criterion 2 fell
+from 6 to 0, and criterion 14 fell from 572 to 485. The other criteria matched. The final
+source differs between runs, so use the held-map browser regression to verify crop clearance
+and restored bytes at the same source. The owner's Mac trial is pending.
+
+### Post-merge owner-paper run
+
+The fresh run on `e957cfc8` recorded these scores in criterion order.
+
+```text
+0 0 0 0 1856 36 159 384 8 65 0 1 0 480 25 13 8
+```
+
+The first 13 build inputs matched those from the run on PR head `85c9d763`. The replacement title
+remained after four undo presses, so full title restoration remains unverified in this run.
+The recorded sync intervals over 500 ms explain the five capture groups within edit 9, after
+the earlier title replacement. Four effective undos left the earliest group, a single leading
+space in the citation prose. The test-only commit `5cf3363d` on `origin/pages/undo-groups`
+checks the exact file contents through undo and redo at the capture boundary.
+
+### Abstract sizing
+
+PR #599 at `b7d0a86e` uses the measured PDF size and inset for a proved flush abstract. All
+five owner-paper abstract body rows drew at 9.96 pt against 9.9626 pt in the PDF. Each met
+the baseline and edge tolerances. The reviewed tree passed 820 unit tests, and the offline
+check inspected 36 archived PDFs. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599)
+
+The exact owner-paper scores, in criterion order, were:
+
+```text
+e957cfc8  0 0 0 0 1856 36 159 384 8 65 0 1 0 480 25 13 8
+b7d0a86e  0 0 0 0 1802 36 159 384 8 65 0 1 0 480 25 13 5
+```
+
+Both runs completed 14 builds. The first 13 build inputs matched byte for byte. The final
+undo ended at different source, so the total score changes cannot be attributed entirely
+to abstract typography.
+
+The required split-citation undo test failed at `pages-printed.spec.ts:887` after the rebuild,
+when the citation field had lost focus. Optional `pages-perf` also failed. Resolve the citation
+failure first. [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
+
+`origin/pages/abstract-title-position` at `cb73ef33` sets the proved heading's size and baseline
+gap from the first abstract line. All 820 unit tests passed. Verify the heading in the browser
+and run the exact owner paper before updating #599.
+[Heading follow-up](https://github.com/pranav-ramanathan/PaperWeave/commit/cb73ef33)
+
 ## 13 December release checkpoint
 
 | Checkpoint                                | Revision or outcome                                                                                                              |
@@ -25,11 +90,11 @@ The fresh run on `669086b0` recorded these scores in criterion order.
 2 6 0 0 1861 36 160 388 8 65 0 1 0 572 25 13 9
 ```
 
-Fix the edit 10 title-undo regression first. A neighboring verbatim crop obscured three
-prose rows for about 10 seconds after undo. The next map cleared the crop from the rows.
+A neighboring verbatim crop obscured three prose rows for about 10 seconds after undo in
+edit 10. The next map cleared the crop from the rows.
 The scorecard counted one overlap and three occlusions in each of the typing and landing
 phases. Edit 10 contributed all 94 additional criterion 14 counts in the rise from 478
-on `e287142b` to 572 on `669086b0`.
+on `e287142b` to 572 on `669086b0`. [Follow-up in #598](#13-december-title-undo-release)
 
 ### #596 scorecards and their limits
 
@@ -57,13 +122,17 @@ At `5d287ad8`, #596's code passed 1,309 unit tests, typechecking, and lint. The 
 
 ### Resume strict calibration
 
-`origin/pages/strict-candidate` at `d983af1c` has the same tree as local `88b0064c`.
-All 168 CPU tests passed, along with typechecking, Prettier, and lint. The four fresh live
-paper runs are still pending.
-[Strict candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/d983af1c)
+Article, two columns, the owner paper, and Parts completed live measurements on published
+`8968d836`. All failed the coverage gate. The baseline lacks the `measured` field and a Parts
+score row. Nine recorder tests passed.
+[Measured candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/8968d836)
 
-1. Use `669086b0` as the verified main product for this comparison. Run article, two
-   columns, the owner paper, and Parts on the exact strict candidate. Keep the fixture,
+A regression on `8968d836` confirmed that criterion 10 could miss movement after Backspace
+rejoined a paragraph while the caret was hidden. The fix at `origin/pages/strict-join-checked`
+(`2990351b`) passed 169 unit tests. [Strict candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/2990351b)
+
+1. Use `e957cfc8` as the main product for this comparison. Run article, two columns, the
+   owner paper, and Parts on the exact strict candidate. Keep the fixture,
    viewport, and edit cadence matched for each comparison.
 2. Replay complete paired observations with both scorers on the same product. For
    criterion 14, retain all-sheet landing frames and verify that the saved source,

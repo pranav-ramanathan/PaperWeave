@@ -13,14 +13,11 @@ The other parts are reference. Part 8 archives the 10 December launch prompt.
 **The goal** (owner, 16:05 UTC, 9 Dec): editing a paper in Pages should feel like editing the
 actual PDF. Performance comes later. The advisor (a frontier reasoning model) plans and reviews; a strong coder model writes the code.
 
-**Resume here · 13 December 2026.** #596 merged as `669086b0` after all required checks
-passed on `e287142b`. It combines the printed-inline fix with page layout, notices, and
-undo. All 36 post-merge CI jobs passed. The fresh owner-paper run completed all 14 builds
-within the committed baseline. Fix the confirmed title-undo crop overlap first. The
-published strict FEEL-CHECK candidate still needs four live paper runs. Visual acceptance
-on the owner's Mac remains open. The release checkpoint takes precedence over earlier
-launch notes.
-[Release checkpoint](TEST-LEDGER.md#13-december-release-checkpoint)
+**Resume here · 13 December 2026.** #598 merged as `e957cfc8`. An unchanged crop now keeps
+its proved position when undo restores the surrounding text and the next line map is still
+pending. All required checks passed on PR head `85c9d763` and on `e957cfc8`. The fresh owner-paper
+run on `e957cfc8` completed all 14 builds. The replacement title remained after four undo presses.
+[Title undo release](TEST-LEDGER.md#13-december-title-undo-release)
 
 The owner tabled the under-one-minute CI goal. Keep the existing required checks and
 assertions. [CI audit](CI-AUDIT.md)
@@ -72,22 +69,25 @@ assertions. [CI audit](CI-AUDIT.md)
   fell from 86.5 s to 66 s, and all required checks passed in 8m 10s.
   [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49037551478)
 
-The PR product is preserved at `origin/pages/product-candidate` (`e287142b`). The
-published scorer with the criterion 2, 6, and 9 corrections is
-`origin/pages/strict-candidate` (`d983af1c`).
+The #596 product head is preserved at `origin/pages/product-candidate` (`e287142b`). The
+strict verification candidate on the #598 product is `origin/pages/strict-join-checked`
+(`2990351b`).
 
 **What to do first**
 
-1. **Fix the title-undo crop overlap.** In edit 10 on `669086b0`, a neighboring verbatim
-   crop obscures three prose rows while the next line map is pending. Verify the rows
-   stay visible with the map held back in a focused regression.
-   [Post-merge evidence](TEST-LEDGER.md#post-merge-owner-paper-comparison)
-2. **Verify the published strict FEEL-CHECK candidate** on article, two columns, the
-   owner paper, and Parts. Replay both scorers over the same observations and reconcile
-   changed counts before setting new ceilings.
-   [Calibration pickup](TEST-LEDGER.md#resume-strict-calibration)
-3. **Track the owner's Mac trial.** Visual acceptance is still open. The #580 overlap
+1. **Fix the split-citation undo failure blocking #599.** The citation field lost focus after
+   the rebuild. Investigate the failure at `pages-printed.spec.ts:887` before moving the PR
+   to the abstract-heading follow-up. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
+   [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
+2. **Track the owner's Mac trial.** Visual acceptance is still open. The #580 overlap
    notice and the screenshot request were sent at the earlier checkpoint.
+3. **Verify strict FEEL-CHECK.** Run article, two columns, the owner paper, and Parts on
+   `2990351b`. Replay both scorers over the same observations and reconcile changed counts and
+   coverage before setting new ceilings.
+   [Calibration pickup](TEST-LEDGER.md#resume-strict-calibration)
+4. **Verify the measured abstract heading in the browser.** Follow up on `cb73ef33` after the
+   citation fix. Verify the heading size and baseline, then collect an exact owner-paper run
+   before updating #599. [Abstract sizing](TEST-LEDGER.md#abstract-sizing)
 
 For a new owner-paper run, use the verified archive already on hand if available. It is
 228,248 bytes with SHA-256 `52384a2a4f32e562755e44ced55a58f857f8706425f2f04904190f613531801e`.
@@ -245,14 +245,32 @@ same kinds of regression, not all of them. A kit run took about 14 minutes in th
 ## Part 4: branch status and next steps
 
 The branch notes and PR drafts below record earlier work, including the merge order at the
-pause. Follow Part 0 for current priorities and the restart ledger for the exact #596 release
-results. Use the resulting `main` product for fresh comparisons. Part 7 covers worktree
+pause. Follow Part 0 for current priorities and the restart ledger for the #596 and #598
+release results. Use the resulting `main` product for fresh comparisons. Part 7 covers worktree
 recovery. Line numbers in "Cause (main's code)" refer to `3843d27` unless marked otherwise.
 
 The PR drafts retain the builders' notes at the pause. Their placeholders and `db2442c`
 line references describe the older trees. The recorded probes and replay scripts are
 available for recovering specific comparisons.
 [Early PR drafts](feel-round/pr-drafts/) · [Probes and replays](feel-round/probes.md)
+
+### Undo layout in #598
+
+Undo restored text baselines from a previous build while a neighboring verbatim crop still
+used the intermediate build's position. Pages now reuses the proved position for an unchanged,
+compatible crop and draws it with the current build's pixels. The held-map regression checks
+that the restored rows remain visible and the saved source matches the original bytes.
+[PR #598](https://github.com/pranav-ramanathan/PaperWeave/pull/598) ·
+[Verification](TEST-LEDGER.md#13-december-title-undo-release)
+
+### Abstract typography in #599
+
+`b7d0a86e` draws the owner paper's five abstract body rows at 9.96 pt, matching the PDF's
+9.9626 pt within the size tolerance. All five rows met the baseline and edge tolerances.
+The split-citation undo test blocks the PR. The heading-size and baseline follow-up at
+`cb73ef33` passed 820 unit tests. Browser verification and the exact owner comparison are
+pending. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
+[Scorecards and CI](TEST-LEDGER.md#abstract-sizing)
 
 ### Earlier test speed and acceptance checks
 
