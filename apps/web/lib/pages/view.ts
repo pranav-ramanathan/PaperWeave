@@ -162,6 +162,8 @@ export type PagesSource = {
    * `cancelled` is called if the tool's window is closed with nothing inserted.
    */
   tool?(what: PagesTool, over?: { anchor: number; head: number }, cancelled?: () => void): void;
+  /** Called when a Pages view mounts or destroys its handle, so the toolbar can invoke its commands. */
+  onMount?(mounted: Mounted | null): void;
 };
 
 /** A text block of a block: a paragraph or heading is one, a list one per item. */
@@ -1901,8 +1903,37 @@ export type Mounted = {
    * none. Null if no place was ever chosen; refused if the text it stood by has gone since.
    */
   stretch(): SourceRange | Refused | null;
+  /** Undo in Pages: dismisses an empty Enter-opened paragraph before stepping Yjs history. */
+  undo(): void;
+  /** Redo in Pages. */
+  redo(): void;
   destroy(): void;
 };
+
+/**
+ * One Pages undo step: dismisses an empty paragraph just opened with Enter (not in Yjs yet),
+ * otherwise steps the shared Yjs undo history. Used by both keyboard shortcuts and the toolbar.
+ */
+export function undoPages(
+  bridge: Pick<Bridge, 'model'>,
+  view: Pick<EditorView, 'state' | 'dispatch'>,
+  undo: Pick<Y.UndoManager, 'undo'>,
+): boolean {
+  const { state } = view;
+  const sel = state.selection;
+  // A paragraph just opened with Enter is not in the paper yet: taking it back is the undo.
+  if (bridge.model.phantom && sel.empty && !sel.$head.parent.content.size) {
+    const near =
+      Selection.findFrom(state.doc.resolve(sel.$head.before(1)), -1, true) ??
+      Selection.findFrom(state.doc.resolve(sel.$head.after(1)), 1, true);
+    if (near) {
+      view.dispatch(state.tr.setSelection(near));
+      return true;
+    }
+  }
+  undo.undo();
+  return true;
+}
 
 /**
  * How the view is mounted. A feature declares its own options here from its own module
@@ -2463,25 +2494,17 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   };
 
   // The person's own undo history, shared with the source view (as the visual view does).
-  const undoKey = (
-    _state: EditorState,
-    _dispatch?: (tr: Transaction) => void,
-    view?: EditorView,
-  ) => {
-    const state = view!.state;
-    const sel = state.selection;
-    // A paragraph just opened with Enter is not in the paper yet: taking it back is the undo.
-    if (bridge.model.phantom && sel.empty && !sel.$head.parent.content.size) {
-      const near = Selection.findFrom(state.doc.resolve(sel.$head.before(1)), -1, true);
-      if (near) {
-        view!.dispatch(state.tr.setSelection(near));
-        return true;
-      }
-    }
-    undo.undo();
-    return true;
+  const runUndo = () => {
+    if (view.isDestroyed) return;
+    undoPages(bridge, view, undo);
+    if (!view.hasFocus()) keep();
   };
-  const redoKey = () => (undo.redo(), true);
+  const runRedo = () => {
+    if (view.isDestroyed) return;
+    undo.redo();
+  };
+  const undoKey = () => (runUndo(), true);
+  const redoKey = () => (runRedo(), true);
   const compile = () => (requestCompile(), true);
   /** A tool of the editor's toolbar, asked for by its shortcut: the editor's to do (tools.ts). */
   const tool = (what: PagesTool) => {
@@ -2890,7 +2913,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     keepAt(pos);
   };
 
-  return {
+  const mounted: Mounted = {
     view,
     setEditable(on) {
       if (on === editable) return;
@@ -2974,7 +2997,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       const { from, to } = view.state.selection;
       return stretchOf(bridge.model, view.state.doc, from, to);
     },
+    undo: runUndo,
+    redo: runRedo,
     destroy() {
+      source.onMount?.(null);
       press.destroy();
       document.removeEventListener('scroll', scrolled, { capture: true });
       removeEventListener('resize', scrolled);
@@ -2989,6 +3015,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       host.remove();
     },
   };
+  source.onMount?.(mounted);
+  return mounted;
 }
 
 /** The frame's numbers as the style sheet reads them. */

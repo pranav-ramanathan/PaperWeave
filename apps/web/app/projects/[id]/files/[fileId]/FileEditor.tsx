@@ -83,6 +83,7 @@ import {
 } from '../../../../../lib/pages';
 import { type Held, type HeldEdits, heldEdits, notSavedWords } from '../../../../../lib/pages/held';
 import { type OpenedPaper, openPaper, relay } from '../../../../../lib/pages/paper';
+import type { Mounted } from '../../../../../lib/pages/view';
 import {
   NO_ACCESS,
   OVER_BUDGET,
@@ -521,6 +522,7 @@ export default function FileEditor(props: {
   }, [pagesOn, fileId]);
   /** What Pages edits (the shared text and the person's history), once the editors exist. */
   const [pagesSource, setPagesSource] = useState<PagesSource | null>(null);
+  const pagesMounted = useRef<Mounted | null>(null);
   /**
    * Edits made on the page and refused (a co-author changed the same text first), held until the
    * person chooses (lib/pages/held.ts). While there is one the status never says "saved".
@@ -1844,6 +1846,9 @@ export default function FileEditor(props: {
             replacing.current = null;
           }
         },
+        onMount: (m) => {
+          pagesMounted.current = m;
+        },
       });
     visual?.editor.on('selectionUpdate', reportSelection);
     visual?.editor.on('focus', reportSelection);
@@ -2705,17 +2710,23 @@ export default function FileEditor(props: {
               <Tool
                 name="Undo"
                 icon={Undo2}
-                onClick={() =>
-                  (pagesOn && mode === 'visual' ? pagesSource : live.current)?.undo.undo()
-                }
+                onClick={() => {
+                  if (pagesOn && mode === 'visual') {
+                    if (pagesMounted.current) pagesMounted.current.undo();
+                    else pagesSource?.undo.undo();
+                  } else live.current?.undo.undo();
+                }}
                 shortcut={KEYS.undo}
               />
               <Tool
                 name="Redo"
                 icon={Redo2}
-                onClick={() =>
-                  (pagesOn && mode === 'visual' ? pagesSource : live.current)?.undo.redo()
-                }
+                onClick={() => {
+                  if (pagesOn && mode === 'visual') {
+                    if (pagesMounted.current) pagesMounted.current.redo();
+                    else pagesSource?.undo.redo();
+                  } else live.current?.undo.redo();
+                }}
                 shortcut={KEYS.redo}
               />
               <Tool

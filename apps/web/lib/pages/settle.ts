@@ -374,44 +374,47 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     }
     const changes = new Map<T, Pin | undefined>();
     let held = false;
-    let told = false;
-    let proves: Proved<T>[] = [];
-    if (m) {
-      const blocks = host.here();
-      const path = host.path();
-      const carried = carry<T>(m.blocks, blocks, path);
-      proves = provedOf(m, carried, path);
-      const caret = host.caret();
-      const holding =
-        caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
-      const want = new Map<T, { ends: End[]; lines: BuiltLine[] }>();
-      for (const c of carried)
-        want.set(c.node, {
-          ends: c.ends,
-          lines: c.block.lines.map(({ page, x, y, width, lead }) =>
-            lead === undefined ? { page, x, y, width } : { page, x, y, width, lead },
-          ),
-        });
-      // Blocks pinned before that this map does not pin are let go (they are live again), all
-      // but the one held back, which keeps what it has.
-      for (const { node } of blocks) {
-        const had = host.pins.get(node);
-        const pin = want.get(node);
-        const same = !!had && !!pin && sameEndList(had.ends, pin.ends) && sameLines(had, pin);
-        if (pin ? same : !had) continue;
-        if (node === holding) held = true;
-        else changes.set(node, pin && { build, ...pin });
-      }
-      const headings =
-        m.headings && path && host.headings
-          ? asBuiltHeadings(m.headings, host.headings(), carried, path)
-          : undefined;
-      told = host.built?.(asBuilt(m.blocks, blocks, path), build, held, proves, headings) === true;
+    const blocks = host.here();
+    const path = host.path();
+    const carried = m ? carry<T>(m.blocks, blocks, path) : [];
+    const proves: Proved<T>[] = m ? provedOf(m, carried, path) : [];
+    const caret = host.caret();
+    const holding =
+      caret !== null && (host.busy() || deps.now() - host.lastKey() < HOLD_MS) ? caret : null;
+    const want = new Map<T, { ends: End[]; lines: BuiltLine[] }>();
+    for (const c of carried)
+      want.set(c.node, {
+        ends: c.ends,
+        lines: c.block.lines.map(({ page, x, y, width, lead }) =>
+          lead === undefined ? { page, x, y, width } : { page, x, y, width, lead },
+        ),
+      });
+    // Blocks pinned before that this map does not pin (including a terminal 404 missing map)
+    // are let go (they are live again), all but the one held back, which keeps what it has.
+    for (const { node } of blocks) {
+      const had = host.pins.get(node);
+      const pin = want.get(node);
+      const same = !!had && !!pin && sameEndList(had.ends, pin.ends) && sameLines(had, pin);
+      if (pin ? same : !had) continue;
+      if (node === holding) held = true;
+      else changes.set(node, pin && { build, ...pin });
     }
+    const headings =
+      m?.headings && path && host.headings
+        ? asBuiltHeadings(m.headings, host.headings(), carried, path)
+        : undefined;
+    const told =
+      host.built?.(
+        m ? asBuilt(m.blocks, blocks, path) : new Set(),
+        build,
+        held,
+        proves,
+        headings,
+      ) === true;
     if (changes.size || told || rects) host.apply(changes, build, rects);
     settled = build;
     proved = proves;
-    host.settledOn?.(build, !m ? 'missing' : held ? 'held' : 'applied');
+    host.settledOn?.(build, held ? 'held' : !m ? 'missing' : 'applied');
     // The held block's pin can change once it is left alone, or the caret leaves it.
     if (held) cancelHold = retrySettle(answer, HOLD_MS / 2);
   };

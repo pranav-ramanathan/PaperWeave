@@ -335,3 +335,39 @@ test.each(settlementResponseOrders)(
     }
   },
 );
+
+test('a terminal 404 map marks retained crops failed while 202 keeps them building', async () => {
+  const state = {
+    latest: row('b1'),
+    lastGood: row('b1'),
+    lines: { b1: [rect(1)], b2: 'pending' } as Record<string, 'pending' | 'none' | Rect[]>,
+  };
+  const { fake, asked } = server(state);
+  const feed = hardFeed({ url: '/p/builds', fetch: fake });
+  try {
+    await vi.advanceTimersByTimeAsync(10);
+    expect(feed.current()).toMatchObject({ build: 'b1', rects: [rect(1)], now: 'done' });
+    // Build b2 temporarily returns 202: retained crops stay building.
+    state.latest = state.lastGood = row('b2');
+    feed.poke();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(feed.current()).toMatchObject({ build: 'b1', rects: [rect(1)], now: 'building' });
+    // Build b2 then returns terminal 404: retained crops are marked failed, not done or building.
+    state.lines.b2 = 'none';
+    await vi.advanceTimersByTimeAsync(RETRY_MS + 10);
+    expect(feed.current()).toMatchObject({ build: 'b1', rects: [rect(1)], now: 'failed' });
+    const askedB2 = asked.filter((u) => u.endsWith('/b2/lines')).length;
+    // Subsequent polls do not re-fetch b2/lines and keep retained crops marked failed.
+    await vi.advanceTimersByTimeAsync(QUIET_MS + 10);
+    expect(asked.filter((u) => u.endsWith('/b2/lines')).length).toBe(askedB2);
+    expect(feed.current()).toMatchObject({ build: 'b1', rects: [rect(1)], now: 'failed' });
+    // A later build with valid rectangles replaces the retained crops cleanly.
+    state.latest = state.lastGood = row('b3');
+    state.lines.b3 = [rect(3)];
+    feed.poke();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(feed.current()).toMatchObject({ build: 'b3', rects: [rect(3)], now: 'done' });
+  } finally {
+    feed.stop();
+  }
+});

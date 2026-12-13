@@ -9,7 +9,7 @@ import { replica } from '../../../../packages/bridge/src/harness';
 import type { FeatureEnv } from './feature';
 import { clipboard } from './features/clipboard';
 import { readPara, type Line } from './lines';
-import { pageEditGuard, restoredLines, typingOf } from './view';
+import { pageEditGuard, restoredLines, typingOf, undoPages } from './view';
 
 function paragraphs() {
   const editor = replica('aa bbb\n\ncc dddd\n\nNext.\n');
@@ -276,5 +276,43 @@ describe('inverse paragraph join layout', () => {
       edits.every((tr) => tr.getMeta('projection') && !editor.bridge.restoredParagraph(tr)),
     ).toBe(true);
     editor.check();
+  });
+
+  test('shared Pages undo dismisses an Enter-opened empty paragraph before stepping Yjs history', () => {
+    const editor = replica('Hello\n\nSecond.\n');
+    const undo = new Y.UndoManager(editor.ytext, {
+      trackedOrigins: new Set([editor.bridge]),
+      captureTimeout: 500,
+    });
+    const viewLike = {
+      get state() {
+        return editor.state;
+      },
+      dispatch(tr: Transaction) {
+        editor.dispatch(tr);
+      },
+    };
+    // Type a character at paragraph end and close the undo group.
+    editor.select(1 + editor.state.doc.child(0).content.size);
+    expect(editor.dispatch(editor.state.tr.insertText('!'))).toBe(true);
+    undo.stopCapturing();
+    expect(editor.src).toBe('Hello!\n\nSecond.\n');
+
+    // Press Enter at paragraph end: creates a phantom empty paragraph with no Yjs source edit.
+    expect(baseKeymap.Enter(editor.state, (tr) => void editor.dispatch(tr))).toBe(true);
+    expect(editor.bridge.model.phantom).not.toBeNull();
+    expect(editor.state.doc.childCount).toBe(3);
+    expect(editor.src).toBe('Hello!\n\nSecond.\n');
+
+    // First Pages undo (used by both Cmd+Z and Toolbar Undo) removes the empty paragraph only.
+    expect(undoPages(editor.bridge, viewLike, undo)).toBe(true);
+    expect(editor.bridge.model.phantom).toBeNull();
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.src).toBe('Hello!\n\nSecond.\n');
+
+    // Second Pages undo steps Yjs history and removes the typed character.
+    expect(undoPages(editor.bridge, viewLike, undo)).toBe(true);
+    expect(editor.src).toBe('Hello\n\nSecond.\n');
+    undo.destroy();
   });
 });

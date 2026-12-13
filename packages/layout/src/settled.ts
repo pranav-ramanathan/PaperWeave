@@ -213,16 +213,47 @@ export function paginateSettled(
         firstText[a.slice] = { top: a.top, space: row === 0 ? (block.space ?? 0) : 0 };
     });
   });
+  const apartTop: (number | undefined)[] = new Array(n);
+  const topOf = (b: number) => apartTop[b] ?? anchors[b]![0]!.top;
+  const resolveTop = (rooms: readonly Room[], b: number) => {
+    const a = anchors[b]![0]!;
+    const h = rowHeight(blocks[b], rules);
+    const end = a.slice + (blocks[b].span ?? 1);
+    let top = a.top;
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const r of rooms) {
+        if (r.b === b || r.slice < a.slice || r.slice >= end) continue;
+        if (r.top < top + h && r.bottom > top) {
+          top = r.bottom;
+          moved = true;
+        }
+      }
+    }
+    return top;
+  };
   const reserve = (rooms: Room[], b: number) => {
     const a = anchors[b]![0]!;
-    const bottom = a.top + rowHeight(blocks[b], rules);
+    const placed = topOf(b);
+    const bottom = placed + rowHeight(blocks[b], rules);
     const end = a.slice + (blocks[b].span ?? 1);
     // A column under the title starts below it, including when the PDF leaves room above it.
-    const top = spanning[b] ? Math.min(0, a.top) : a.top;
+    const top = spanning[b] ? Math.min(0, placed) : placed;
     for (let slice = a.slice; slice < end; slice++) rooms.push({ b, slice, top, bottom });
   };
   const floats: Room[] = [];
-  apart.forEach((is, b) => is && reserve(floats, b));
+  const byTop = (a: number, b: number) =>
+    anchors[a]![0]!.top - anchors[b]![0]!.top || Number(spanning[b]) - Number(spanning[a]) || a - b;
+  const heldOrder = blocks.flatMap((_, b) => (held[b] ? [b] : [])).sort(byTop);
+  for (const b of heldOrder) {
+    apartTop[b] = resolveTop(floats, b);
+    reserve(floats, b);
+  }
+  const otherOrder = blocks.flatMap((_, b) => (apart[b] && !held[b] ? [b] : [])).sort(byTop);
+  for (const b of otherOrder) {
+    apartTop[b] = resolveTop(floats, b);
+    reserve(floats, b);
+  }
   let done: Room[] = [];
   /** Where slice `s` is clear of the floats that start above `limit` on it: below them. */
   const headOf = (among: readonly Room[], s: number, limit: number) =>
@@ -557,7 +588,15 @@ export function paginateSettled(
   };
   /** Set a float where the build set it, apart: the walk is where it was. */
   const float = (b: number) => {
-    places[b] = { slice: anchors[b]![0]!.slice, splits: [], fixed: 0, apart: true };
+    const a = anchors[b]![0]!;
+    const top = topOf(b);
+    places[b] = {
+      slice: a.slice,
+      splits: [],
+      fixed: 0,
+      apart: true,
+      ...(top !== a.top && { set: top }),
+    };
     reserve(done, b);
   };
   // A spanning title keeps its PDF room even when the text around it has to flow.
@@ -1161,8 +1200,8 @@ export function paginateSettled(
    * height, each by the same share. Kept to 1/64: the unit the page is laid out in, so that the
    * rows below add up as they do there.
    */
+  const unit = (v: number) => Math.round(v * 64) / 64;
   const fit = (rows: Rows, from: number, end: number, after: number, head: boolean): Waiting => {
-    const unit = (v: number) => Math.round(v * 64) / 64;
     const room = end - from;
     let glue = after;
     let boxes = 0;
@@ -1265,6 +1304,34 @@ export function paginateSettled(
       } else if (limit?.fitWaiting || over(rows, b, to, from, exact)) {
         if (!fits(rows, to.top - from)) return false;
         waiting = { ...fit(rows, from, to.top, after, empty), origin };
+      } else if (!limit && !empty && line === 0 && rows.length) {
+        // Keep a waiting heading tight above its proven follower (`after`), leaving any extra
+        // vertical room above the heading rather than below it.
+        let end = rows.length - 1;
+        while (end >= 0 && outOfFlow(rows[end][0])) end--;
+        if (end >= 0 && blocks[rows[end][0]].kind === 'heading') {
+          let first = end;
+          for (let i = end - 1; i >= 0; i--) {
+            const w = rows[i][0];
+            if (blocks[w].kind === 'heading') first = i;
+            else if (!outOfFlow(w)) break;
+          }
+          if (rows[first][1] === 0) {
+            const beforeRows = rows.slice(0, first);
+            const headRows = rows.slice(first);
+            const natural = from + tall(beforeRows, false) + (blocks[rows[first][0]].space ?? 0);
+            const headH = tall(headRows, true);
+            const target = unit(to.top - after - headH);
+            if (
+              target > natural + FIT &&
+              !overlapsRoom(reservationsFor(b), k, target, target + headH)
+            ) {
+              const offsets: Offset[] = rows.map(() => ({}));
+              offsets[first] = { top: target };
+              waiting = { rows, offsets };
+            }
+          }
+        }
       }
       if (!fixedFits(b, line, to, waiting, limit)) return false;
       stackRows(waiting);
@@ -1647,7 +1714,7 @@ function finish(
     head += shapeOf(shape, k).height;
   });
   places.forEach((p, b) => {
-    if (p.apart) tops[b] = heads[p.slice] + blocks[b].at![0]!.top;
+    if (p.apart) tops[b] = heads[p.slice] + (p.set ?? blocks[b].at![0]!.top);
   });
   return {
     slices,
