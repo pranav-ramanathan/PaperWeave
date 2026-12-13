@@ -129,7 +129,7 @@ export const marked = (k: Unprinted) =>
   k === 'label' || k === 'comment' || k === 'bibliographystyle';
 
 /** The abstract's look: from the paper's styles (P18), in CSS pixels. */
-export type AbstractLook = { size: number; lineH: number; margin: number };
+export type AbstractLook = { size: number; lineH: number; margin: number; indent?: number };
 
 /** What the layout does with each block, by node: only the blocks that are not as their type says. */
 export function rolesOf(
@@ -144,7 +144,7 @@ export function rolesOf(
     lineH: look.lineH,
     left: look.margin,
     right: look.margin,
-    indent: look.margin,
+    indent: look.indent ?? look.margin,
   };
   const hasPrintedText = !!findPrintedText(doc.resolve(0), 1);
   // The abstract's text is styled only where it is closed: `\begin{abstract}` … `\end{abstract}`.

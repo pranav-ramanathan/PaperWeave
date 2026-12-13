@@ -10,6 +10,7 @@
     "ascent": 0.69,
     "descent": -0.19
   },
+  "abstract": null,
   "leading": { "value": 13.55, "agree": 1, "n": 152 },
   "columns": [{ "left": 125.8, "right": 484.45, "width": 358.66, "lines": 147 }],
   "columnSep": 0,
@@ -63,7 +64,7 @@
     { "name": "CMBX10", "type": "Type1", "chars": 8, "sizes": [9.96] }
   ],
   "ms": 0,
-  "v": 3,
+  "v": 4,
   "confidence": "high",
   "reasons": [],
   "usable": true,

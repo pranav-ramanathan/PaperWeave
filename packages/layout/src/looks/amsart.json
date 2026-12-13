@@ -10,6 +10,7 @@
     "ascent": 0.69,
     "descent": -0.19
   },
+  "abstract": null,
   "leading": { "value": 11.96, "agree": 0.99, "n": 145 },
   "columns": [{ "left": 126.67, "right": 485.33, "width": 358.66, "lines": 133 }],
   "columnSep": 0,
@@ -64,7 +65,7 @@
     { "name": "CMTI8", "type": "Type1", "chars": 13, "sizes": [7.97] }
   ],
   "ms": 0,
-  "v": 3,
+  "v": 4,
   "confidence": "high",
   "reasons": [],
   "usable": true,

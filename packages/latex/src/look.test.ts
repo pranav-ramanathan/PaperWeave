@@ -465,6 +465,39 @@ function prelude(left: number, width: number, extra: Prelude = {}): Prelude {
 }
 
 describe('the traps', () => {
+  test('a centered two-column abstract printed in the body face keeps the PDF size', () => {
+    const p = page(
+      [
+        [72, 296],
+        [316, 540],
+      ],
+      680,
+    );
+    const title = { str: 'Abstract', x: 162, y: 746, w: 44, size: 12, font: 'h' };
+    const prose = Array.from({ length: 3 }, (_, i) => ({
+      str: TEXT,
+      x: 97,
+      y: 728 - i * 12,
+      w: 174,
+      size: 10,
+      font: 'f',
+    }));
+    const look = (items: LookItem[]) =>
+      learnLook({
+        pages: [{ ...p, items: [...p.items, ...items] }],
+        fonts: FONTS,
+        prelude: prelude(72, 468, { twocolumn: true }),
+      });
+
+    expect(look([title, ...prose]).abstract).toEqual({ size: 10, leading: 12, inset: 25 });
+    expect(look([title, ...prose.map((it) => ({ ...it, size: 9 }))]).abstract).toBeNull();
+    expect(look([{ ...title, x: 72 }, ...prose]).abstract).toBeNull();
+    const [first, ...rest] = prose;
+    expect(
+      look([title, { ...first, x: first.x + 10, w: first.w - 10 }, ...rest]).abstract,
+    ).toBeNull();
+  });
+
   test('a class that changes columns mid-paper is named, page by page', () => {
     const two: [number, number][] = [
       [72, 296],
@@ -583,6 +616,8 @@ describe("the look's version", () => {
     // PAPER-SPACING: each heading's own gaps (`each`), and the list lengths (\topsep, \itemsep,
     // \parsep, \leftmargini) the prelude now prints.
     3: 'f517ff0734561bdbfd5f15287e5d3ddac097eb59cca3b557ac4c58072b9a92de',
+    // Typography for a body-sized, flush abstract proved by the PDF.
+    4: 'd74c1ccbdf570f88942c6fadf0586e5bc6e3a833e860988b8798f95c95031386',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {

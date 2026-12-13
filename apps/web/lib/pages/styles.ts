@@ -2,9 +2,9 @@
 // (packages/latex/src/look.ts, or a checked-in one) to the faces, sizes, spacing and rules the
 // page is drawn with, written as CSS variables on the view's root. Nothing here names a class:
 // the PDF's font names are read by shape (family, weight, slant, small capitals), the sizes are
-// the look's own, and what the look does not measure (captions, the abstract, lists, footnotes)
+// the look's own, and what the look does not measure (captions, lists, footnotes)
 // is LaTeX's size table for the body's nominal size, marked as such in `from`.
-import type { LookFrom } from '@paperweave/latex';
+import type { LookFrom, PaperLook } from '@paperweave/latex';
 import { listIndent } from './indent';
 import type { TexBreaks } from './lines';
 import { type LookNumbers, q } from './sheets';
@@ -192,7 +192,7 @@ export type PageStyles = {
   /** By level: 1 is `\section`. Levels 4 and 5 are `\paragraph` and `\subparagraph`. */
   heads: Record<1 | 2 | 3 | 4 | 5, HeadType>;
   caption: SmallType;
-  abstract: SmallType & { margin: number };
+  abstract: Omit<SmallType, 'from'> & { margin: number; indent: number; from: 'look' | 'default' };
   footnote: SmallType;
   /** The left indent of a list's text and its label's width, as the view lays lists out. */
   list: { indent: number; label: number };
@@ -204,7 +204,10 @@ export type PageStyles = {
 
 /** What of a look the styles are made from, as `frameFromLook` takes it. */
 export type StyleInput = {
-  look: Pick<LookNumbers, 'body' | 'leading' | 'headings'> & { theorems?: ServedTheorems };
+  look: Pick<LookNumbers, 'body' | 'leading' | 'headings'> & {
+    abstract?: PaperLook['abstract'];
+    theorems?: ServedTheorems;
+  };
   report?: { what: string; tex: number | null }[];
 };
 
@@ -267,6 +270,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
 
   const sizePx = size * PX;
   const listMargin = tex('list indent (\\leftmargini)');
+  const abstractMargin = q(1.5 * small * PX);
   const faces = [bodyFace, ...Object.values(heads).map((h) => h.face)];
   const theorems: Record<string, TheoremType> = {};
   for (const [env, t] of Object.entries(look.theorems ?? {}))
@@ -284,8 +288,16 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     body: { face: bodyFace, size: sizePx, lineH: q(leading * PX) },
     heads,
     caption: smaller(small),
-    // article's abstract is \small in a quotation: 1.5em in from each side.
-    abstract: { ...smaller(small), margin: q(1.5 * small * PX) },
+    // A measured abstract uses the PDF's size. Article's default is \small in a quotation.
+    abstract: look.abstract
+      ? {
+          size: look.abstract.size * PX,
+          lineH: q(look.abstract.leading * PX),
+          margin: q(look.abstract.inset * PX),
+          indent: 0,
+          from: 'look',
+        }
+      : { ...smaller(small), margin: abstractMargin, indent: abstractMargin },
     footnote: smaller(foot),
     list: {
       indent: listIndent(sizePx, listMargin === null ? null : listMargin * PX),
@@ -322,6 +334,7 @@ export function styleVariables(s: PageStyles): Record<string, string> {
     '--pg-abstract-size': px(s.abstract.size),
     '--pg-abstract-line': px(s.abstract.lineH),
     '--pg-abstract-margin': px(s.abstract.margin),
+    '--pg-abstract-indent': px(s.abstract.indent),
     '--pg-footnote-size': px(s.footnote.size),
     '--pg-footnote-line': px(s.footnote.lineH),
   };
@@ -394,6 +407,8 @@ export type ServedLook = Pick<
   | 'folio'
   | 'headings'
 > & {
+  /** The abstract's typography where the PDF proves it, absent in older looks. */
+  abstract?: PaperLook['abstract'];
   /** How each theorem-like environment was printed (P32); absent from looks made before it. */
   theorems?: ServedTheorems;
   confidence: 'high' | 'low';
