@@ -487,7 +487,7 @@ const fontOfStyle = (cs: CSSStyleDeclaration) =>
  * Read the galley's fonts from hidden copies of its elements, so that what is measured is what is
  * drawn (the style sheet, and later the paper's look, decide the faces; P18).
  */
-function readFonts(root: HTMLElement): Fonts {
+export function readFonts(root: HTMLElement): Fonts {
   const probes = { ...FONT_PROBES };
   if (root.style.getPropertyValue('--pg-abstract-title-size'))
     probes['abstract-title'] = 'div.pw-atom.pg-abs-title';
@@ -522,12 +522,26 @@ function readFonts(root: HTMLElement): Fonts {
   const read = (sel: string) => getComputedStyle(probe.querySelector(sel)!);
   const bold = read('strong').fontWeight;
   const mono = read('code').fontFamily;
-  type Face = { fontStyle: string; fontWeight: string; fontSize: string; fontFamily: string };
+  type Face = {
+    fontStyle: string;
+    fontWeight: string;
+    fontSize: string;
+    fontFamily: string;
+    smallCaps: boolean;
+  };
   const bases = new Map<string, Face>();
   for (const tag of tags) {
     // Copied: a computed style follows its element, which is removed below.
-    const { fontStyle, fontWeight, fontSize, fontFamily } = read(probes[tag] ?? tag);
-    bases.set(tag, { fontStyle, fontWeight, fontSize, fontFamily });
+    const { fontStyle, fontWeight, fontSize, fontFamily, fontVariantCaps, fontVariant } = read(
+      probes[tag] ?? tag,
+    );
+    bases.set(tag, {
+      fontStyle,
+      fontWeight,
+      fontSize,
+      fontFamily,
+      smallCaps: (fontVariantCaps || fontVariant) === 'small-caps',
+    });
   }
   const atom = fontOfStyle(read('.pw-atom'));
   probe.remove();
@@ -551,7 +565,8 @@ function readFonts(root: HTMLElement): Fonts {
         const weight = marks.includes('textbf') ? bold : cs.fontWeight;
         const family = marks.includes('texttt') ? mono : cs.fontFamily;
         const style = upright ? 'normal' : italic ? 'italic' : cs.fontStyle;
-        font = `${style} ${weight} ${cs.fontSize} ${family}`;
+        const variant = cs.smallCaps ? 'small-caps ' : '';
+        font = `${style} ${variant}${weight} ${cs.fontSize} ${family}`;
         cache.set(key, font);
       }
       return font;
