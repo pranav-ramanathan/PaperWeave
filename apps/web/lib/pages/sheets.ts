@@ -612,9 +612,14 @@ export function drawSheets(root: HTMLElement) {
       if (sheet.dataset.furnished === key) clear(sheet);
       return;
     }
-    // The text block is the page's own.
+    // The text block is the page's own. `renderRect` opens an opaque (`alpha: false`) canvas where
+    // `clearRect` paints black, so cover the text block with the sheet's own white paper.
     const k = scale / PX;
-    canvas.getContext('2d')?.clearRect(hole.x * k, hole.y * k, hole.w * k, hole.h * k);
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(hole.x * k, hole.y * k, hole.w * k, hole.h * k);
+    }
     canvas.className = 'pg-furniture';
     canvas.style.cssText = `position:absolute;left:0;top:0;width:${f.pageW}px;height:${f.pageH}px;pointer-events:none`;
     kept.set(key, canvas);
