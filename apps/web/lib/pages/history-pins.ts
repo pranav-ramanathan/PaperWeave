@@ -1,8 +1,33 @@
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Mapping } from '@tiptap/pm/transform';
+import type { Rect } from './crops';
 import type { Pin } from './settle';
 
-export type DrawingPins = { pins: WeakMap<PMNode, Pin>; built: WeakSet<PMNode> };
+type CropPositions = ReadonlyMap<string, Rect | null>;
+
+export type DrawingPins = {
+  pins: WeakMap<PMNode, Pin>;
+  built: WeakSet<PMNode>;
+  crops?: CropPositions;
+};
+
+const cropKey = (r: Rect) => JSON.stringify([r.file, r.env, r.hash, r.n]);
+
+export function cropPositions(rects: readonly Rect[]): CropPositions {
+  const positions = new Map<string, Rect | null>();
+  for (const rect of rects) {
+    const key = cropKey(rect);
+    positions.set(key, positions.has(key) ? null : rect);
+  }
+  return positions;
+}
+
+/** The old anchor is safe only when the live crop of the same source fits in its old box. */
+export function restoredCrop(crops: CropPositions | undefined, rect: Rect) {
+  const old = crops?.get(cropKey(rect));
+  if (old && old.x === rect.x && old.w === rect.w && old.h === rect.h && old.fit === rect.fit)
+    return old;
+}
 
 export function keepUnchangedPins(
   { pins, built }: DrawingPins,
@@ -34,6 +59,7 @@ type Snapshot = {
   source: string;
   doc: PMNode;
   places: Map<number, { pin: Pin | undefined; built: boolean }>;
+  crops?: CropPositions;
 };
 
 export function historyPins() {
@@ -51,7 +77,7 @@ export function historyPins() {
       if (!hasPins) return;
       const i = recent.findIndex((entry) => entry.source === source);
       if (i >= 0) recent.splice(i, 1);
-      recent.unshift({ source, doc, places });
+      recent.unshift({ source, doc, places, crops: drawing.crops });
       if (recent.length > 3) recent.pop();
     },
     restore(source: string, doc: PMNode): DrawingPins | undefined {
@@ -64,7 +90,7 @@ export function historyPins() {
         if (place?.pin) pins.set(node, place.pin);
         if (place?.built) built.add(node);
       });
-      return { pins, built };
+      return { pins, built, crops: entry.crops };
     },
     clear() {
       recent.length = 0;

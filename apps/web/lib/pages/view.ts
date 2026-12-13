@@ -62,6 +62,7 @@ import {
 import { namedBySource } from './erase';
 import { FEATURES } from './features';
 import { nearOf, roughLines, watchFar } from './far';
+import { type DrawingPins, restoredCrop } from './history-pins';
 import {
   breakLines,
   breakText,
@@ -1959,6 +1960,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // for; they tell it when a size or a pin changes.
   const pins = new WeakMap<PMNode, Pin>();
   const built = new WeakSet<PMNode>();
+  let historyDrawing: DrawingPins | undefined;
   let lineBuild: string | null = null;
   const now = () => layoutKey.getState(view.state)!;
   /**
@@ -2016,8 +2018,12 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     pins,
     built,
     drawHistory(history) {
+      historyDrawing = history;
       ctx.pins = history?.pins ?? pins;
       ctx.built = history?.built ?? built;
+    },
+    historyCrop(node, rect) {
+      if (historyDrawing?.built.has(node)) return restoredCrop(historyDrawing.crops, rect);
     },
     setBuiltLines(build, proved) {
       const expired = lineBuild !== build && ctx.carried !== null;

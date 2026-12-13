@@ -1,11 +1,16 @@
 // Which raw blocks are hard blocks (hardview.ts, P31): the environments and printing commands the
 // build draws a rectangle for, not the paper's setup. And what a picture of one is called, and
 // when new LaTeX for it stands alone (G1-F16).
-import { schema } from '@paperweave/bridge';
-import { expect, test } from 'vitest';
+import { Bridge, schema } from '@paperweave/bridge';
+import { blockHash } from '@paperweave/latex';
+import { expect, test, vi } from 'vitest';
+import { Doc } from 'yjs';
+import type { Rect } from '../crops';
+import type { HardBuild } from '../hardfeed';
 import { regionsOf, theoremsOf, withoutTrailingComments } from '../regions';
+import { ARTICLE } from '../sheets';
 import { clip, labelOf, printedName, refName, spokenName } from './hard';
-import { envOf, isHard } from './hardview';
+import { createHard, envOf, isHard } from './hardview';
 
 const raw = (src: string) => schema.nodes.raw_block!.create({ src });
 
@@ -29,6 +34,83 @@ test('environments and printing commands are hard; the preamble and the end are 
   expect(
     isHard(schema.nodes.math_block!.create({ src: '\\begin{equation}x\\end{equation}' })),
   ).toBe(false);
+});
+
+test('a held verbatim crop is placed below the restored rows without changing its live rectangle', () => {
+  const element = () => ({ append() {}, remove() {}, dataset: {} });
+  vi.stubGlobal('document', { createElement: element, head: element() });
+  const shared = new Doc();
+  const text = shared.getText('source');
+  const source = '\\begin{verbatim}\nA literal line\n\\end{verbatim}';
+  text.insert(
+    0,
+    ['\\begin{document}', 'A restored paragraph.', source, '\\end{document}'].join('\n\n'),
+  );
+  const bridge = new Bridge(text, schema);
+  const doc = bridge.doc();
+  const node = Array.from({ length: doc.childCount }, (_, i) => doc.child(i)).find(isHard)!;
+  const rect: Rect = {
+    file: 'main.tex',
+    from: 40,
+    to: 88,
+    hash: blockHash(node.attrs.src),
+    env: 'verbatim',
+    n: 0,
+    page: 1,
+    x: 100,
+    y: 635,
+    w: 220,
+    h: 18,
+    fit: 'column',
+  };
+  const build: HardBuild = {
+    build: 'intermediate',
+    pdf: '',
+    log: '',
+    bbl: '',
+    files: '',
+    rects: [rect],
+    now: 'building',
+  };
+  const proven = { page: 1, x: 100, y: 660 };
+  let restoring = false;
+  const env = {
+    root: element() as unknown as HTMLElement,
+    nonce: '',
+    bridge,
+    editable: () => true,
+    feed: {
+      current: () => build,
+      subscribe: () => () => {},
+      poke() {},
+      stop() {},
+    },
+    historyCrop: () => (restoring ? proven : undefined),
+    path: 'main.tex',
+    doc: () => doc,
+    lineH: ARTICLE.lineH,
+    colW: ARTICLE.colW,
+    x0: ARTICLE.x,
+    rows: () => 3,
+    resize() {},
+    theorems: theoremsOf(),
+    frame: ARTICLE,
+  };
+  const hard = createHard(env);
+  try {
+    hard.begin(doc);
+    expect(hard.role(node)).toMatchObject({ kind: 'box', at: { y: 635 } });
+
+    restoring = true;
+    hard.begin(doc);
+    expect(hard.role(node)).toMatchObject({ kind: 'box', at: proven });
+    expect(build.rects[0]?.y).toBe(635);
+  } finally {
+    hard.destroy();
+    bridge.destroy();
+    shared.destroy();
+    vi.unstubAllGlobals();
+  }
 });
 
 // ---- what a picture is called, and when new LaTeX for it stands alone (G1-F16) -----------------

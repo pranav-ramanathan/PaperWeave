@@ -156,6 +156,7 @@ export type HardEnv = {
   say?(message: string): void;
   /** Where the pictures come from; null where there is no paper to ask (a test page). */
   feed: HardFeed | null;
+  historyCrop?(node: PMNode, rect: Rect): Pick<Rect, 'page' | 'x' | 'y'> | undefined;
   /** The file the view shows, as the build names it. */
   path: string;
   /** The document now. */
@@ -727,13 +728,18 @@ export function createHard(env: HardEnv): Hards {
     const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
     const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     const what = envOfNode(node);
+    const restored =
+      one && open?.node !== node && r.hash === hashOf(node)
+        ? env.historyCrop?.(node, r)
+        : undefined;
+    const at = restored ?? r;
     return {
       kind: 'box',
       height: height(node),
       preserveHeight: true,
       ...(span > 1 ? { span } : {}),
       ...(isFigure(what) || isTable(what) ? { float: true } : {}),
-      ...(one ? { at: { page: r.page, x: r.x, y: r.y } } : {}),
+      ...(one ? { at: { page: at.page, x: at.x, y: at.y } } : {}),
     };
   };
   /** Its name where the PDF's text is not to be had: its caption, or the title, or what it is. */
