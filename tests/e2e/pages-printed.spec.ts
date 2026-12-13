@@ -870,7 +870,9 @@ test('the public two-column paper shows and edits its lone split citation', asyn
   const changed = '\\citep[see][]{marlow2019}';
   await field.fill(changed);
   await savedSource(page, source);
+  await expect(field).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(page.locator(GALLEY), 'the editor regains focus after saving').toBeFocused();
   await savedSource(page, source.replace(command, changed));
 
   const next = await built(page, build);
@@ -883,6 +885,7 @@ test('the public two-column paper shows and edits its lone split citation', asyn
     'citation (see Marlow and Quist, 2019): marlow2019',
   );
   await checkRows(nextLabel, rebuilt.columns);
+  await expect(page.locator(GALLEY), 'the editor keeps focus after the build').toBeFocused();
   await page.keyboard.press('ControlOrMeta+z');
   await savedSource(page, source);
   const undone = await built(page, next);

@@ -1,11 +1,11 @@
 import { schema } from '@paperweave/bridge';
-import { EditorState, NodeSelection } from '@tiptap/pm/state';
+import { EditorState, NodeSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test, vi } from 'vitest';
 import { createAtoms, type AtomEnv } from './command';
 import { commandKind } from './rawcmd';
 
-test('opening a fitted URL leaves its field and the breaker the same room', async () => {
+test('a fitted URL keeps its room and closing it restores focus after a rebreak', async () => {
   const address = 'https://example.org';
   const src = '\\url{' + address + '}';
   const fit = 152;
@@ -67,6 +67,9 @@ test('opening a fitted URL leaves its field and the breaker the same room', asyn
     ]);
     const rewrite = vi.fn(() => ({ kind: 'test command' }));
     const run = vi.fn(async () => 'applied' as const);
+    const pos = 5;
+    let nodePosition: number | undefined = pos;
+    let replaceOnResize = false;
     const atoms = createAtoms(
       {
         root: new Element() as unknown as HTMLElement,
@@ -79,7 +82,9 @@ test('opening a fitted URL leaves its field and the breaker the same room', asyn
         run,
         source: (text) => text.length * 8.4,
         version: () => 0,
-        resize: () => {},
+        resize: () => {
+          if (replaceOnResize) nodePosition = undefined;
+        },
         colW: 312,
       },
       [commandKind(() => printed)],
@@ -92,15 +97,16 @@ test('opening a fitted URL leaves its field and the breaker the same room', asyn
         schema.text(' nearby notes are kept at'),
       ]),
     ]);
-    const pos = 5;
     const state = EditorState.create({ doc, selection: NodeSelection.create(doc, pos) });
+    const focus = vi.fn();
+    const dispatch = vi.fn<(tr: Transaction) => void>();
     const view = {
       state,
       nodeDOM: () => mark,
-      focus() {},
-      dispatch() {},
+      focus,
+      dispatch,
     } as unknown as EditorView;
-    const nodeView = atoms.sharedNodeViews.raw_inline(node, view, () => pos)!;
+    const nodeView = atoms.sharedNodeViews.raw_inline(node, view, () => nodePosition)!;
     const mark = nodeView.dom as unknown as Element;
     try {
       expect(mark.classList.contains('pw-c-box')).toBe(true);
@@ -129,6 +135,7 @@ test('opening a fitted URL leaves its field and the breaker the same room', asyn
       expect(parseFloat(field.style.width)).toBeCloseTo(before, 2);
       expect(atoms.sharedWidths.raw_inline(node)).toBeCloseTo(before, 2);
 
+      replaceOnResize = true;
       field.listeners.get('keydown')!({
         key: 'Enter',
         preventDefault() {},
@@ -140,6 +147,11 @@ test('opening a fitted URL leaves its field and the breaker the same room', asyn
       expect(parseFloat(mark.style.width)).toBeCloseTo(fit / fontSize, 3);
       expect(rewrite).toHaveBeenCalledWith({}, field.value);
       expect(run).toHaveBeenCalledOnce();
+      expect(nodePosition).toBeUndefined();
+      expect(focus).toHaveBeenCalledOnce();
+      const selection = dispatch.mock.lastCall?.[0].selection;
+      expect(selection?.empty).toBe(true);
+      expect(selection?.from).toBe(pos + node.nodeSize);
     } finally {
       atoms.destroy();
     }

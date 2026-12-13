@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 4;
+export const LOOK_VERSION = 5;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -176,7 +176,13 @@ export type PaperLook = {
     descent: number | null;
   };
   /** The body-sized, flush abstract's typography and column inset, proved in PDF points. */
-  abstract: { size: number; leading: number; inset: number } | null;
+  abstract: {
+    size: number;
+    leading: number;
+    inset: number;
+    /** The heading's type size and its baseline distance to the first body line. */
+    title?: { size: number; pitch: number };
+  } | null;
   leading: Measured;
   columns: ColumnBox[];
   columnSep: number;
@@ -456,7 +462,15 @@ function abstractOf(lines: Line[], columns: ColumnBox[], size: number, leading: 
   const inset = second.x0 - col.left;
   if (inset < size / 2 || prose.some((l) => Math.abs(l.x0 - second.x0) > AGREE)) return;
   if (Math.abs(col.right - Math.max(...prose.map((l) => l.x1)) - inset) > 2 * AGREE) return;
-  return { size, leading: r2((first.y - third.y) / 2), inset: r2(inset) };
+  return {
+    size,
+    leading: r2((first.y - third.y) / 2),
+    inset: r2(inset),
+    title: {
+      size: Number(title.key.slice(title.key.lastIndexOf('@') + 1)),
+      pitch: r2(title.y - first.y),
+    },
+  };
 }
 
 /** The columns full body lines sit in (`columnsIn`). */

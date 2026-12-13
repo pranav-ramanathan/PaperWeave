@@ -64,7 +64,7 @@
     { "name": "CMBX10", "type": "Type1", "chars": 8, "sizes": [10.91] }
   ],
   "ms": 0,
-  "v": 4,
+  "v": 5,
   "confidence": "high",
   "reasons": [],
   "usable": true,

@@ -192,7 +192,12 @@ export type PageStyles = {
   /** By level: 1 is `\section`. Levels 4 and 5 are `\paragraph` and `\subparagraph`. */
   heads: Record<1 | 2 | 3 | 4 | 5, HeadType>;
   caption: SmallType;
-  abstract: Omit<SmallType, 'from'> & { margin: number; indent: number; from: 'look' | 'default' };
+  abstract: Omit<SmallType, 'from'> & {
+    margin: number;
+    indent: number;
+    from: 'look' | 'default';
+    title?: { size: number; pitch: number };
+  };
   footnote: SmallType;
   /** The left indent of a list's text and its label's width, as the view lays lists out. */
   list: { indent: number; label: number };
@@ -296,6 +301,12 @@ export function stylesFromLook(file: StyleInput): PageStyles {
           margin: q(look.abstract.inset * PX),
           indent: 0,
           from: 'look',
+          ...(look.abstract.title && {
+            title: {
+              size: look.abstract.title.size * PX,
+              pitch: q(look.abstract.title.pitch * PX),
+            },
+          }),
         }
       : { ...smaller(small), margin: abstractMargin, indent: abstractMargin },
     footnote: smaller(foot),
@@ -311,6 +322,11 @@ export function stylesFromLook(file: StyleInput): PageStyles {
 // ---------------------------------------------------------------- CSS variables
 
 const px = (n: number) => `${n}px`;
+
+/** Place the title's baseline the PDF's pitch above the first abstract line, without reflow. */
+export const abstractTitleShift = (titleBaseline: number, firstBaseline: number, pitch: number) =>
+  q(firstBaseline - pitch - titleBaseline);
+
 const fontVars = (prefix: string, f: Face): Record<string, string> => ({
   [`${prefix}-font`]: f.family,
   [`${prefix}-weight`]: String(f.weight),
@@ -335,6 +351,7 @@ export function styleVariables(s: PageStyles): Record<string, string> {
     '--pg-abstract-line': px(s.abstract.lineH),
     '--pg-abstract-margin': px(s.abstract.margin),
     '--pg-abstract-indent': px(s.abstract.indent),
+    ...(s.abstract.title && { '--pg-abstract-title-size': px(s.abstract.title.size) }),
     '--pg-footnote-size': px(s.footnote.size),
     '--pg-footnote-line': px(s.footnote.lineH),
   };

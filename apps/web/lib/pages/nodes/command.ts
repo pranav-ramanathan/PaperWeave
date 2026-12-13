@@ -979,18 +979,20 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     private close(how: MiniExit) {
       const o = this.open;
       if (!o) return;
+      // Rebreaking can replace this node view without changing the document or its positions.
+      const pos = this.getPos();
+      const { doc } = this.view.state;
       env.held?.release(this);
       o.mini.destroy();
       this.open = null;
       if (current === this) current = null;
       this.show();
       this.size();
-      this.caretBeside(how);
+      this.caretBeside(how, this.view.state.doc === doc ? pos : undefined);
     }
 
     /** The caret beside the atom, on the side it was left by, and the keyboard back to the text. */
-    private caretBeside(how: MiniExit) {
-      const pos = this.getPos();
+    private caretBeside(how: MiniExit, pos = this.getPos()) {
       if (pos === undefined || this.view.isDestroyed) return;
       const { doc } = this.view.state;
       if (how === 'blur') return;
