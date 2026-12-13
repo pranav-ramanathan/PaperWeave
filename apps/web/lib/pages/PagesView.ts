@@ -709,6 +709,7 @@ export function PagesView({
         drawnIn.current = { look: shown, note: note.hidden ? null : note.textContent };
         tell.current();
         const m = (mounted.current = mountPages(root, said, {
+          projectId,
           frame: shown?.frame,
           styles: shown?.styles,
           headingLook: shown?.look.headings,
@@ -769,7 +770,7 @@ export function PagesView({
       gone = true;
       watch?.();
     };
-  }, [source, said, shown, feed]);
+  }, [source, said, shown, feed, projectId]);
 
   // The frame goes: the view on screen goes with it, and the page's bar (it may be in the toolbar).
   useEffect(

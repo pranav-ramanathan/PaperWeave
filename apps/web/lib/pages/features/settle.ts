@@ -25,7 +25,9 @@ import { blockHash } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import type { YTextEvent } from 'yjs';
 import { waitedTooLong } from '../../buildstatus';
+import { onFiles } from '../../paperfiles';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
 import type { Here, HereHeading } from '../carry';
 import {
@@ -37,6 +39,7 @@ import {
   whenToRead,
 } from '../covered';
 import type { FeatureEnv, PagesFeature } from '../feature';
+import { type DrawingPins, historyPins, keepUnchangedPins } from '../history-pins';
 import {
   lookNow,
   onLook,
@@ -61,6 +64,7 @@ import { target } from '../slices';
 
 declare module '../view' {
   interface PagesOptions {
+    projectId?: string;
     /**
      * Where the status is shown: a bar that stays on screen as the pages scroll, kept from one view
      * to the next (PagesView), so that a view drawn again does not say its status again. Without
@@ -123,7 +127,22 @@ export function headingProof(built: WeakSet<PMNode>) {
 export const settle: PagesFeature = {
   name: 'settle',
   mount(env) {
-    const { root } = env;
+    const { root, source } = env;
+    const history = historyPins();
+    const inHistory = () => source.undo.undoing || source.undo.redoing;
+    type Provisional = { doc: PMNode; drawing: DrawingPins };
+    let provisional: Provisional | null = null;
+    let release = false;
+    const draw = (next: Provisional | null = null) => {
+      release = false;
+      provisional = next;
+      env.drawHistory(next?.drawing);
+    };
+    const redraw = () => {
+      if (!provisional || release) return;
+      release = true;
+      env.relayout('settle');
+    };
     let status: Status | null = null;
     let settling: ReturnType<typeof settler<PMNode>> | null = null;
     const offs: (() => void)[] = [];
@@ -133,11 +152,44 @@ export const settle: PagesFeature = {
     /** What is drawn may have changed: look for hidden lines again (`seeAll`). */
     let touched = () => {};
     return {
+      layout: {
+        begin(doc, mapping) {
+          if (release) draw();
+          if (!mapping || provisional?.doc === doc) return;
+          const restored = inHistory() ? history.restore(source.ytext.toString(), doc) : undefined;
+          if (restored) draw({ doc, drawing: restored });
+          else if (provisional) {
+            if (keepUnchangedPins(provisional.drawing, provisional.doc, doc, mapping))
+              provisional.doc = doc;
+            else draw();
+          }
+        },
+      },
+      caughtUp: () => !provisional,
       // Once the editor has the file's text: the text it read first is not a change.
       start(view) {
         status = statusLine(env, view);
         const headings = headingProof(env.built);
         headings.heard(view.state.doc);
+        // A source edit can leave the projected document unchanged, for example in a comment.
+        let version = 0;
+        let applied: { build: string; doc: PMNode; version: number; proved: boolean } | null = null;
+        let remembered: string | null = null;
+        let invalidated: string | undefined;
+        const invalidate = () => {
+          history.clear();
+          applied = null;
+          invalidated = builds()?.latest?.id;
+          redraw();
+        };
+        const changed = ({ transaction }: YTextEvent) => {
+          version++;
+          if (!(transaction.local && (transaction.origin === env.bridge || inHistory())))
+            invalidate();
+        };
+        source.ytext.observe(changed);
+        offs.push(() => source.ytext.unobserve(changed));
+        if (env.opts.projectId) offs.push(onFiles(env.opts.projectId, invalidate));
         settling = settler<PMNode>({
           here: () => textBlocks(env.bridge, view.state.doc),
           headings: () => headingBlocks(env.bridge, view.state.doc),
@@ -176,7 +228,11 @@ export const settle: PagesFeature = {
             if (rects) env.relayout('rebreak', () => env.opts.feed?.landing?.land(build, rects));
             else env.relayout('settle');
           },
-          settledOn: (build) => {
+          settledOn: (build, map) => {
+            applied =
+              map === 'held'
+                ? null
+                : { build, doc: view.state.doc, version, proved: map === 'applied' };
             root.dataset.settled = build;
             later();
           },
@@ -192,6 +248,21 @@ export const settle: PagesFeature = {
         const look = () => {
           // The map can settle before the build pane confirms its text.
           if (headings.promote()) env.relayout('settle');
+          if (
+            applied &&
+            applied.build !== invalidated &&
+            applied.doc === view.state.doc &&
+            applied.version === version &&
+            applied.build === builds()?.latest?.id &&
+            applied.build === lookNow().build &&
+            pdfNow() === 'current'
+          ) {
+            if (applied.proved && remembered !== applied.build) {
+              history.remember(source.ytext.toString(), applied.doc, env);
+              remembered = applied.build;
+            }
+            redraw();
+          }
           const last = builds()?.lastGood;
           const newest = last?.status === 'succeeded' && last.hasPdf ? last.id : '';
           if (root.dataset.newest !== newest) root.dataset.newest = newest;

@@ -23,6 +23,7 @@ import { readZip, writeZip } from '../../packages/server/src/archive';
 import { blobStore } from '../../packages/server/src/blobs';
 import { connect } from '../../packages/server/src/db';
 import {
+  atRest,
   clickAfter,
   ORIGIN,
   PAGES_SAID,
@@ -30,6 +31,7 @@ import {
   person,
   pointAfter,
   run,
+  savedBytes,
   signIn,
   typingSaved,
 } from './helpers';
@@ -371,6 +373,82 @@ test('type, build, settle: pinned lines are the PDF lines; the caret stays; a pa
   console.log(
     `pages settle, next build: ${JSON.stringify({ pinned: paras.filter((p) => p.pinned).length, linesCompared: compared1, ms: s1.ms })}`,
   );
+});
+
+test('undo restores proved line positions while the next line map is pending', async ({
+  browser,
+}) => {
+  test.setTimeout(480_000);
+  const { page, email } = await person(browser, 'pages-undo-positions');
+  await gateLines(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const source = article();
+  await openPaper(page, 'Undo positions', source);
+  const original = await nextBuild(page, null);
+  await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
+  await settleOn(page, original);
+  await atRest(page);
+
+  const paragraph = page.locator(`${GALLEY} p`).filter({ hasText: 'Quince.' });
+  const positions = () =>
+    paragraph.evaluate((block) => {
+      const top = block.closest('.pg-galley')!.getBoundingClientRect().top;
+      return [...block.querySelectorAll('[data-line]')].map(
+        (line) => line.getBoundingClientRect().top - top,
+      );
+    });
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  const originalPositions = await positions();
+  expect(originalPositions.length).toBeGreaterThan(1);
+
+  await clickAfter(page, GALLEY, 'Quince.');
+  const added = ' A second measurement shows the same pattern across several separate samples.';
+  await page.keyboard.insertText(added);
+  await expect(paragraph).toContainText('separate samples.');
+  await typingSaved(page);
+  const edited = await nextBuild(page, original);
+  await settleOn(page, edited);
+  await atRest(page);
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  const editedPositions = await positions();
+  expect(editedPositions).not.toEqual(originalPositions);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(paragraph).not.toContainText('separate samples.');
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  expect(await positions()).toEqual(originalPositions);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', edited);
+  await savedBytes(
+    page,
+    source,
+    async () => {
+      const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+      expect(res.status()).toBe(200);
+      const { entries } = await readZip(new Uint8Array(await res.body()));
+      return Buffer.from(entries.find((entry) => entry.path === 'main.tex')!.bytes).toString();
+    },
+    { within: 15_000, message: 'undo restores the original source' },
+  );
+
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(paragraph).toContainText('separate samples.');
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  expect(await positions()).toEqual(editedPositions);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(paragraph).not.toContainText('separate samples.');
+  const later = page.locator(`${GALLEY} p`).filter({ hasText: 'Plum.' });
+  await later.scrollIntoViewIfNeeded();
+  await clickAfter(page, GALLEY, 'Plum.');
+  await page.keyboard.insertText(' The follow-up is in another paragraph.');
+  await expect(later).toContainText('The follow-up is in another paragraph.');
+  await expect(later).not.toHaveAttribute('data-pinned', '');
+  await paragraph.scrollIntoViewIfNeeded();
+  await expect(paragraph).toHaveAttribute('data-pinned', '');
+  expect(await positions()).toEqual(originalPositions);
+  await expect(page.locator(ROOT)).toHaveAttribute('data-settled', edited);
 });
 
 test('reduced motion: settling changes the lines and animates nothing', async ({ browser }) => {

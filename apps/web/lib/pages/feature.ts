@@ -29,6 +29,7 @@ import type { Plugin, Transaction } from '@tiptap/pm/state';
 import type { Mapping } from '@tiptap/pm/transform';
 import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
 import type { AtomSaid } from './erase';
+import type { DrawingPins } from './history-pins';
 import type { KeyLayout } from './keys';
 import type { Line } from './lines';
 import type { CitationBlock } from './printed';
@@ -74,6 +75,8 @@ export type FeatureEnv = {
    * packages/layout/src/settled.ts).
    */
   built: WeakSet<PMNode>;
+  /** Use previously proved positions to draw a restored document while its build catches up. */
+  drawHistory(pins?: DrawingPins): void;
   /** Record the lines proved by this build. True when carried counts in the layout expired. */
   setBuiltLines(build: string, proved: readonly Proved<PMNode>[]): boolean;
   /** The layout as it is now, by blocks and rows (keys.ts says what each answers). */

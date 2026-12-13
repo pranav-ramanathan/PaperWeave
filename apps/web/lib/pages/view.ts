@@ -2015,6 +2015,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     lastKey: () => lastKey,
     pins,
     built,
+    drawHistory(history) {
+      ctx.pins = history?.pins ?? pins;
+      ctx.built = history?.built ?? built;
+    },
     setBuiltLines(build, proved) {
       const expired = lineBuild !== build && ctx.carried !== null;
       if (lineBuild !== build) {

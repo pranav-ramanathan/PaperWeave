@@ -227,8 +227,8 @@ export type SettleHost<T> = {
     proved: readonly Proved<T>[],
     headings?: Set<T>,
   ): boolean | void;
-  /** The page is settled on this build now (whether or not anything changed). */
-  settledOn?(build: string): void;
+  /** The build settled, and how much of its map the view could use. */
+  settledOn?(build: string, map: 'applied' | 'held' | 'missing'): void;
 };
 
 /** How the settler meets the world: the network and the clock, given so tests can drive them. */
@@ -411,7 +411,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     if (changes.size || told || rects) host.apply(changes, build, rects);
     settled = build;
     proved = proves;
-    host.settledOn?.(build);
+    host.settledOn?.(build, !m ? 'missing' : held ? 'held' : 'applied');
     // The held block's pin can change once it is left alone, or the caret leaves it.
     if (held) cancelHold = retrySettle(answer, HOLD_MS / 2);
   };
