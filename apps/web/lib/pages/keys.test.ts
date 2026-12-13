@@ -83,10 +83,12 @@ const L: KeyLayout = {
 };
 
 /** A stand-in for the editor: its state, and where a place is drawn. */
-function viewAt(anchor: number, head = anchor, node = false) {
+function viewAt(anchor: number, head = anchor, node = false, source = doc) {
   let state = EditorState.create({
-    doc,
-    selection: node ? NodeSelection.create(doc, anchor) : TextSelection.create(doc, anchor, head),
+    doc: source,
+    selection: node
+      ? NodeSelection.create(source, anchor)
+      : TextSelection.create(source, anchor, head),
   });
   const view = {
     get state() {
@@ -347,6 +349,35 @@ test('Home and End go to the ends of the line as shown; End stops before the spa
   expect(sel(last)).toEqual({ anchor: P0 + 29, head: P0 + 29 });
   // A box selected: the browser's.
   expect(keys.down(viewAt(BOX, BOX, true), key('Home'))).toBe(false);
+});
+
+test('End on a row that ends inside a citation moves past the whole atom', () => {
+  const before = 'See also ';
+  const after = ', for details.';
+  const cite = schema.node('cite', { src: '\\cite{work}' });
+  const paragraph = schema.node('paragraph', null, [schema.text(before), cite, schema.text(after)]);
+  const source = schema.node('doc', null, [paragraph]);
+  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+  const lines: Line[] = [
+    { ...LINES[0], from: 0, to: before.length, trail: 0, citation },
+    { ...LINES[0], from: before.length, to: paragraph.content.size, trail: 0 },
+  ];
+  const keys = pagesKeys({
+    ...L,
+    count: () => 1,
+    rows: () => lines.length,
+    rowAt: (pos) => ({ b: 0, row: pos < P0 + before.length ? 0 : 1 }),
+    line: (_, row) => ({ pos: P0, li: row, lines }),
+    block: () => ({ start: 0, node: paragraph }),
+  });
+  const view = viewAt(P0 + 3, P0 + 3, false, source);
+  expect(keys.down(view, key('End'))).toBe(true);
+  const end = P0 + before.length + cite.nodeSize;
+  expect(sel(view)).toEqual({ anchor: end, head: end });
+  view.dispatch(view.state.tr.insertText('!'));
+  const updated = view.state.doc.firstChild!;
+  expect(updated.child(1)).toBe(cite);
+  expect(updated.child(2).text).toBe('!' + after);
 });
 
 test('Mod+Home and Mod+End go to the ends of the text, with Shift they select', () => {

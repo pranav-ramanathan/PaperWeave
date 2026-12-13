@@ -329,6 +329,8 @@ export const oneCommand = (next: string) =>
 
 type OpenState = {
   mini: Mini;
+  /** Room reserved by a fitted command in the sheet's running text. */
+  room?: number;
   /** The command as it was when opened: what the edit must find. */
   base: string;
   note: HTMLElement;
@@ -575,12 +577,10 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
 
     widthWhileOpen(draft: string) {
       const tail = this.citationTail;
-      return tail
-        ? Math.min(
-            fieldWidth(draft),
-            layoutFor(this.node).size * measure(tail.tail, marksOf(this.node)),
-          )
-        : fieldWidth(draft);
+      const room = tail
+        ? layoutFor(this.node).size * measure(tail.tail, marksOf(this.node))
+        : this.open?.room;
+      return Math.min(fieldWidth(draft), room ?? Infinity);
     }
 
     private drawn(shown: Shown, marks: readonly string[]) {
@@ -816,8 +816,17 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       note.setAttribute('role', 'status');
       note.hidden = true;
       const place = env.bridge.atomCommand(this.view.state, pos, base);
+      // The sheet holds its line ends while the field is open. Keep a fitted monospace
+      // command in its printed room so a longer LaTeX spelling can scroll inside it.
+      const fitted =
+        this.dom.classList.contains('pw-c-box') &&
+        this.dom.classList.contains('pw-c-mono') &&
+        !env.root.hasAttribute('data-reading')
+          ? parseFloat(getComputedStyle(this.dom).width)
+          : 0;
       this.open = {
         mini,
+        room: fitted >= FIELD_MIN ? fitted : undefined,
         base,
         note,
         problem: null,

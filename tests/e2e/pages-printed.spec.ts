@@ -803,7 +803,22 @@ test('the public two-column paper shows and edits its lone split citation', asyn
   const firstRow = await pointIn(page, 'The measurements in this paper', 'The measurements'.length);
   await page.mouse.click(firstRow.x, firstRow.y);
   await page.keyboard.press('End');
-  expect((await frameOf(page)).caret?.before).toMatch(/and Quist, 2019\)$/);
+  await expect(page.locator(GALLEY)).toBeFocused();
+  // Chromium returns no client rect for the collapsed range between the citation and the comma.
+  const beforeCaret = await cite.evaluate((citation) => {
+    const selection = getSelection();
+    if (!selection?.isCollapsed || !selection.rangeCount) return null;
+    const at = selection.getRangeAt(0);
+    const block = citation.closest('.pg-galley > *');
+    if (!block?.contains(at.startContainer)) return null;
+    const before = document.createRange();
+    before.selectNodeContents(block);
+    before.setEnd(at.startContainer, at.startOffset);
+    return before.toString();
+  });
+  expect(beforeCaret, 'End places the caret after the citation tail').toMatch(/and Quist, 2019\)$/);
+  await page.keyboard.press('Shift+ArrowRight');
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe(',');
 
   const field = page.getByRole('textbox', { name: 'LaTeX of citation' });
   await head.click();
@@ -883,25 +898,36 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
   const build = await built(page);
   await madeOf(page, build);
   await landed(page, build);
+  const source = sourceOf(FIXTURE);
+  const start = 'A paragraph to type into sits here';
+  const quist = '(Quist, 2021)';
   // The citation can appear in two pieces at rest and as a single atom while it reflows.
-  const cite = page.locator(`${CITES}[aria-label="citation (Quist, 2021): quist2021"]`);
+  const cite = page.locator(`${CITES}[aria-label="citation ${quist}: quist2021"]`);
   const marlow = '(Marlow and Quist, 2019)';
   const addedCitation = page
-    .locator(`${GALLEY} > p`, { hasText: 'A paragraph to type into sits here' })
+    .locator(`${GALLEY} > p`, { hasText: start })
     .locator('.pw-cite', { hasText: 'Marlow and Quist, 2019' });
-  const printed = async (when: string) => {
+  const printed = async (when: string, editedSource: string) => {
     await expect(cite, when).toHaveCount(1);
     await expect(cite, when).toHaveClass(/\bpw-c-build\b/);
     await expect(cite, when).not.toHaveCSS('color', MUTED);
-    const rows = blockOf(await rowsOf(page), 'A paragraph to type into sits here');
-    expect(squash(rows.map((row) => row.text).join('')), when).toContain(squash('(Quist, 2021)'));
+    const blocks = new Map<number, string>();
+    for (const row of await rowsOf(page))
+      blocks.set(row.block, (blocks.get(row.block) ?? '') + squash(row.text));
+    const drawn = [...blocks.values()].filter((text) => text.startsWith(squash(start)));
+    const paragraph = editedSource.split('\n\n').find((text) => text.startsWith(start));
+    expect(paragraph, 'the expected source has the citation paragraph').toBeDefined();
+    const expected = paragraph!
+      .replace('\\cite{quist2021}', quist)
+      .replace('\\citep{marlow2019}', marlow);
+    expect(drawn, `${when}: the complete citation paragraph is drawn`).toEqual([squash(expected)]);
   };
-  await printed('at rest');
+  await printed('at rest', source);
 
   // Words typed right before it, its builds held back: it stays printed while typed next to.
   const release = await holdAfter(page, build);
   const anchor = 'after a citation';
-  const first = insertAfter(sourceOf(FIXTURE), anchor, ' here');
+  const first = insertAfter(source, anchor, ' here');
   const added = ' a second \\citep{marlow2019} and';
   const last = insertAfter(first, ' and before', added);
   let intermediate: string;
@@ -910,7 +936,7 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
     await savedSource(page, first);
     intermediate = await built(page, build);
     await atRest(page, { held: true });
-    await printed('typed next to');
+    await printed('typed next to', first);
     // And a citation typed whole is drawn as the build would print it, not as its key.
     await typeAt(page, 'before the end', 'before'.length, added);
     await expect(addedCitation).toHaveText(marlow);
@@ -921,7 +947,7 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
   const next = await built(page, intermediate);
   const rebuilt = await madeOf(page, next);
   await landed(page, next);
-  await printed('built again');
+  await printed('built again', last);
   await expect(addedCitation).toHaveText(marlow);
   const pdf = squash(rebuilt.text.replace(/(?<=\p{L})-\s+(?=\p{L})/gu, ''));
   expect(pdf, 'the rebuilt PDF prints the inserted citation in its paragraph').toContain(
