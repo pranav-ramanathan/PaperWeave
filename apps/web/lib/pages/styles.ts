@@ -331,7 +331,9 @@ const fontVars = (prefix: string, f: Face): Record<string, string> => ({
   [`${prefix}-font`]: f.family,
   [`${prefix}-weight`]: String(f.weight),
   [`${prefix}-style`]: f.style,
-  [`${prefix}-variant`]: f.smallCaps ? 'small-caps' : 'normal',
+  // Dedicated small-caps families (`LM_CAPS`) already draw lowercase as small capitals and carry
+  // no `smcp` feature, so `small-caps` would make both CSS and canvas synthesize over them.
+  [`${prefix}-variant`]: f.smallCaps && !f.family.startsWith(LM_CAPS) ? 'small-caps' : 'normal',
 });
 
 /** The variables the style sheet reads (pages-view.css), by name. */
