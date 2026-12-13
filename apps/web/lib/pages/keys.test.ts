@@ -357,7 +357,7 @@ test('End on a row that ends inside a citation moves past the whole atom', () =>
   const cite = schema.node('cite', { src: '\\cite{work}' });
   const paragraph = schema.node('paragraph', null, [schema.text(before), cite, schema.text(after)]);
   const source = schema.node('doc', null, [paragraph]);
-  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)', tailWidth: 20 };
   const lines: Line[] = [
     { ...LINES[0], from: 0, to: before.length, trail: 0, citation },
     { ...LINES[0], from: before.length, to: paragraph.content.size, trail: 0 },

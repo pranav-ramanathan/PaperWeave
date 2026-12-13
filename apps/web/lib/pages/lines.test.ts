@@ -559,7 +559,7 @@ test('each line starts with at most one column offset', () => {
 });
 
 test('a citation continuation puts its visible head before the break and one atom after it', () => {
-  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)', tailWidth: 20 };
   const rest = { trail: 0, hyphen: false, space: 0, natural: 25 };
   const decos = lineDecorations(
     20,
