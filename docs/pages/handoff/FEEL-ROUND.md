@@ -75,9 +75,10 @@ strict verification candidate on the #598 product is `origin/pages/strict-join-c
 
 **What to do first**
 
-1. **Fix the split-citation undo failure blocking #599.** The citation field lost focus after
-   the rebuild. Investigate the failure at `pages-printed.spec.ts:887` before moving the PR
-   to the abstract-heading follow-up. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
+1. **Fix the split-citation undo failure blocking #599.** Undo failed to restore the source at
+   `pages-printed.spec.ts:887`. Enter had closed the field as designed, and the root page was
+   active when the failure was recorded. Resolve it before moving the PR to the abstract-heading
+   follow-up. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
    [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
 2. **Track the owner's Mac trial.** Visual acceptance is still open. The #580 overlap
    notice and the screenshot request were sent at the earlier checkpoint.

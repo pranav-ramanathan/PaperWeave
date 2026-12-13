@@ -58,9 +58,10 @@ Both runs completed 14 builds. The first 13 build inputs matched byte for byte. 
 undo ended at different source, so the total score changes cannot be attributed entirely
 to abstract typography.
 
-The required split-citation undo test failed at `pages-printed.spec.ts:887` after the rebuild,
-when the citation field had lost focus. Optional `pages-perf` also failed. Resolve the citation
-failure first. [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
+The required split-citation test failed at `pages-printed.spec.ts:887` because undo after the
+rebuild did not restore the source. Enter had closed the field as designed, and the root page
+was active when the failure was recorded. Optional `pages-perf` also failed. Resolve the
+citation failure first. [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
 
 `origin/pages/abstract-title-position` at `cb73ef33` sets the proved heading's size and baseline
 gap from the first abstract line. All 820 unit tests passed. Verify the heading in the browser
@@ -127,9 +128,11 @@ Article, two columns, the owner paper, and Parts completed live measurements on 
 score row. Nine recorder tests passed.
 [Measured candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/8968d836)
 
-A regression on `8968d836` confirmed that criterion 10 could miss movement after Backspace
-rejoined a paragraph while the caret was hidden. The fix at `origin/pages/strict-join-checked`
-(`2990351b`) passed 169 unit tests. [Strict candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/2990351b)
+On `8968d836`, criterion 10 falsely counted 119 movements after Backspace rejoined a
+paragraph while the caret was hidden. All 135 recorded rows were unchanged. The scorer had
+kept using the split paragraph's block indices after the join. The regression checks that a
+real downstream move still counts. The fix at `origin/pages/strict-join-checked` (`2990351b`)
+passed 169 unit tests. [Strict candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/2990351b)
 
 1. Use `e957cfc8` as the main product for this comparison. Run article, two columns, the
    owner paper, and Parts on the exact strict candidate. Keep the fixture,
