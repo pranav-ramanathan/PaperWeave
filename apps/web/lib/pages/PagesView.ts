@@ -14,6 +14,7 @@ import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
 import { PART_CLASS } from './nodes/footnote';
+import { printedNumberSuffix } from './nodes/heading';
 import { type ClassFile, classLook, sameAsClass, watchClass } from './classlooks';
 import { frameFromLook, type Frame } from './sheets';
 import {
@@ -139,7 +140,6 @@ const STATISTICS = new Set([
   'n',
   'found',
   'shareOfChars',
-  'numberSample',
   'aboveAgree',
   'above',
   'below',
@@ -161,7 +161,10 @@ const STATISTICS = new Set([
  * space moved by half a point.
  */
 const setupOf = (look: ServedLook) =>
-  JSON.stringify(look, (key, value) => (STATISTICS.has(key) ? undefined : value));
+  JSON.stringify(look, (key, value) => {
+    if (key === 'numberSample') return printedNumberSuffix(value) || undefined;
+    return STATISTICS.has(key) ? undefined : value;
+  });
 
 /** A look made into a frame and styles, with the note when it is poor. */
 function from(look: ServedLook): Learned {
@@ -606,6 +609,7 @@ export function PagesView({
         const m = (mounted.current = mountPages(root, said, {
           frame: shown?.frame,
           styles: shown?.styles,
+          headingLook: shown?.look.headings,
           label: now.current.label,
           editable: now.current.editable,
           nonce: pageNonce(),

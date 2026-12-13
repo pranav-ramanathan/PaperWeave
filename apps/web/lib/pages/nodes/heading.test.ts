@@ -106,6 +106,42 @@ describe('the number of each heading after a build', () => {
   });
 });
 
+describe('a period printed after the number', () => {
+  // The section and subsection samples from the recorded lind-jepa look.
+  const printed = {
+    section: { numberSample: ['1.', '2.', '3.'] },
+    subsection: { numberSample: ['4.1.', '4.2.', '6.1.'] },
+  };
+
+  it('follows the live count including inserted and starred headings', () => {
+    const updated = FIXTURE.replace(
+      '\\section{Method}',
+      '\\section*{Background}\n\n\\section{Inserted}\n\n\\section{Method}',
+    );
+    const h = headingNumbers(count(updated), null, printed);
+    expect(h.map((x) => x.number)).toEqual(['1.', null, '2.', '3.', '3.1.', '4.']);
+  });
+
+  it('uses the same printed style with build labels and preserves a period already present', () => {
+    const built = { labels: { 'sec:intro': { number: '7' }, 'sec:method': { number: '8.' } } };
+    const h = headingNumbers(count(FIXTURE), built, printed);
+    expect(h.map((x) => [x.number, x.from])).toEqual([
+      ['7.', 'build'],
+      ['8.', 'build'],
+      ['2.1.', 'count'],
+      ['3.', 'count'],
+    ]);
+  });
+
+  it('requires consistent evidence for each command', () => {
+    const h = headingNumbers(count(FIXTURE), null, {
+      section: { numberSample: ['1.', '2'] },
+      subsection: { numberSample: [] },
+    });
+    expect(h.map((x) => x.number)).toEqual(['1', '2', '2.1', '3']);
+  });
+});
+
 describe('which text the build belongs to', () => {
   it('structure is the same until a heading is added, removed, starred or moved a level', () => {
     const base = structureOf(count(FIXTURE));

@@ -20,11 +20,19 @@ import {
   type Built,
   GAP_EM,
   type HeadingNumber,
+  type HeadingSamples,
   headingNumbers,
   structureOf,
 } from '../nodes/heading';
 import { countedOf } from '../counted';
 import type { Numbered } from '../numbers';
+
+declare module '../view' {
+  interface PagesOptions {
+    /** Number samples from the look used to draw this page. */
+    headingLook?: HeadingSamples;
+  }
+}
 
 /**
  * The sectioning each set of the build's numbers arrived to, per text: kept past the view that
@@ -74,7 +82,7 @@ export const headings: PagesFeature = {
     };
     const count = () => {
       numbered = countedOf(ytext, FILE, numbers().labels);
-      list = headingNumbers(numbered, fromBuild());
+      list = headingNumbers(numbered, fromBuild(), env.opts.headingLook);
     };
 
     // The number of each heading node of the document, as laid out.
