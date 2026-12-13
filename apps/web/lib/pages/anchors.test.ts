@@ -7,6 +7,7 @@ import { expect, test } from 'vitest';
 import {
   anchorOf,
   indentedInPdf,
+  listPrefixOf,
   NO_TEXT,
   pxOf,
   type Settled,
@@ -17,7 +18,7 @@ import {
 } from './anchors';
 import type { Pin } from './settle';
 import { ARTICLE, type Frame, q } from './sheets';
-import { target } from './slices';
+import { jumpAt, place, rowBox, target } from './slices';
 
 test('a point is the sheet’s own scale: the page’s width in points is the sheet’s in pixels', () => {
   expect(pxOf(595.28)).toBeCloseTo(ARTICLE.pageW, 9);
@@ -213,6 +214,102 @@ test('a list item the build could not prove goes under the item before it; its l
   expect(settledOf(list, first, { pins, built: new WeakSet([a, b]) }, set)).toEqual({
     changed: false,
   });
+});
+
+test('an edit to the first item in the right column keeps the built left items while the rest flows', () => {
+  const f: Frame = { ...ARTICLE, cols: 2, colW: 240, colGap: 18, colH: 100, lineH: 10 };
+  const set = { f, text: true, baseline: 14, inset: 25 };
+  const rules = { leading: f.lineH, club: 150, widow: 150 };
+  const item = (text: string) => schema.nodes.list_item!.create(null, schema.text(text));
+  const list = (items: PMNode[]) => schema.nodes.list!.create(null, items);
+  const [a, b, c, d, edited] = ['First.', 'Second.', 'Third.', 'Fourth.', 'Third, changed.'].map(
+    item,
+  );
+  const builtList = list([a, b, c, d]);
+  const pin = (slice: number, tops: number[]): Pin => ({
+    build: 'b',
+    ends: [],
+    lines: tops.map((top) => ({
+      page: 1,
+      x: (target(slice, f).x + 20) / pxOf(1),
+      y: (f.y + set.baseline + top) / pxOf(1),
+      width: 220 / pxOf(1),
+    })),
+  });
+  const pins = new WeakMap<PMNode, Pin>([
+    [a, pin(0, [50])],
+    [b, pin(0, [70, 90])],
+    [c, pin(1, [10])],
+    [d, pin(1, [50])],
+  ]);
+  const partsOf = (items: PMNode[]) =>
+    items.map((node) => ({
+      node,
+      lines: node === b || node === edited ? [{}, {}] : [{}],
+      pinned: pins.has(node),
+    }));
+  const settled = settledOf(builtList, partsOf([a, b, c, d]), { pins, built: new WeakSet() }, set);
+  const lead = { id: 'lead', kind: 'text', lines: 1, at: [{ slice: 0, top: 10 }] } satisfies Block;
+  const unit = { id: 'list', kind: 'text', lines: 5 } satisfies Block;
+  const [, initial] = place([lead, { ...unit, at: settled.at }], rules, f).blocks;
+  const previous = { node: builtList, settled };
+  expect(initial.splits.map(({ row, slice }) => [row, slice])).toEqual([[3, 1]]);
+
+  const changed = list([a, b, edited, d]);
+  const parts = partsOf([a, b, edited, d]);
+  const state = { pins, built: new WeakSet<PMNode>() };
+  const memo = new WeakMap();
+  const live = settledFor(memo, changed, parts, state, set);
+  const prefix = listPrefixOf(changed, parts, live, previous, initial, edited, pins, set)!;
+  expect(prefix.at).toEqual(settled.at!.slice(0, 3));
+  expect(prefix.items).toEqual([
+    { shift: -5, width: 220 },
+    { shift: -5, width: 220 },
+  ]);
+  const [, held] = place(
+    [lead, { ...unit, lines: 6, atPrefix: prefix.at, changed: true }],
+    rules,
+    f,
+  ).blocks;
+  expect(held.splits.map(({ row, slice }) => [row, slice])).toEqual([[3, 1]]);
+  expect(held.shown!.slice(0, 3)).toEqual(initial.shown!.slice(0, 3));
+  expect(rowBox(held, 3, f.lineH, f).y).toBe(f.y);
+  expect(jumpAt(held, 4)).toBeNull();
+  expect(jumpAt(held, 5)).toBeNull();
+  const provisional = { node: changed, settled: { prefix, changed: true } };
+  expect(listPrefixOf(changed, parts, live, provisional, held, undefined, pins, set)).toEqual(
+    prefix,
+  );
+
+  // The new map recognizes the edited item but still cannot pin its lines. The following
+  // item's anchor takes effect as soon as the map arrives, even if the edited item stays unpinned.
+  state.built.add(edited);
+  const fresh = settledFor(memo, changed, parts, state, set);
+  expect(fresh.changed).toBe(false);
+  expect(fresh.at!.slice(3)).toEqual([null, null, { slice: 1, top: 50 }]);
+  expect(
+    listPrefixOf(changed, parts, fresh, provisional, held, undefined, pins, set),
+  ).toBeUndefined();
+  const [, landed] = place([lead, { ...unit, lines: 6, at: fresh.at }], rules, f).blocks;
+  expect(landed.splits.map(({ row, slice }) => [row, slice])).toEqual([[3, 1]]);
+  expect(landed.shown!.slice(0, 3)).toEqual(held.shown!.slice(0, 3));
+  expect(rowBox(landed, 3, f.lineH, f)).toMatchObject({ slice: 1, y: f.y });
+  expect(rowBox(landed, 4, f.lineH, f)).toMatchObject({ slice: 1, y: f.y + 10 });
+  expect(rowBox(held, 5, f.lineH, f).y).toBe(f.y + 20);
+  expect(rowBox(landed, 5, f.lineH, f)).toMatchObject({ slice: 1, y: f.y + 50 });
+
+  const from = (items: PMNode[], target: PMNode, was = initial, currentSet = set) =>
+    listPrefixOf(list(items), partsOf(items), live, previous, was, target, pins, currentSet);
+  expect(from([edited, b, c, d], edited)).toBeUndefined();
+  expect(from([a, b, c, edited], edited)).toBeUndefined();
+  expect(from([a, b, edited], edited)).toBeUndefined();
+  expect(from([b, a, edited, d], edited)).toBeUndefined();
+  expect(
+    from([a, b, edited, d], edited, { ...initial, splits: [{ row: 2, slice: 1, jump: 0 }] }),
+  ).toBeUndefined();
+  expect(from([a, b, edited, d], edited, initial, { ...set, baseline: 15 })).toBeUndefined();
+  pins.set(b, pin(0, [72, 90]));
+  expect(from([a, b, edited, d], edited)).toBeUndefined();
 });
 
 test('settledFor: the same answer object while what it reads is the same, a new one when not', () => {

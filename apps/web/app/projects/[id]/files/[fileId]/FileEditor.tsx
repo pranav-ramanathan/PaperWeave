@@ -1998,7 +1998,7 @@ export default function FileEditor(props: {
         let anchor = visual.toSource(a, a === b ? -1 : 1);
         let head = visual.toSource(b, -1);
         // In Pages the caret is the page's own, already as places in the text.
-        const there = from === undefined ? pagesHandle.current.read() : null;
+        const there = from === undefined ? pagesHandle.current.read('source') : null;
         if (there) ({ anchor, head } = there);
         const end = view.state.doc.length;
         [anchor, head] = [Math.min(anchor, end), Math.min(head, end)];

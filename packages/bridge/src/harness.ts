@@ -22,7 +22,11 @@ export const fixtures = Object.fromEntries(
 export function replica(
   text: string,
   from?: Y.Doc,
-  opts: { transparent?: ReadonlySet<string>; ligatures?: boolean } = {},
+  opts: {
+    transparent?: ReadonlySet<string>;
+    ligatures?: boolean;
+    preserveSplitSeparator?: boolean;
+  } = {},
 ) {
   const ydoc = new Y.Doc();
   if (from) Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(from));

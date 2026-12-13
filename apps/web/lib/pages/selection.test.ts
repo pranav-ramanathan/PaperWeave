@@ -1,6 +1,7 @@
 // After an undo or a redo the caret is at what the step changed, the text has the keyboard and the
 // change is brought into view (selection.ts, `showChange`; the feel check's edit 10). The view is a
 // stand-in that records what it was asked to do.
+import { EditorState as SourceState } from '@codemirror/state';
 import { Bridge, schema, wholeSpans } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
@@ -15,7 +16,7 @@ import { expect, onTestFinished, test } from 'vitest';
 import * as Y from 'yjs';
 import { eraseKey, namedBySource } from './erase';
 import { paperText, runHere } from './paper';
-import { showChange } from './selection';
+import { selectionPlace, showChange } from './selection';
 
 const stepOver = () => new Promise<void>((done) => queueMicrotask(done));
 
@@ -157,6 +158,43 @@ test('redo of the first display deletion leaves the second safe from one Delete'
   expect(said.at(-1)).toBe(`Block ${second} selected; Delete again to delete it.`);
 });
 
+test('redo in a display-only document leaves a caret before the next display', async () => {
+  const first = '\\[p=3\\]';
+  const second = '\\[q=7\\]';
+  const original = latex(`${first}\n\n${second}`);
+  const deleted = latex(`\n${second}`);
+  const h = singleFile(original);
+  const said: string[] = [];
+  const pressDelete = () =>
+    expect(
+      eraseKey(h.editor, { key: 'Delete', preventDefault() {} } as KeyboardEvent, {
+        editable: () => true,
+        atom: (node) => ({ name: namedBySource(node) }),
+        say: (message) => said.push(message),
+      }),
+    ).toBe(true);
+
+  h.nodeAt(h.view.state.doc.firstChild!.nodeSize);
+  expect((h.view.state.selection as NodeSelection).node.attrs.src).toBe(first);
+  pressDelete();
+  expect(h.ytext.toString()).toBe(deleted);
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(original);
+  expect((h.view.state.selection as NodeSelection).node.attrs.src).toBe(first);
+
+  h.history.redo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(deleted);
+  const at = h.view.state.selection;
+  expect.soft(at).toBeInstanceOf(TextSelection);
+  expect.soft(at.$head.depth).toBe(1);
+  pressDelete();
+  expect(h.ytext.toString()).toBe(deleted);
+  expect((h.view.state.selection as NodeSelection).node.attrs.src).toBe(second);
+  expect(said.at(-1)).toBe(`Block ${second} selected; Delete again to delete it.`);
+});
+
 /** Position within the text block that contains the named text. */
 function textAt(doc: PMNode, text: string, offset: number): number {
   let found = -1;
@@ -275,6 +313,43 @@ test.each([
   expect(h.view.state.selection).toBeInstanceOf(NodeSelection);
   expect(h.view.state.selection.from, 'redo selects the printed title').toBe(ownerAt);
   expect(h.asked).toEqual(['focus', 'into view', 'focus', 'into view']);
+  expect(
+    selectionPlace(h.bridge.model, h.view.state.doc, h.view.state.selection, 'source'),
+  ).toEqual({
+    anchor: retitled.indexOf(`\\${owner}`),
+    head: retitled.indexOf('Text follows.'),
+  });
+});
+
+test('typing in Source after undo of Paper setup preserves the entire preamble', async () => {
+  const original = latex('Body text.').replace(
+    '\\begin{document}',
+    '\\newcommand{\\method}{Weave}\n\\begin{document}',
+  );
+  const h = singleFile(original);
+  const setup = h.view.state.doc.firstChild!.attrs.src as string;
+  const command = h.bridge.atomCommand(h.view.state, 0, setup.replace('Weave', 'Splice'));
+  expect(command).not.toBeNull();
+  expect(h.bridge.applyCommand(command!)).toBe('applied');
+  expect(h.ytext.toString()).toBe(original.replace('Weave', 'Splice'));
+  h.textAt(textAt(h.view.state.doc, 'Body text.', 3));
+
+  h.history.undo();
+  await stepOver();
+  expect(h.ytext.toString()).toBe(original);
+  const { doc, selection } = h.view.state;
+  expect(selection).toBeInstanceOf(NodeSelection);
+  expect((selection as NodeSelection).node.attrs.label).toBe('preamble');
+  expect(selectionPlace(h.bridge.model, doc, selection)).toEqual({
+    anchor: 0,
+    head: original.indexOf('Body text.'),
+  });
+
+  const inSource = selectionPlace(h.bridge.model, doc, selection, 'source');
+  expect.soft(inSource).toEqual({ anchor: 0, head: 0 });
+  const source = SourceState.create({ doc: h.ytext.toString(), selection: inSource });
+  const typed = '% A note\n';
+  expect(source.update(source.replaceSelection(typed)).state.doc.toString()).toBe(typed + original);
 });
 
 test.each(['Weave', 'Earlier Title'])(

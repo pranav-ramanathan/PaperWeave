@@ -293,7 +293,7 @@ export type PagesPlace = { anchor: number; head: number };
  */
 export type PagesHandle = {
   start: PagesPlace | null;
-  read: () => PagesPlace | null;
+  read: (destination?: 'source') => PagesPlace | null;
   held: () => PagesPlace | 'gone' | 'new' | null;
   /**
    * The keyboard back to the text: at a place in the file's text, or at the caret (null), which is
@@ -618,7 +618,7 @@ export function PagesView({
         setDrawn(shown);
         const at = handle?.current;
         if (at) {
-          at.read = () => m.place();
+          at.read = (destination) => m.place(destination);
           at.held = () => m.held();
           at.land = (p, how) => (p ? m.land(p.anchor, p.head, how) : m.focus());
           at.stretch = () => m.stretch();

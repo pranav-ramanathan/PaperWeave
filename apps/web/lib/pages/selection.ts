@@ -13,18 +13,20 @@
 //   its own, whenever the paragraph under the caret is drawn again (`chromeKludge`,
 //   prosemirror-view's `updateStateInner`), as it is when a build lands. So a caret a press put at
 //   such a place, pressed on the line below, is put before that line's first letter, and kept
-//   there while it stays at that place.
+//   there while it stays at that place. Explicit fallback clicks carry their row even when the
+//   text offset is unchanged.
 // - `showChange`: after undo or redo, the caret goes to the edit, the text takes the keyboard,
 //   and the editor scrolls just enough to show it (the feel check's edit 10). The file's Yjs
 //   history says which source characters changed. The bridge's projection may align a replacement
 //   at the far end of a run of identical characters. A selectable block changed by the step
 //   (the title block, a restored picture) is selected whole.
-import { type Bridge, fromSrc, type Model } from '@paperweave/bridge';
+import { type Bridge, fromSrc, type Model, toSrc } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import * as Y from 'yjs';
 import { frontOwnerOf } from './nodes/title';
+import { unprintedOf } from './pageone';
 import { editsOf, PaperUndo } from './paper';
 
 /** The editor's watch on the page (prosemirror-view's `DOMObserver`): what is used of it here. */
@@ -45,6 +47,31 @@ export function readScreen(view: EditorView) {
   observer.flush();
 }
 
+/** The selection as two places in the file's text. */
+export function selectionPlace(
+  model: Model,
+  doc: PMNode,
+  selection: Selection,
+  destination?: 'source',
+) {
+  const head = toSrc(model, doc, selection.head, -1);
+  const anchor = selection.empty ? head : toSrc(model, doc, selection.anchor, -1);
+  if (
+    destination === 'source' &&
+    selection instanceof NodeSelection &&
+    unprintedOf(selection.node) === 'preamble'
+  )
+    return { anchor, head: anchor };
+  return { anchor, head };
+}
+
+/** Open a paragraph between blocks without writing to the file until someone types in it. */
+export function openParagraphAt(view: EditorView, pos: number) {
+  const tr = view.state.tr.insert(pos, view.state.schema.nodes.paragraph.create());
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
+  return true;
+}
+
 type Point = { node: Node; offset: number };
 const same = (a: Point, b: Point) => a.node === b.node && a.offset === b.offset;
 
@@ -55,6 +82,12 @@ function boxAt(p: Point) {
   return range.getClientRects()[0] ?? null;
 }
 
+/** A press whose caret position Pages chose, including an equal text offset on the other row. */
+export const caretClick = new PluginKey<{ y: number } | null>('pages-caret-click');
+
+const onRow = (y: number | null, box: DOMRect | null) =>
+  y !== null && box !== null && y >= box.top && y < box.bottom;
+
 /**
  * Draws a caret put by a press at the wrap of a line on the line pressed on, and keeps it there
  * while it stays at that place (see the head of the file). Returns the plugin that does it.
@@ -64,7 +97,15 @@ export function keepSide() {
   let press: number | null = null;
   /** Where in the text a caret is kept at the start of the line below. */
   let kept: number | null = null;
-  return new Plugin({
+  return new Plugin<{ y: number } | null>({
+    key: caretClick,
+    state: {
+      init: () => null,
+      apply(tr, previous) {
+        const click = tr.getMeta(caretClick) as { y: number } | undefined;
+        return click ?? (tr.selectionSet ? null : previous);
+      },
+    },
     // Carried through changes of the text (a co-author's); a caret put anywhere ends it.
     appendTransaction(trs) {
       for (const tr of trs)
@@ -77,15 +118,23 @@ export function keepSide() {
       const pressed = (event: MouseEvent) =>
         void (press = event.button === 0 ? event.clientY : null);
       const key = () => void (press = null);
+      const blur = () => {
+        press = null;
+        kept = null;
+      };
       doc.addEventListener('mousedown', pressed, true);
       doc.addEventListener('keydown', key, true);
+      view.dom.addEventListener('blur', blur);
       return {
         update(view, prev) {
           const { selection } = view.state;
           const moved = !prev.selection.eq(selection);
-          const y = moved ? press : null;
-          if (moved) press = null;
+          const click = caretClick.getState(view.state);
+          const picked = click && click !== caretClick.getState(prev) ? click : null;
+          const y = picked?.y ?? (moved ? press : null);
+          if (moved || picked) press = null;
           if (
+            !view.hasFocus() ||
             !(selection instanceof TextSelection) ||
             !selection.empty ||
             view.composing ||
@@ -101,33 +150,39 @@ export function keepSide() {
           // The start of what follows the place (a text), where it is not where the editor
           // writes a caret (the end of what is before it).
           let after: Point;
+          let before: Point;
           try {
             after = view.domAtPos(pos, 1);
-            if (after.node.nodeType !== 3 || same(after, view.domAtPos(pos, -1))) return;
+            before = view.domAtPos(pos, -1);
+            if (after.node.nodeType !== 3 || same(after, before)) return;
           } catch {
             return;
           }
           // A caret a press just put there: kept at the start of the line below if it was pressed
           // on that line.
           const below = boxAt(after);
-          if (y !== null && below && y >= below.top && y < below.bottom) kept = pos;
-          if (kept === null || !below) return;
+          if (onRow(y, below)) kept = pos;
+          const above = picked && kept === null ? boxAt(before) : null;
+          const point = kept !== null && below ? after : onRow(y, above) ? before : null;
+          const row = point === after ? below : above;
+          if (!point || !row) return;
           const sel = doc.getSelection();
           if (!sel?.focusNode || !sel.isCollapsed || !view.dom.contains(sel.focusNode)) return;
           const at = { node: sel.focusNode, offset: sel.focusOffset };
-          if (same(at, after)) return;
+          if (same(at, point)) return;
           // Drawn on that line all the same (at the start of a mark, say): left as it is.
           const now = boxAt(at);
-          if (now && Math.abs(now.top - below.top) < (below.bottom - below.top) / 2) return;
+          if (now && Math.abs(now.top - row.top) < (row.bottom - row.top) / 2) return;
           const observer = observerOf(view);
           observer.disconnectSelection();
-          sel.collapse(after.node, after.offset);
+          sel.collapse(point.node, point.offset);
           observer.setCurSelection();
           observer.connectSelection();
         },
         destroy() {
           doc.removeEventListener('mousedown', pressed, true);
           doc.removeEventListener('keydown', key, true);
+          view.dom.removeEventListener('blur', blur);
         },
       };
     },
@@ -219,6 +274,13 @@ export function showChange(view: () => EditorView, bridge: Bridge, history: Y.Un
       v.dispatch(v.state.tr.setSelection(selection).scrollIntoView());
       return;
     }
+    const removal = places.find(({ from, to }) => from === to);
+    if (!removal) return;
+    // A paper without body text can map the removed atom's selection onto its neighbor.
+    const { doc: projected } = v.state;
+    const next = model.blocks.find(({ start }) => start >= removal.to);
+    v.focus();
+    openParagraphAt(v, next ? fromSrc(model, projected, next.start) : projected.content.size);
   };
 
   const schedule = () => {

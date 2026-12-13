@@ -173,7 +173,8 @@ export class PaperUndo extends Y.UndoManager {
       if (run.file !== path) continue;
       const start = Math.max(from, run.from);
       const end = Math.min(to, run.to);
-      if (start < end) places.push({ from: run.at + start - run.from, to: run.at + end - run.from });
+      if (start < end)
+        places.push({ from: run.at + start - run.from, to: run.at + end - run.from });
     }
     return places;
   }
@@ -190,10 +191,12 @@ export class PaperUndo extends Y.UndoManager {
   step(texts: Y.Text[]) {
     for (const t of texts) {
       if (this.files.has(t)) continue;
-      const history = new Y.UndoManager(t, { trackedOrigins: new Set([UNDOABLE]), captureTimeout: 0 });
+      const history = new Y.UndoManager(t, {
+        trackedOrigins: new Set([UNDOABLE]),
+        captureTimeout: 0,
+      });
       const changed = (event: Y.YTextEvent, tr: Y.Transaction) => {
-        if (tr.origin === history)
-          for (const hear of this.listeners) hear(t, event.delta);
+        if (tr.origin === history) for (const hear of this.listeners) hear(t, event.delta);
       };
       t.observe(changed);
       this.files.set(t, { history, unwatch: () => t.unobserve(changed) });
@@ -213,7 +216,8 @@ export class PaperUndo extends Y.UndoManager {
     if (!steps) return null;
     this.undoing = true;
     try {
-      for (const texts of [...steps].reverse()) for (const t of texts) this.files.get(t)!.history.undo();
+      for (const texts of [...steps].reverse())
+        for (const t of texts) this.files.get(t)!.history.undo();
     } finally {
       this.undoing = false;
     }
@@ -446,7 +450,7 @@ export function relay(outer: PagesHandle): Relay {
     configurable: true,
     enumerable: true,
   });
-  outer.read = () => out(handle.current.read());
+  outer.read = (destination) => out(handle.current.read(destination));
   outer.held = () => {
     const h = handle.current.held();
     return h && typeof h === 'object' ? out(h) : h;
