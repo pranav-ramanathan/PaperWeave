@@ -395,12 +395,17 @@ const citeAndMaths =
               labels.set(cite, continued ? `${head.textContent} ${tail}` : tail);
             }
           }
-          // By what it shows; or, where it shows none of it (a citation not built yet is "…"),
-          // by the keys it names to a screen reader.
+          // Use the spoken key only for a pending citation drawn as an ellipsis.
           const hit =
             what === 'cite'
               ? ([...labels].find(([, text]) => test(text))?.[0] ??
-                [...labels.keys()].find((e) => test(e.getAttribute('aria-label'))))
+                [...labels].find(
+                  ([cite, text]) =>
+                    cite.classList.contains('pw-c-pending') &&
+                    ['…', '(…)', '[…]'].includes(text) &&
+                    test(cite.getAttribute('aria-label')) &&
+                    cite.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                )?.[0])
               : [...g.querySelectorAll<HTMLElement>('.pw-m-i')].find((m) => {
                   const block = m.closest('.pg-galley > *');
                   if (!block) return false;

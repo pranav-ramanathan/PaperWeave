@@ -214,6 +214,10 @@ export function printedFeed(
   const ask = (build: string) => {
     if (stopped || !h || asking !== build) return;
     const base = `${h.url}/${build}`;
+    const retry = () => {
+      if (stopped || asking !== build) return;
+      cancel = deps.later(() => ask(build), RETRY_MS * 4);
+    };
     const answered = async (res: { status: number; json(): Promise<unknown> }) => {
       if (stopped || asking !== build) return;
       // Not made yet: asked for again, as the settler asks for it (settle.ts `againIn`).
@@ -223,7 +227,15 @@ export function printedFeed(
       }
       // This build has no map to establish its citation labels or forms.
       if (res.status === 404) return finish(build, { runs: new Map(), cite: null });
-      const map = res.status === 200 ? await res.json().catch(() => null) : null;
+      if (res.status >= 500) return retry();
+      let map: unknown = null;
+      if (res.status === 200) {
+        try {
+          map = await res.json();
+        } catch (error) {
+          if (error instanceof TypeError || error instanceof SyntaxError) return retry();
+        }
+      }
       if (stopped || asking !== build) return;
       if (!valid(map)) return finish(build);
       const wanted = pagesNeeded(map, o.here(), o.file());
@@ -240,10 +252,7 @@ export function printedFeed(
         answered(res).catch(() => {
           if (!stopped && asking === build) finish(build);
         }),
-      () => {
-        if (stopped || asking !== build) return;
-        cancel = deps.later(() => ask(build), RETRY_MS * 4);
-      },
+      retry,
     );
   };
 

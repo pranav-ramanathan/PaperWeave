@@ -1088,6 +1088,60 @@ describe('the feed', () => {
     expect(r.tasks).toEqual([]);
   });
 
+  test.each([
+    { failure: 'HTTP 503', status: 503, error: null },
+    { failure: 'an interrupted body', status: 200, error: new TypeError('Body interrupted') },
+    { failure: 'truncated JSON', status: 200, error: new SyntaxError('Unexpected end of JSON') },
+  ])('the same build replaces citation labels after $failure', async ({ status, error }) => {
+    const inferred = '\\citet{l}';
+    const here: Here<unknown>[] = [
+      {
+        node: {},
+        text: inferred,
+        start: 0,
+        pieces: [{ k: 'atom', type: 'cite', s: 0, e: inferred.length, marks: [] }],
+      },
+    ];
+    const reading = (year: string) => ({
+      status: 200,
+      json: async () => ({
+        ...MAP,
+        cites: {
+          k: { number: '1', year: '1984', short: 'Knuth' },
+          l: { number: '2', year, short: 'Larson' },
+        },
+      }),
+    });
+    let response = reading('2014');
+    const r = rig({ fetch: async () => response }, () => here);
+    const proves = () => answers.push(new Map([['\\citet{k}', run('Knuth (1984)')]]));
+    proves();
+    r.hear(heard('b1'));
+    await settled();
+    expect(r.feed.cite(inferred)).toBe('Larson (2014)');
+
+    response = {
+      status,
+      json: async () => {
+        throw error ?? new Error('Unexpected read of the 503 body');
+      },
+    };
+    r.hear(heard('b2'));
+    await settled();
+    expect(r.feed.cite(inferred)).toBe('Larson (2014)');
+    expect(r.told).toEqual(['b1']);
+    expect(r.tasks).toHaveLength(1);
+
+    response = reading('2015');
+    proves();
+    r.tasks.shift()!.fn();
+    await settled();
+    expect(r.feed.cite(inferred)).toBe('Larson (2015)');
+    expect(r.told).toEqual(['b1', 'b2']);
+    expect(r.differed).toEqual([true, true]);
+    expect(r.tasks).toEqual([]);
+  });
+
   test('asks a build with a PDF once, and says when it has what it printed', async () => {
     const r = rig();
     r.hear(heard('b1'));
