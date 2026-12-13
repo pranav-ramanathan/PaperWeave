@@ -100,6 +100,8 @@ import { unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, readScreen } from './selection';
 import { type Pin, pinnedLines, sameEnds, tooWide } from './settle';
+import type { CitationBlock } from './printed';
+import { shownOnPage } from './shown';
 import { ARTICLE, columnTurns, drawSheets, type Frame, headOf, q, wholeOf } from './sheets';
 import { spaceBetween, type Stacked } from './spacing';
 import {
@@ -332,6 +334,7 @@ type Cached = {
   wide?: boolean;
   over?: boolean;
   rough?: boolean;
+  citationRows?: boolean;
 };
 
 /** Text whose width, over its length, is an average character's in a font. */
@@ -397,6 +400,14 @@ function sameUpTo(a: Para, b: Para): number {
   return same;
 }
 
+const citationStillDrawn = (node: PMNode, offset: number, text: string) => {
+  const atom = node.nodeAt(offset);
+  return atom?.type.name === 'cite' && shownOnPage('cite', atom.attrs.src, atom) === text;
+};
+
+const currentCitations = (node: PMNode, lines: readonly Line[]) =>
+  lines.every((line) => !line.citation || citationStillDrawn(node, line.to, line.citation.text));
+
 /** The exact measurement of a paragraph a proven inverse join has restored. */
 export function restoredLines(
   original: PMNode,
@@ -437,7 +448,8 @@ function frozenOf(typing: Typing, para: Para): Line[] {
   const upTo = Math.min(sameUpTo(typing.was.para, para), typing.offset);
   const keep: Line[] = [];
   const old = typing.was.lines;
-  for (let li = 0; li < old.length - 1 && old[li].to <= upTo; li++) keep.push(old[li]);
+  for (let li = 0; li < old.length - 1 && old[li].to <= upTo && !old[li].citation; li++)
+    keep.push(old[li]);
   return keep;
 }
 
@@ -652,13 +664,20 @@ export function partOf(
   /** Whether it is broken now if it has to be broken (asked only then). */
   exact: () => boolean = () => true,
   restored?: PMNode,
+  splitPrefix?: Part,
 ): Omit<Part, 'row'> {
   const { space } = set;
   const key = `${set.width}|${set.indent}|${set.justify}|${space?.width}|${space?.stretch}|${space?.shrink}|${space?.extra}|${ctx.policy}|${ctx.version}|${tag}`;
   const width = set.width;
   const had = ctx.texts.get(node);
   const pin = ctx.pins.get(node);
-  if (had && !had.rough && had.key === key && had.pin === pin)
+  if (
+    had &&
+    !had.rough &&
+    had.key === key &&
+    had.pin === pin &&
+    (!had.citationRows || currentCitations(node, had.lines))
+  )
     return {
       node,
       pos,
@@ -716,7 +735,37 @@ export function partOf(
     restored && !pin && !ctx.held.has(restored)
       ? restoredLines(restored, node, key, para, ctx.texts)
       : undefined;
-  let lines = kept ?? resumed ?? null;
+  let citation: CitationBlock | undefined;
+  for (const read of ctx.parts.citationBlock) {
+    const proof = read(node);
+    if (proof && (proof.width === undefined || Math.abs(pxOf(proof.width) - width) <= 0.5)) {
+      citation = proof;
+      break;
+    }
+  }
+  if (
+    !citation &&
+    splitPrefix?.key === key &&
+    sameUpTo(splitPrefix.para, para) === para.text.length
+  )
+    citation = citationPrefix(splitPrefix.lines, para.text.length);
+  if (
+    citation &&
+    ![...citation.splits].every(([at, split]) => citationStillDrawn(node, at, split.text))
+  )
+    citation = undefined;
+  const shown =
+    citation &&
+    pinnedLines(para, citation.ends, set, ctx.measure, {
+      splits: citation.splits,
+      width(offset, text) {
+        const marks = node.nodeAt(offset)?.marks.map((mark) => mark.type.name) ?? [];
+        return ctx.measure(text, ctx.fonts.of(tag, marks));
+      },
+    });
+  let lines = shown && !tooWide(para, shown, set) ? shown : null;
+  if (!lines && kept && currentCitations(node, kept)) lines = kept;
+  if (!lines && resumed && currentCitations(node, resumed)) lines = resumed;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
   let pinned = false;
   let wide = false;
@@ -770,8 +819,56 @@ export function partOf(
     lines = broken.lines;
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
-  ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps });
+  const citationRows = lines.some((line) => line.citation);
+  ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps, citationRows });
   return { node, pos, key, para, lines, width, pinned, wide, over: wraps };
+}
+
+function citationPrefix(lines: readonly Line[], end: number): CitationBlock | undefined {
+  const complete = lines.filter((line) => line.to < end);
+  const splits = new Map(
+    complete.flatMap((l) => (l.citation ? [[l.to, l.citation] as const] : [])),
+  );
+  if (!splits.size) return;
+  return {
+    ends: complete.map((l) => ({
+      to: l.to,
+      hyphen: l.hyphen,
+      ...(l.citation && { citation: true }),
+    })),
+    splits,
+  };
+}
+
+/** A paragraph split at the caret, or its source projection dropping the separator. */
+function citationSplitPrefix(
+  before: readonly Laid[] | undefined,
+  index: number,
+  left: PMNode,
+  right: PMNode | null,
+  start: number,
+  typing: Typing | null,
+): Part | undefined {
+  const old = before?.[index];
+  if (
+    !old ||
+    old.start !== start ||
+    old.node.type.name !== 'paragraph' ||
+    !old.parts[0]?.lines.some((line) => line.citation) ||
+    right?.type.name !== 'paragraph' ||
+    typing?.node !== right ||
+    typing.offset !== 0
+  )
+    return;
+  const size = left.content.size;
+  if (size >= old.node.content.size || !old.node.content.cut(0, size).eq(left.content)) return;
+  const rest = old.node.content.cut(size);
+  if (
+    rest.eq(right.content) ||
+    (before?.[index + 1]?.node.eq(right) &&
+      /^ +$/.test(rest.textBetween(0, rest.size, '', '\ufffc')))
+  )
+    return old.parts[0];
 }
 
 /** Whether a feature says something in a block is not as wide as the PDF set it (an atom by its key). */
@@ -999,6 +1096,9 @@ function lay(
           style?.tag,
           exact,
           node === change?.restored?.current ? change.restored.original : undefined,
+          name === 'paragraph' && change
+            ? citationSplitPrefix(before?.blocks, bi, node, doc.maybeChild(bi + 1), start, typing)
+            : undefined,
         );
         const lh = style
           ? style.lineH
@@ -1386,7 +1486,10 @@ function decorate(
   // Every line of it ends in a jump (slices.ts): a line wider on the page than TeX's (a citation
   // drawn as its source) runs on past the column rather than wrap onto the next line's row
   // (`pg-set`, pages-view.css).
-  const whole = !laid.settled.prefix && p.jumps?.every((j, row) => row === 0 || j !== undefined);
+  const citationRows = laid.parts.some((part) => part.lines.some((line) => !!line.citation));
+  const whole =
+    citationRows ||
+    (!laid.settled.prefix && p.jumps?.every((j, row) => row === 0 || j !== undefined));
   // Not for a block split across columns whose lines may wrap (rows the build did not set, before
   // the ones it did): its box is the text block's, from the first column, and a line in the second
   // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
@@ -1449,6 +1552,7 @@ function decorate(
         part.lines,
         {
           soft: true,
+          citationRows,
           split,
           width: kept?.width ?? part.width,
           jumpBefore: (li) => jumpAt(p, part.row + li),

@@ -98,6 +98,8 @@ export function containedTyped(
   len: number,
   /** The change is a style group's two ends (`\emph{}`: nothing between), not one atom. */
   group = false,
+  /** Where one atom must start and end when it represents the whole typed command. */
+  exact?: { from: number; to: number },
 ): boolean {
   if (old.blocks.length !== now.blocks.length || len === 0) return false;
   const a = leaves(old);
@@ -129,7 +131,11 @@ export function containedTyped(
   if (group) {
     if (within.length !== 2 || !/:open:/.test(within[0]!.tag) || !/:close:/.test(within[1]!.tag))
       return false;
-  } else if (within.length !== 1 || !within[0]!.atom) return false;
+  } else {
+    const atom = within[0];
+    if (within.length !== 1 || !atom?.atom) return false;
+    if (exact && (atom.s !== exact.from || atom.e !== exact.to)) return false;
+  }
   const made = within.length;
   if (b.length !== aBefore.length + made + aAfter.length + b.filter((l) => l.text).length)
     return false;

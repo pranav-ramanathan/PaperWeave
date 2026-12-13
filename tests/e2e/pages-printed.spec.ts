@@ -781,20 +781,76 @@ test('the public two-column paper shows and edits its lone split citation', asyn
   expect(first!.transform[5]).toBeGreaterThan(second!.transform[5]);
 
   const cite = page.locator(CITES);
-  await expect(cite).toHaveText(label);
+  const head = page.locator(`${GALLEY} .pg-cite-head`);
+  await expect(head).toHaveText('(Marlow');
+  await expect(cite).toHaveText('and Quist, 2019)');
+  await expect(cite).toHaveAttribute('aria-label', 'citation (Marlow and Quist, 2019): marlow2019');
   const checkRows = async (printed: string, columns: Column[]) => {
     const rows = blockOf(await rowsOf(page), 'The measurements in this paper');
-    expect(squash(rows.map((row) => row.text).join(''))).toContain(squash(printed));
+    expect(squash(rows.map((row) => row.text).join(''))).toContain(
+      squash(
+        'The measurements in this paper follow earlier work ' +
+          printed +
+          ', which compared drawn lines',
+      ),
+    );
     for (const row of rows) {
       expect(row.left, row.text).toBeGreaterThanOrEqual(columns[0]!.left - SLACK);
       expect(row.right, row.text).toBeLessThanOrEqual(columns[0]!.right + SLACK);
     }
   };
   await checkRows(label, pdf.columns);
+  const firstRow = await pointIn(page, 'The measurements in this paper', 'The measurements'.length);
+  await page.mouse.click(firstRow.x, firstRow.y);
+  await page.keyboard.press('End');
+  expect((await frameOf(page)).caret?.before).toMatch(/and Quist, 2019\)$/);
+
+  const field = page.getByRole('textbox', { name: 'LaTeX of citation' });
+  await head.click();
+  expect(
+    await page.locator(GALLEY).evaluate((el) => {
+      const data = new DataTransfer();
+      el.dispatchEvent(
+        new ClipboardEvent('copy', { bubbles: true, cancelable: true, clipboardData: data }),
+      );
+      return [data.getData('text/plain'), data.getData('application/x-paperweave-latex')];
+    }),
+  ).toEqual([label, command]);
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue(command);
+  await page.keyboard.press('Escape');
+  await expect(head).toHaveText('(Marlow');
+
+  const listRows = async () => blockOf(await rowsOf(page), 'Lines above the caret stay exactly');
+  const before = await listRows();
+  expect(before).toHaveLength(6);
+  const release = await holdAfter(page, build);
+  try {
+    const at = await pointIn(page, 'Here is a short summary', 1, 'start');
+    await page.mouse.click(at.x + 0.2, at.y);
+    await page.keyboard.press('Enter');
+    await savedSource(
+      page,
+      source.replace('\nHere is a short summary', '\n\n\nHere is a short summary'),
+    );
+    await atRest(page, { held: true });
+    await expect(head).toHaveText('(Marlow');
+    const after = await listRows();
+    expect(after.map((row) => row.text)).toEqual(before.map((row) => row.text));
+    const shift = after[0].base - before[0].base;
+    for (const [i, row] of after.entries()) {
+      expect(row.left).toBeCloseTo(before[i].left, 1);
+      expect(row.base - before[i].base).toBeCloseTo(shift, 1);
+    }
+    await page.keyboard.press('Backspace');
+    await savedSource(page, source);
+    await expect(head).toHaveText('(Marlow');
+  } finally {
+    release();
+  }
 
   await cite.click();
   await page.keyboard.press('Enter');
-  const field = page.getByRole('textbox', { name: 'LaTeX of citation' });
   await expect(field).toHaveValue(command);
   const changed = '\\citep[see][]{marlow2019}';
   await field.fill(changed);
@@ -807,8 +863,17 @@ test('the public two-column paper shows and edits its lone split citation', asyn
   await landed(page, next);
   const nextLabel = '(see Marlow and Quist, 2019)';
   expect(squash(rebuilt.text)).toContain(squash(nextLabel));
-  await expect(cite).toHaveText(nextLabel);
+  await expect(cite).toHaveAttribute(
+    'aria-label',
+    'citation (see Marlow and Quist, 2019): marlow2019',
+  );
   await checkRows(nextLabel, rebuilt.columns);
+  await page.keyboard.press('ControlOrMeta+z');
+  await savedSource(page, source);
+  const undone = await built(page, next);
+  await landed(page, undone);
+  await expect(head).toHaveText('(Marlow');
+  await checkRows(label, pdf.columns);
 });
 
 test('typing next to a citation keeps it printed', async ({ browser }) => {
@@ -818,18 +883,18 @@ test('typing next to a citation keeps it printed', async ({ browser }) => {
   const build = await built(page);
   await madeOf(page, build);
   await landed(page, build);
-  // The paragraph's citation TeX broke over two lines, so the line map does not prove it: drawn
-  // from the build's labels, in the form its \citep's (which the style makes it) print. (On main:
-  // its key, muted.)
-  const cite = page.locator(CITES, { hasText: 'Quist, 2021' }).filter({ hasNotText: 'Marlow' });
+  // The citation can appear in two pieces at rest and as a single atom while it reflows.
+  const cite = page.locator(`${CITES}[aria-label="citation (Quist, 2021): quist2021"]`);
   const marlow = '(Marlow and Quist, 2019)';
   const addedCitation = page
     .locator(`${GALLEY} > p`, { hasText: 'A paragraph to type into sits here' })
     .locator('.pw-cite', { hasText: 'Marlow and Quist, 2019' });
   const printed = async (when: string) => {
-    await expect(cite, when).toHaveText('(Quist, 2021)');
+    await expect(cite, when).toHaveCount(1);
     await expect(cite, when).toHaveClass(/\bpw-c-build\b/);
     await expect(cite, when).not.toHaveCSS('color', MUTED);
+    const rows = blockOf(await rowsOf(page), 'A paragraph to type into sits here');
+    expect(squash(rows.map((row) => row.text).join('')), when).toContain(squash('(Quist, 2021)'));
   };
   await printed('at rest');
 

@@ -31,6 +31,7 @@ import { builds, type Heard, heardBuilds, onPdf } from '../pdfstate';
 import type { BuiltLine } from './anchors';
 import { asBuilt, asBuiltHeadings, carry, type End, type Here, type HereHeading } from './carry';
 import {
+  ATOM,
   type FontKey,
   type Line,
   type Measure,
@@ -39,6 +40,7 @@ import {
   texLine,
   tooWide,
 } from './lines';
+import type { CitationPieces } from './printed';
 
 // ------------------------------------------------------------------ What the builds are
 
@@ -88,6 +90,10 @@ export function pinnedLines(
   ends: readonly End[],
   set: Setting,
   measure: Measure,
+  citation?: {
+    splits: ReadonlyMap<number, CitationPieces>;
+    width(offset: number, text: string): number;
+  },
 ): Line[] | null {
   const { text } = para;
   const n = text.length;
@@ -96,17 +102,29 @@ export function pinnedLines(
   const all = [...ends, { to: n, hyphen: false }];
   const lines: Line[] = [];
   let from = 0;
+  let tail = 0;
   for (let li = 0; li < all.length; li++) {
     const last = li === all.length - 1;
-    const { to, hyphen } = all[li];
+    const { to, hyphen, citation: inside } = all[li] as End;
     if (to < from || to > n || (!last && (to === from || to === n || isGap(text[to])))) return null;
+    const pieces = inside && citation?.splits.get(to);
+    if (inside && (!pieces || text[to] !== ATOM || hyphen)) return null;
     let trail = 0;
-    while (!last && to - trail > from && text[to - trail - 1] === ' ') trail++;
+    while (!pieces && !last && to - trail > from && text[to - trail - 1] === ' ') trail++;
     if (!last && trail === to - from) return null;
     if (hyphen && trail > 0) return null;
     const avail = set.width - (li === 0 ? set.indent : 0);
     const justify = set.justify && !last;
-    lines.push(texLine(para, from, to, trail, hyphen, avail, justify, measure, face));
+    const head = pieces ? citation!.width(to, pieces.head) : 0;
+    const line = texLine(para, from, to, trail, hyphen, avail, justify, measure, face, head + tail);
+    tail = 0;
+    if (pieces) {
+      const atom = para.runs.find((r) => r.from === to)?.atom;
+      if (atom === undefined) return null;
+      tail = citation!.width(to, pieces.tail) - atom;
+      line.citation = pieces;
+    }
+    lines.push(line);
     from = to;
   }
   return lines;

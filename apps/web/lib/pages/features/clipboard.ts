@@ -40,7 +40,9 @@ function printedAtom(view: EditorView, node: PMNode, pos: number): string {
   // A formula's printed text is its LaTeX (a drawn formula has no words of its own).
   if (node.type.name === 'math_inline') return src;
   const dom = view.nodeDOM(pos);
-  return dom instanceof HTMLElement ? (dom.textContent ?? src) : src;
+  return dom instanceof HTMLElement
+    ? (dom.getAttribute('data-citation-text') ?? dom.textContent ?? src)
+    : src;
 }
 
 /** The words of a stretch of the document as a reader sees them; blocks a blank line apart. */

@@ -20,6 +20,7 @@ import { pdfjsLoader } from './pdfdoc';
 import type { Here } from './carry';
 import { citationOf } from './nodes/macro';
 import {
+  type CitationBlock,
   type CiteTyper,
   type LabelledMap,
   type PageText,
@@ -105,6 +106,7 @@ export type PrintedFeed = {
    * `citeTyper`), whether or not a build has seen it; else undefined.
    */
   cite(src: string): string | undefined;
+  block(node: unknown): CitationBlock | undefined;
   stop(): void;
 };
 
@@ -134,6 +136,7 @@ export function printedFeed(
   let citations = new Set<string>();
   let typer: CiteTyper | null = null;
   let texts = new Map<string, string>();
+  let blocks = new Map<unknown, CitationBlock>();
   let h: Heard | null = null;
   let done: string | null = null;
   let asking: string | null = null;
@@ -161,6 +164,7 @@ export function printedFeed(
     done = build;
     const next = new Map(printed);
     const nextTyper = reading ? reading.cite : typer;
+    const nextBlocks = reading ? (reading.blocks ?? new Map()) : blocks;
     if (reading) {
       // The same source spelling may print differently after a label or style change.
       for (const src of citations) if (!reading.runs.has(src)) next.delete(src);
@@ -173,11 +177,35 @@ export function printedFeed(
     }
     const same = (a: Run | undefined, b: Run) =>
       !!a && a.text === b.text && a.mono === b.mono && a.em === b.em;
+    let moved = nextBlocks.size !== blocks.size;
+    for (const [node, next] of nextBlocks) {
+      const was = blocks.get(node);
+      if (
+        was &&
+        was.width === next.width &&
+        was.ends.length === next.ends.length &&
+        was.ends.every(
+          (l, i) =>
+            l.to === next.ends[i].to &&
+            l.hyphen === next.ends[i].hyphen &&
+            l.citation === next.ends[i].citation,
+        ) &&
+        was.splits.size === next.splits.size &&
+        [...was.splits].every(([at, split]) => {
+          const now = next.splits.get(at);
+          return now?.head === split.head && now.tail === split.tail;
+        })
+      )
+        nextBlocks.set(node, was);
+      else moved = true;
+    }
     const changed =
       next.size !== printed.size ||
+      moved ||
       [...next].some(([k, v]) => !same(printed.get(k), v)) ||
       (nextTyper !== typer && typedOtherwise(typer, nextTyper, next));
     printed = next;
+    blocks = nextBlocks;
     typer = nextTyper;
     if (changed) texts = new Map([...next].map(([k, v]) => [k, v.text]));
     o.told(build, changed);
@@ -235,6 +263,7 @@ export function printedFeed(
     get: () => texts,
     runs: () => printed,
     cite: (src) => typer?.(src),
+    block: (node) => blocks.get(node),
     stop() {
       stopped = true;
       off();

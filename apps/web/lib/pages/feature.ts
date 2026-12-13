@@ -31,6 +31,7 @@ import type { EditorView, NodeViewConstructor } from '@tiptap/pm/view';
 import type { AtomSaid } from './erase';
 import type { KeyLayout } from './keys';
 import type { Line } from './lines';
+import type { CitationBlock } from './printed';
 import type { Pin, Proved } from './settle';
 import type { Frame } from './sheets';
 import type { PagesOptions, PagesSource } from './view';
@@ -258,6 +259,7 @@ export type FeatureLayout = {
     string,
     (node: PMNode, size?: number, available?: number) => number | undefined
   >;
+  citationBlock?(node: PMNode): CitationBlock | undefined;
 };
 
 /** A node view for some of the nodes of a type: undefined for the others. */
@@ -342,6 +344,7 @@ export type Parts = {
   newParagraph: ((node: PMNode) => boolean)[];
   blockHeight: Map<string, (node: PMNode) => number>;
   inlineWidth: Map<string, NonNullable<FeatureLayout['inlineWidth']>[string]>;
+  citationBlock: NonNullable<FeatureLayout['citationBlock']>[];
   moves: ((event: KeyboardEvent) => boolean)[];
   keyDown: ((view: EditorView, event: KeyboardEvent, laidOut: boolean) => boolean)[];
   start: ((view: EditorView) => void)[];
@@ -372,6 +375,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     newParagraph: [],
     blockHeight: new Map(),
     inlineWidth: new Map(),
+    citationBlock: [],
     moves: [],
     keyDown: [],
     start: [],
@@ -419,6 +423,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     }
     for (const [type, size] of Object.entries(m.layout?.sharedInlineWidth ?? {}))
       sharedWidth.set(type, [...(sharedWidth.get(type) ?? []), size]);
+    if (m.layout?.citationBlock) parts.citationBlock.push(m.layout.citationBlock);
     if (m.keys?.moves) parts.moves.push(m.keys.moves);
     if (m.keys) parts.keyDown.push(m.keys.down);
     if (m.start) parts.start.push(m.start);

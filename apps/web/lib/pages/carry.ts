@@ -78,7 +78,7 @@ export type Here<T> = {
 };
 
 /** A line end of a pinned block, in its editor content: where the next line starts. */
-export type End = { to: number; hyphen: boolean };
+export type End = { to: number; hyphen: boolean; citation?: true };
 
 /** A block of the map carried to the text as it is now. */
 export type Carried<T> = { node: T; block: BlockLines; ends: End[]; from: number };
@@ -212,16 +212,25 @@ export function asBuiltHeadings<T>(
  * content: where each line but the last ends. Null if they are not strictly increasing inside the
  * block (a map this page cannot use).
  */
-export function endsOf<T>(block: BlockLines, shift: number, h: Here<T>): End[] | null {
+export function endsOf<T>(
+  block: BlockLines,
+  shift: number,
+  h: Here<T>,
+  lines: NonNullable<BlockLines['citationLines']> = block.lines,
+): End[] | null {
   const ends: End[] = [];
   let last = 0;
   const size = contentOffset(h.pieces, h.text.length);
-  for (let i = 0; i < block.lines.length - 1; i++) {
-    const line = block.lines[i];
-    if (line.next === null) return null;
-    const to = contentOffset(h.pieces, line.next + shift - h.start);
+  for (let i = 0; i < lines.length - 1; i++) {
+    const line = lines[i];
+    if (!Number.isFinite(line.next)) return null;
+    const to = contentOffset(h.pieces, line.next! + shift - h.start);
     if (to <= last || to >= size) return null;
-    ends.push({ to, hyphen: line.hyphen });
+    ends.push({
+      to,
+      hyphen: line.hyphen,
+      ...(line.how === 'inside-cite' ? { citation: true } : {}),
+    });
     last = to;
   }
   return ends;

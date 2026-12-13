@@ -39,7 +39,7 @@
 import { type LineMap, type MapLine, type Piece, quietOf } from '@paperweave/latex';
 // Not in the package's index; the spelling the line map compares the PDF and the source in.
 import { canon } from '../../../../packages/latex/src/linemap.ts';
-import { asBuilt, endsOf, matchBlocks, type Here } from './carry';
+import { asBuilt, contentOffset, type End, endsOf, matchBlocks, type Here } from './carry';
 import {
   type AuxCite,
   citeByForm,
@@ -71,6 +71,8 @@ export type Printed = ReadonlyMap<string, string>;
  * its last ends one, as they do where TeX changed fonts for it (`\textsc{..}`, `\textsf{..}`).
  */
 export type Run = { text: string; mono: boolean; em?: number };
+export type CitationPieces = { text: string; head: string; tail: string };
+export type CitationBlock = { ends: End[]; splits: Map<number, CitationPieces>; width?: number };
 
 /** How far apart two widths of one command may be (TeX's sizes of a face differ a little). */
 const SAME_WIDTH = 0.03;
@@ -125,14 +127,16 @@ function* readableBlocks(map: LineMap, here: readonly Here<unknown>[], file?: st
     file,
   )) {
     if (block.confidence === 'partial' && block.citationLines?.length) {
-      yield { h, lines: block.citationLines, lead: block.lead ?? 0, splitOnly: true };
+      const lines = block.citationLines;
+      const ends = endsOf(block, from - block.from, h, lines);
+      yield { h, lines, lead: block.lead ?? 0, splitOnly: true, ends };
     } else if (
       block.confidence === 'exact' &&
       block.lines.length > 0 &&
       h.pieces.some((p) => isCite(p) || isCmd(p, h.text)) &&
       endsOf(block, from - block.from, h)
     ) {
-      yield { h, lines: block.lines, lead: block.lead ?? 0, splitOnly: false };
+      yield { h, lines: block.lines, lead: block.lead ?? 0, splitOnly: false, ends: null };
     }
   }
 }
@@ -263,16 +267,22 @@ export function printedReading(
   paper?: string,
   macros?: Readonly<Record<string, string>>,
   opaqueMacros?: ReadonlySet<string>,
-): { runs: Map<string, Run>; cite: CiteTyper | null } {
+): { runs: Map<string, Run>; cite: CiteTyper | null; blocks?: Map<unknown, CitationBlock> } {
   const out = new Map<string, Run>();
   if (!pages.length) return { runs: out, cite: null };
   const unsure = new Set<string>();
   const unsized = new Set<string>();
   const splitCites = new Map<string, Run>();
-  for (const { h, lines, lead, splitOnly } of readableBlocks(map, here, file)) {
-    for (const [src, run, cmd] of printedIn(lines, lead, h, pages, splitOnly)) {
+  const blocks = new Map<unknown, CitationBlock>();
+  for (const { h, lines, lead, splitOnly, ends } of readableBlocks(map, here, file)) {
+    const splits = new Map<number, CitationPieces>();
+    for (const [src, run, cmd, split] of printedIn(lines, lead, h, pages, splitOnly)) {
       if (splitOnly) {
         if (!splitCites.has(src)) splitCites.set(src, run);
+        if (split) {
+          const { offset, ...pieces } = split;
+          splits.set(offset, pieces);
+        }
         continue;
       }
       const had = out.get(src);
@@ -284,6 +294,11 @@ export function printedReading(
       )
         unsized.add(src);
     }
+    if (
+      ends?.some((end) => end.citation) &&
+      ends.every((end) => !end.citation || splits.has(end.to))
+    )
+      blocks.set(h.node, { ends, splits, width: lines[0].width });
   }
   for (const src of unsized) {
     const run = out.get(src)!;
@@ -293,7 +308,7 @@ export function printedReading(
   for (const [src, run] of splitCites) if (!out.has(src)) out.set(src, run);
   const cite = citeTyper(map, out, paper, macros, opaqueMacros);
   if (cite) addCitedByLabel(map, here, out, cite, file);
-  return { runs: out, cite };
+  return { runs: out, cite, blocks };
 }
 
 /** A line map as the worker stores it: with the label of each citation key, from the .aux. */
@@ -392,7 +407,7 @@ function printedIn(
   h: Here<unknown>,
   pages: readonly (PageText | undefined)[],
   splitOnly: boolean,
-): [string, Run, boolean][] {
+): [string, Run, boolean, (CitationPieces & { offset: number })?][] {
   // The PDF's characters on the block's lines: the line's text, one space between lines.
   let raw = '';
   const P: PChar[] = [];
@@ -463,7 +478,7 @@ function printedIn(
     bound = s.right;
   }
   const pinned = (i: number) => segs[i].left === segs[i].right;
-  const out: [string, Run, boolean][] = [];
+  const out: ReturnType<typeof printedIn> = [];
   const say = (between: Unit[], from: number, to: number) => {
     // One citation, reference or command alone between two anchors; nothing else printed there.
     if (between.length !== 1 || !between[0].piece) return;
@@ -479,7 +494,17 @@ function printedIn(
       if (piece.type !== 'cite' || lineOf[b - 1] !== lineOf[a] + 1 || STRAY.test(text)) return;
       const boundary = lineOf.indexOf(-1, a);
       // A hyphen at the break could belong to the name or have been added by TeX.
-      if (/[-\u00ad\u2010\u2011]\s*$/.test(raw.slice(a, boundary))) return;
+      const head = raw.slice(a, boundary).trimEnd();
+      if (/[-\u00ad\u2010\u2011]$/.test(head)) return;
+      const tail = raw.slice(boundary + 1, b).trimStart();
+      const label = head + ' ' + tail;
+      out.push([
+        src,
+        { text: label, mono: false },
+        false,
+        { offset: contentOffset(h.pieces, piece.s), text: label, head, tail },
+      ]);
+      return;
     }
     if (isCite(piece)) {
       out.push([src, { text, mono: false }, false]);

@@ -29,6 +29,7 @@ import {
 } from './settle';
 import { ARTICLE } from './sheets';
 import { partOf } from './view';
+import { pageShows } from './shown';
 
 // ---------------------------------------------------------------- A build, typeset by hand
 // As linemap.test.ts does it: each line a line box, each word a text item and an `x` record
@@ -353,6 +354,60 @@ describe('pinnedLines', () => {
       [cite, 0.75, 279],
       [cite, 1, 648],
     ]);
+  });
+
+  test('the view keeps a proven citation continuation and the unchanged lines on Enter', () => {
+    const label = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+    const cite = schema.nodes.cite.create({ src: '\\cite{work}' });
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('Earlier work '),
+      cite,
+      schema.text(', done. Here is more.'),
+    ]);
+    const { ctx } = pinnedPart(node, 1, 0);
+    ctx.pins.delete(node);
+    ctx.parts.inlineWidth.set('cite', () => measure(label.text, 'f'));
+    const offset = 'Earlier work '.length;
+    const stop = 'Earlier work \ufffc, done. '.length;
+    ctx.parts.citationBlock.push((part) =>
+      part === node
+        ? {
+            ends: [
+              { to: offset, hyphen: false, citation: true },
+              { to: stop, hyphen: false },
+            ],
+            splits: new Map([[offset, label]]),
+          }
+        : undefined,
+    );
+    const settings = { ...set, width: 140, justify: false };
+    let visible = label.text;
+    const off = pageShows(() => visible);
+    try {
+      const initial = partOf(node, 1, settings, ctx, null, null);
+      expect(initial.lines.map((line) => [line.to, line.citation?.head])).toEqual([
+        [offset, '(Smith'],
+        [stop, undefined],
+        [node.content.size, undefined],
+      ]);
+      expect(initial.lines[0].natural).toBe(measure('Earlier work ' + label.head, 'f'));
+      expect(initial.lines[1].natural).toBe(measure(label.tail + ', done.', 'f'));
+      const left = node.cut(0, stop - 1);
+      const split = partOf(left, 1, settings, ctx, null, null, 'p', () => true, undefined, {
+        ...initial,
+        row: 0,
+      });
+      expect(split.lines.map((line) => [line.to, line.citation?.head])).toEqual([
+        [offset, '(Smith'],
+        [stop - 1, undefined],
+      ]);
+      visible = '(Jones and Brown)';
+      expect(partOf(node, 1, settings, ctx, null, null).lines.some((line) => line.citation)).toBe(
+        false,
+      );
+    } finally {
+      off();
+    }
   });
 
   test('the view keeps the normal word-space floor on a pinned line with an open field', () => {

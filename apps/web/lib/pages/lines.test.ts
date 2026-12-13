@@ -558,6 +558,32 @@ test('each line starts with at most one column offset', () => {
   ]);
 });
 
+test('a citation continuation puts its visible head before the break and one atom after it', () => {
+  const citation = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+  const rest = { trail: 0, hyphen: false, space: 0, natural: 25 };
+  const decos = lineDecorations(
+    20,
+    [
+      { ...rest, from: 0, to: 5, citation },
+      { ...rest, from: 5, to: 12 },
+    ],
+    {
+      soft: true,
+      citationRows: true,
+      split: false,
+      width: 300,
+      jumpBefore: () => null,
+      column: () => 0,
+    },
+  );
+  expect(decos.filter((d) => d.from === 25 && d.to === 25).map((d) => d.spec.side)).toEqual([
+    -2, -1,
+  ]);
+  expect(
+    decos.filter((d) => d.spec.citationTail).map((d) => [d.from, d.to, d.spec.citationTail]),
+  ).toEqual([[25, 26, citation]]);
+});
+
 test('squeezedLine: a line whose word spaces are drawn below half a space is found (G1-F27)', async () => {
   const { squeezedLine, MIN_SPACE } = await import('./lines');
   const p = para('aaa bbb ccc ddd');

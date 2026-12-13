@@ -23,6 +23,7 @@ import { commandKind, isCommandNode } from '../nodes/rawcmd';
 import { refKind } from '../nodes/ref';
 import { isFootnote } from '../regions';
 import { isCommand } from '../printed';
+import type { CitationBlock } from '../printed';
 import { printedFeed } from '../printedfeed';
 import { pageShows } from '../shown';
 import { textBlocks } from './settle';
@@ -37,9 +38,14 @@ import { textBlocks } from './settle';
  */
 export function drawnAgain() {
   const drawnAt = new WeakMap<object, string>();
-  return (atom: object, width: number | undefined, otherwise: () => boolean): boolean => {
+  return (
+    atom: object,
+    width: number | undefined,
+    otherwise: () => boolean,
+    label = '',
+  ): boolean => {
     if (width === undefined) return true;
-    const drawn = `${width}|${otherwise()}`;
+    const drawn = `${width}|${otherwise()}|${label}`;
     if (drawnAt.get(atom) === drawn) return false;
     drawnAt.set(atom, drawn);
     return true;
@@ -112,17 +118,35 @@ export const cites: PagesFeature = {
     };
     /** What an atom shows has changed: draw them again, and break the blocks that hold them. */
     let scheduled = false;
-    const changed = () => {
+    let rebuild = false;
+    const hadBlock = new WeakMap<PMNode, CitationBlock>();
+    const changed = (newBuild = false) => {
+      rebuild ||= newBuild;
       if (scheduled) return;
       scheduled = true;
       queueMicrotask(() => {
         scheduled = false;
         const view = env.view();
+        const checkContinued = rebuild && view.dom.querySelector('.pg-cite-head');
+        rebuild = false;
         if (view.isDestroyed) return;
         atoms.redraw();
         const { doc } = view.state;
         let any = false;
         doc.descendants((node, pos) => {
+          if (node.isTextblock) {
+            const exact = feed?.block(node);
+            const continued =
+              !exact &&
+              checkContinued &&
+              (view.nodeDOM(pos) as HTMLElement | null)?.querySelector?.('.pg-cite-head');
+            if (exact !== hadBlock.get(node) || continued) {
+              if (exact) hadBlock.set(node, exact);
+              else hadBlock.delete(node);
+              env.forget(node);
+              any = true;
+            }
+          }
           if (
             node.type.name !== 'cite' &&
             node.type.name !== 'ref' &&
@@ -136,7 +160,9 @@ export const cites: PagesFeature = {
           // sizing every box again, in hundreds of steps each a walk of the paper) was most of
           // the work between keys on a long paper (G1-F23).
           const size = atoms.widths[node.type.name] ?? atoms.sharedWidths[node.type.name];
-          if (!again(node, size?.(node), () => drawnOtherwise(node))) return;
+          const label =
+            node.type.name === 'cite' ? cite.shown(node.attrs.src, node).text : undefined;
+          if (!again(node, size?.(node), () => drawnOtherwise(node), label)) return;
           env.forget(doc.resolve(pos).parent);
           any = true;
         });
@@ -204,7 +230,24 @@ export const cites: PagesFeature = {
       plugins: [atoms.plugin],
       nodeViews: atoms.nodeViews,
       sharedNodeViews: atoms.sharedNodeViews,
-      layout: { inlineWidth: atoms.widths, sharedInlineWidth: atoms.sharedWidths },
+      layout: {
+        inlineWidth: atoms.widths,
+        sharedInlineWidth: atoms.sharedWidths,
+        citationBlock: (node) => {
+          const block = feed?.block(node);
+          if (!block) return;
+          for (const [offset, split] of block.splits) {
+            const atom = node.nodeAt(offset);
+            if (
+              atom?.type.name !== 'cite' ||
+              atom.marks.length ||
+              printed().get(atom.attrs.src) !== split.text
+            )
+              return;
+          }
+          return block;
+        },
+      },
       // Once the editor has the file's text: the builds are asked what they printed.
       start(view) {
         feed = printedFeed({
@@ -217,7 +260,7 @@ export const cites: PagesFeature = {
             printedBy = build;
             // The look may have named another sans (Helvetica beside Times): asked for.
             loadSans();
-            if (differs) changed();
+            if (differs) changed(true);
             // After the redraw: a test, or a person, may look.
             queueMicrotask(() => queueMicrotask(() => void (root.dataset.printed = build)));
           },

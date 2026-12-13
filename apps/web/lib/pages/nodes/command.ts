@@ -27,12 +27,13 @@ import { type Bridge, type Command, type CommandResult } from '@paperweave/bridg
 import { parse } from '@paperweave/latex';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection } from '@tiptap/pm/state';
-import type { EditorView, NodeView } from '@tiptap/pm/view';
+import type { Decoration, EditorView, NodeView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import type { HeldEdits } from '../held';
 import { faceClasses, type MacroFace } from '../macroface';
 import { type Mini, miniEditor, type MiniExit } from '../mini-editor';
 import { LOGO_CSS, logoNodes } from '../logo';
+import type { CitationPieces } from '../printed';
 import { NOTE_CSS, type NoteBox, openNote } from './footnote';
 
 /** What an atom shows, and where that came from. */
@@ -139,7 +140,12 @@ export type Atoms = {
   /** The node views for the types this owns. */
   nodeViews: Record<
     string,
-    (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView
+    (
+      node: PMNode,
+      view: EditorView,
+      getPos: () => number | undefined,
+      decos?: readonly Decoration[],
+    ) => NodeView
   >;
   plugin: Plugin;
   /** The width of an atom as drawn, by node type, for the types this owns (`size`: its block's
@@ -153,7 +159,12 @@ export type Atoms = {
   /** The node views for a type that is shared: undefined for a node this does not draw. */
   sharedNodeViews: Record<
     string,
-    (node: PMNode, view: EditorView, getPos: () => number | undefined) => NodeView | undefined
+    (
+      node: PMNode,
+      view: EditorView,
+      getPos: () => number | undefined,
+      decos?: readonly Decoration[],
+    ) => NodeView | undefined
   >;
   /** What an atom shows has changed (a build, the bibliography): draw them all again. */
   redraw(): void;
@@ -496,7 +507,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     if (available !== undefined && isCitation(kind, original))
       rememberLayout(node, at.size, available);
     if (current && current.node === node && current.open)
-      return fieldWidth(current.open.mini.value());
+      return current.widthWhileOpen(current.open.mini.value());
     const marks = marksOf(node);
     const shown = inColumn(kind, original, marks, at);
     // The LaTeX of a command, as the page draws LaTeX: in the width the layout has always had.
@@ -543,23 +554,54 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     private readonly view: EditorView;
     private readonly getPos: () => number | undefined;
     private readonly kind: Kind;
+    private citationTail?: CitationPieces;
 
-    constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
+    constructor(
+      node: PMNode,
+      view: EditorView,
+      getPos: () => number | undefined,
+      decos?: readonly Decoration[],
+    ) {
       this.view = view;
       this.getPos = getPos;
       this.node = node;
       this.kind = kindOf(node)!;
+      this.citationTail = decos?.find((d) => d.spec.citationTail)?.spec.citationTail;
       this.dom = document.createElement('span');
       byDom.set(this.dom, this);
       live.add(this);
       this.show();
     }
 
+    widthWhileOpen(draft: string) {
+      const tail = this.citationTail;
+      return tail
+        ? Math.min(
+            fieldWidth(draft),
+            layoutFor(this.node).size * measure(tail.tail, marksOf(this.node)),
+          )
+        : fieldWidth(draft);
+    }
+
+    private drawn(shown: Shown, marks: readonly string[]) {
+      const tail = this.citationTail;
+      if (tail && shown.how === 'build' && shown.text === tail.text)
+        return { ...shown, text: tail.tail, printedText: tail.text, em: undefined };
+      return inColumn(this.kind, shown, marks, layoutFor(this.node));
+    }
+
+    private classes(classes: string) {
+      const outside = this.dom.className
+        .split(/\s+/)
+        .filter((name) => name && !name.startsWith('pw-'));
+      this.dom.className = [...outside, classes].join(' ');
+    }
+
     /** Refit a box or recalculate placeholder padding when its face arrives. */
     refit() {
       const original = this.kind.shown(this.node.attrs.src, this.node);
       const marks = marksOf(this.node);
-      const shown = inColumn(this.kind, original, marks, layoutFor(this.node));
+      const shown = this.drawn(original, marks);
       if (
         original.room !== undefined ||
         (isCitation(this.kind, shown) && shown.text !== this.dom.textContent)
@@ -581,18 +623,14 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
     show() {
       const src: string = this.node.attrs.src;
       const marks = marksOf(this.node);
-      const shown = inColumn(
-        this.kind,
-        this.kind.shown(src, this.node),
-        marks,
-        layoutFor(this.node),
-      );
+      const shown = this.drawn(this.kind.shown(src, this.node), marks);
       const dom = this.dom;
       // Its LaTeX stands in as every raw atom has been drawn: by the galley's atom style.
-      dom.className =
+      this.classes(
         shown.how === 'source'
           ? `pw-atom pw-${this.kind.type} pw-c pw-c-source`
-          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${liftOf(shown) ? ` pw-c-${liftOf(shown)}` : ''}`;
+          : `pw-c pw-${this.kind.type} pw-c-${shown.how}${shown.mono ? ' pw-c-mono' : ''}${liftOf(shown) ? ` pw-c-${liftOf(shown)}` : ''}`,
+      );
       const face = classesOf(shown.face, marks);
       if (shown.how === 'build' || shown.how === 'typeset') dom.classList.add(...face);
       if (shown.preserveSpaces) dom.classList.add('pw-c-spaces');
@@ -632,10 +670,15 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       );
     }
 
-    update(node: PMNode) {
+    update(node: PMNode, decos?: readonly Decoration[]) {
       if (node.type !== this.node.type || (this.kind.draws && !this.kind.draws(node))) return false;
       const was = this.node;
       this.node = node;
+      const previousTail = this.citationTail;
+      this.citationTail = decos?.find((d) => d.spec.citationTail)?.spec.citationTail;
+      const splitChanged =
+        previousTail?.text !== this.citationTail?.text ||
+        previousTail?.tail !== this.citationTail?.tail;
       const o = this.open;
       const src: string = node.attrs.src;
       if (o) {
@@ -646,7 +689,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
             // Nothing typed here (or what they wrote is what was typed): the field follows them.
             o.base = src;
             o.mini.set(src);
-            o.mini.dom.style.width = `${fieldWidth(src)}px`;
+            o.mini.dom.style.width = `${this.widthWhileOpen(src)}px`;
           } else {
             // Typed here: nothing typed is touched, and leaving will find the text changed and
             // refuse to overwrite it.
@@ -657,7 +700,8 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           }
         }
         // The layout was made for the node that was; ask for it again for this one.
-        if (was !== node) this.later(() => this.size());
+        if (splitChanged) o.mini.dom.style.width = `${this.widthWhileOpen(o.mini.value())}px`;
+        if (was !== node || splitChanged) this.later(() => this.size());
       } else if (this.noteBox) {
         // Its note is open: what is written in it now is drawn there (each key typed in it comes
         // back so, and is drawn already; an undo or a co-author's change is not). The mark is
@@ -666,7 +710,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
           this.later(() => {
             if (this.noteBox && !this.noteBox.sync()) this.closeNote('blur');
           });
-      } else if (!node.sameMarkup(was)) this.show();
+      } else if (!node.sameMarkup(was) || splitChanged) this.show();
       return true;
     }
 
@@ -786,7 +830,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       };
       current = byDom.get(this.dom) ?? null;
       const dom = this.dom;
-      dom.className = `pw-c pw-${this.kind.type} pw-open`;
+      this.classes(`pw-c pw-${this.kind.type} pw-open`);
       dom.style.width = '';
       // (A placeholder's room around its mark is not the field's.)
       dom.style.paddingLeft = dom.style.paddingRight = '';
@@ -794,7 +838,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       dom.removeAttribute('role');
       dom.removeAttribute('aria-label');
       dom.removeAttribute('title');
-      mini.dom.style.width = `${fieldWidth(base)}px`;
+      mini.dom.style.width = `${this.widthWhileOpen(base)}px`;
       // The selection is the atom itself, so that the editor knows where the caret is.
       if (!(
         this.view.state.selection instanceof NodeSelection && this.view.state.selection.from === pos
@@ -814,7 +858,7 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
       o.refused = false;
       this.dom.classList.remove('pw-held');
       if (o.problem !== null && !o.changed) this.say('');
-      o.mini.dom.style.width = `${fieldWidth(o.mini.value())}px`;
+      o.mini.dom.style.width = `${this.widthWhileOpen(o.mini.value())}px`;
       this.size();
     }
 
@@ -1001,13 +1045,20 @@ export function createAtoms(env: AtomEnv, kinds: readonly Kind[]): Atoms {
   const shared = [...new Set(kinds.filter((k) => k.draws).map((k) => k.type))];
   return {
     nodeViews: Object.fromEntries(
-      owned.map((k) => [k.type, (node, view, getPos) => new AtomView(node, view, getPos)]),
+      owned.map((k) => [
+        k.type,
+        (node, view, getPos, decos) => new AtomView(node, view, getPos, decos),
+      ]),
     ),
     sharedNodeViews: Object.fromEntries(
       shared.map((type) => [
         type,
-        (node: PMNode, view: EditorView, getPos: () => number | undefined) =>
-          kindOf(node) ? new AtomView(node, view, getPos) : undefined,
+        (
+          node: PMNode,
+          view: EditorView,
+          getPos: () => number | undefined,
+          decos?: readonly Decoration[],
+        ) => (kindOf(node) ? new AtomView(node, view, getPos, decos) : undefined),
       ]),
     ),
     plugin,

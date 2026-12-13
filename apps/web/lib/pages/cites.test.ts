@@ -3,6 +3,7 @@
 // replace one, and how the feed asks each build what it printed.
 import { model, projector, schema } from '@paperweave/bridge';
 import { type LineMap, macroRegistry, mathMacros, parse } from '@paperweave/latex';
+import { Decoration } from '@tiptap/pm/view';
 import { describe, expect, test, vi } from 'vitest';
 import type { Bibliography } from '../bibliography';
 import type { Numbers } from '../numbers';
@@ -58,6 +59,7 @@ test('the breaker and citation view use the part width and text scale together',
   };
   let fontsArrived = () => {};
   class Element {
+    className = '';
     textContent = '';
     attributes = new Map<string, string>();
     classList = { add() {} };
@@ -179,6 +181,19 @@ test('the breaker and citation view use the part width and text scale together',
     expect(mark.textContent).toBe(long);
     expect(atoms.widths.cite(node)).toBe(95);
     expect(atoms.notAsBuilt(node)).toBeNull();
+
+    const parts = { text: long, head: '(All the authors', tail: 'of the long cited paper, 2019)' };
+    const tail = Decoration.node(
+      0,
+      1,
+      { 'data-citation-tail': parts.tail },
+      { citationTail: parts },
+    );
+    view.update!(node, [tail], {} as Parameters<NonNullable<typeof view.update>>[2]);
+    expect(mark.textContent).toBe(parts.tail);
+    expect(mark.attributes.get('aria-label')).toContain(long);
+    view.update!(node, [], {} as Parameters<NonNullable<typeof view.update>>[2]);
+    expect(mark.textContent).toBe(long);
 
     widths[long] = 400;
     fontsArrived();

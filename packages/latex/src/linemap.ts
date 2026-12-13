@@ -39,6 +39,8 @@ export type MapLine = {
   hyphen: boolean;
   how: LineProof;
 };
+/** The source extent of a citation, when its print crosses this line end. */
+type CitationLine = Omit<MapLine, 'how'> & { how: LineProof | 'inside-cite' };
 export type BlockLines = {
   file: string;
   /** The block, as UTF-16 offsets into the file as it was built. */
@@ -50,8 +52,8 @@ export type BlockLines = {
   kind: 'para' | 'item';
   /** Every line of the block if it is `exact`; none otherwise. */
   lines: MapLine[];
-  /** PDF line boxes for reading a split citation, whose internal break cannot pin the editor. */
-  citationLines?: Pick<MapLine, 'page' | 'x' | 'y' | 'width'>[];
+  /** Line boxes for a paragraph that can be set with a citation continuation at its break. */
+  citationLines?: CitationLine[];
   confidence: 'exact' | 'partial' | 'none';
   /** Why it is not exact: the first reason found. */
   why?: string;
@@ -561,15 +563,18 @@ function mapBlock(
     x: round(l.x),
     y: round(l.y),
     width: round(l.w),
+    ...(Number.isFinite(l.lead) ? { lead: round(l.lead) || 0 } : {}),
   });
   if (lead) block.lead = lead;
   if (!out.every((l) => l.how !== 'inside-cite')) {
-    block.citationLines = lines.map(boxOf);
+    block.citationLines = lines.map((l, j) => ({
+      ...boxOf(l),
+      ...(out[j] ?? { to, next: null, hyphen: false, how: 'end' }),
+    }));
     return fail('a line end falls inside a citation');
   }
   block.lines = lines.map((l, j) => ({
     ...boxOf(l),
-    ...(Number.isFinite(l.lead) ? { lead: round(l.lead) || 0 } : {}),
     ...(out[j] ?? { to, next: null, hyphen: false, how: 'end' }),
   }));
   block.confidence = 'exact';

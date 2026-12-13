@@ -394,6 +394,7 @@ export function pagesKeys(
     goal = null;
     // Native End can leave the caret in place on macOS. Use the paragraph's end explicitly.
     if (end && at.li === at.lines.length - 1) return go(view, at.pos + line.to, shift);
+    if (end && line.citation) return go(view, at.pos + line.to + 1, shift);
     // A line that ends inside a word (its hyphen is the style sheet's) ends, for End, where the
     // word does, on the line below (G1-F31): the browser's End put the caret after "dura", and
     // what was typed went into "durability".

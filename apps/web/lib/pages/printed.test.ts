@@ -176,6 +176,13 @@ describe('printedAtoms', () => {
       text: '(Smith and Brown, 2019)',
       how: 'build',
     });
+    const block = printedReading(map, pages, here(src), 'main.tex').blocks?.get('Earlier');
+    expect(block?.ends).toEqual([{ to: 'Earlier work '.length, hyphen: false, citation: true }]);
+    expect(block?.splits.get('Earlier work '.length)).toEqual({
+      text: '(Smith and Brown, 2019)',
+      head: '(Smith',
+      tail: 'and Brown, 2019)',
+    });
     const edited = here(src.replace('Earlier', 'Previous'));
     expect(printedAtoms(map, pages, edited, 'main.tex').size).toBe(0);
 

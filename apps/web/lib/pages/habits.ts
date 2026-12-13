@@ -67,14 +67,17 @@ export function dollarOpen(rest: string): boolean {
  * many are closed, whether one is still open, and whether something else follows the last closed
  * one. A brace after a backslash (`\{`) is a character, not a group's edge.
  */
-export function groupsTyped(rest: string): { closed: number; open: boolean; over: boolean } {
+export function groupsTyped(
+  rest: string,
+  literalFirst = false,
+): { closed: number; open: boolean; over: boolean } {
   let closed = 0;
   let i = 0;
   while (rest[i] === '{') {
     let depth = 0;
     for (; i < rest.length; i++) {
       const c = rest[i];
-      if (c === '\\') i++;
+      if (c === '\\' && !(literalFirst && !closed)) i++;
       else if (c === '{') depth++;
       else if (c === '}' && --depth === 0) break;
     }

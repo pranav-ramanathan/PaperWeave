@@ -11,8 +11,10 @@ import {
   parse,
   reparse,
   sourceOnly,
+  typedArgumentHazard,
   type Piece,
   type Unchanged,
+  unescapeTyping,
 } from '@paperweave/latex';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { ReplaceAroundStep, ReplaceStep } from '@tiptap/pm/transform';
@@ -710,17 +712,29 @@ export class Bridge {
   }
 
   /**
-   * Find the source span if it holds exactly the escaped text. An inline formula can replace
-   * text within a style group, except typewriter text, where dollars are literal.
+   * Find the source span if it holds exactly the escaped text. A typed inline command may
+   * have style marks and ligatures, which are read from its source. Dollars in typewriter
+   * text remain literal.
    */
-  private typed(state: EditorState, from: number, to: number, formula: boolean) {
+  private typed(
+    state: EditorState,
+    from: number,
+    to: number,
+    kind: 'inline' | 'formula' | 'plain',
+  ) {
     const $from = state.doc.resolve(from);
     const $to = state.doc.resolve(to);
     if (from >= to || !$from.parent.isTextblock || !$from.sameParent($to)) return null;
     let words = '';
     let textOnly = true;
+    let styled = false;
     $from.parent.content.cut($from.parentOffset, $to.parentOffset).forEach((n) => {
-      if (n.isText && !n.marks.some((mark) => !formula || mark.type.name === 'texttt'))
+      styled ||= n.marks.length > 0;
+      if (
+        n.isText &&
+        (kind === 'inline' ||
+          !n.marks.some((mark) => kind === 'plain' || mark.type.name === 'texttt'))
+      )
         words += n.text;
       else textOnly = false;
     });
@@ -729,9 +743,13 @@ export class Bridge {
     if (!textOnly || !spot || spot.block < 0 || src !== this.model.parsed.src) return null;
     const a = toSrc(this.model, state.doc, from, 1);
     const b = toSrc(this.model, state.doc, to, -1);
-    if (b <= a || src.slice(a, b) !== escape(words) || inPair(src, a) || inPair(src, b))
-      return null;
-    return { a, b, src };
+    const encoded = src.slice(a, b);
+    if (kind === 'inline') {
+      words = unescapeTyping(encoded);
+      if (typedArgumentHazard(words, styled || $from.parent.type.name === 'heading')) return null;
+    }
+    if (b <= a || encoded !== escape(words) || inPair(src, a) || inPair(src, b)) return null;
+    return { a, b, src, words };
   }
 
   /**
@@ -747,14 +765,22 @@ export class Bridge {
     state: EditorState,
     from: number,
     to: number,
-    latex: string,
+    /** Omit to promote an inline command from the exact characters typed into the source. */
+    latex?: string,
     /** `latex` is a style group's two ends (`\\emph{}`), which text typed next goes between. */
     group = false,
   ): boolean {
-    const formula = latex.startsWith('$') && latex.endsWith('$');
-    const typed = latex ? this.typed(state, from, to, formula) : null;
+    const kind =
+      latex === undefined
+        ? 'inline'
+        : latex.startsWith('$') && latex.endsWith('$')
+          ? 'formula'
+          : 'plain';
+    const typed = this.typed(state, from, to, kind);
     if (!typed) return false;
-    const { a, b, src } = typed;
+    const { a, b, src, words } = typed;
+    latex ??= words.replaceAll('\u00a0', '~');
+    if (!latex) return false;
     if ((latex.startsWith('$') && src[a - 1] === '$') || (latex.endsWith('$') && src[b] === '$'))
       return false;
     const lead = guard(src.slice(0, a), latex);
@@ -763,8 +789,10 @@ export class Bridge {
     if (HALF.test(replacement)) return false;
     const text = src.slice(0, a) + replacement + src.slice(b);
     const old = this.model.parsed;
+    const exact =
+      kind === 'inline' ? { from: a + lead.length, to: a + lead.length + latex.length } : undefined;
     if (
-      !containedTyped(old, reparse(old, text), a, b - a, replacement.length, group) ||
+      !containedTyped(old, reparse(old, text), a, b - a, replacement.length, group, exact) ||
       !containedTyped(
         old,
         parse(text, old.transparent, { ligatures: old.ligatures }),
@@ -772,6 +800,7 @@ export class Bridge {
         b - a,
         replacement.length,
         group,
+        exact,
       )
     )
       return false;

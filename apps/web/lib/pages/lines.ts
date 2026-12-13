@@ -47,7 +47,9 @@ import {
   type WordInput,
 } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection } from '@tiptap/pm/state';
 import { Decoration } from '@tiptap/pm/view';
+import type { CitationPieces } from './printed';
 // Not in the package's index; the same module the layout worker's cache loads.
 import { hyphenateEnglish } from '../../../../packages/layout/src/hyphenate.ts';
 
@@ -60,6 +62,8 @@ export type Line = {
   trail: number;
   /** The line ends inside a word and shows a hyphen that is not in the text. */
   hyphen: boolean;
+  /** The first piece of the citation whose atom starts the next line. */
+  citation?: CitationPieces;
   /** Added to every word space of the line so that it fills its width. 0: not stretched. */
   space: number;
   /** The line's width before that is added (its indent not counted, its hyphen counted). */
@@ -740,15 +744,16 @@ export function texLine(
   justify: boolean,
   measure: Measure,
   face: number,
+  atomDelta = 0,
 ): Line {
   const end = to - trail;
   const dash = hyphen ? measure('-', fontAt(para, to)) : 0;
-  const natural = widthOf(para, from, end, measure) + dash;
+  const natural = widthOf(para, from, end, measure) + dash + atomDelta;
   // Room left at the line's end: a little per box the line is drawn in (`slackOf`).
   const room = avail - slackOf(para, from, end);
   if (!justify && natural <= room) return { from, to, trail, hyphen, space: 0, natural };
   let gaps = 0;
-  let fixed = dash;
+  let fixed = dash + atomDelta;
   for (let c = from; c < end; c++) if (isGap(para.text[c])) gaps++;
   for (const r of para.runs) {
     if (r.to <= from) continue;
@@ -757,7 +762,8 @@ export function texLine(
     if (correctionIn(r, from, end, para.text.length)) fixed += r.italic!;
   }
   // The letters at a share of their size, measured so: what of the line is not at its own size.
-  const at = (share: number) => widthOf(para, from, end, atShare(measure, share)) - fixed + dash;
+  const at = (share: number) =>
+    widthOf(para, from, end, atShare(measure, share)) - fixed + dash + atomDelta;
   const { space, fit, drawn } = fitLine(natural - fixed, fixed, gaps, face, room, at);
   return { from, to, trail, hyphen, space, natural, ...(fit !== 1 ? { fit, fitted: drawn } : {}) };
 }
@@ -854,6 +860,7 @@ export type LineSetting = {
   /** Lines are elements that do not wrap, in a block that does (`pre-wrap`): find-in-page
    * finds a phrase across a line end. Off: every line end is a `<br>` (spike's `ends=hard`). */
   soft: boolean;
+  citationRows?: boolean;
   /** The block is split across slices: it is as wide as the text block, and each of its lines
    * is set in to its column (spike change 1). */
   split: boolean;
@@ -925,14 +932,62 @@ export function lineDecorations(
     }
     if (li < lines.length - 1) {
       const jump = s.jumpBefore(li + 1);
-      const soft = wraps(lines, li, s);
+      const soft = !s.citationRows && wraps(lines, li, s);
+      if (line.citation) {
+        const pieces = line.citation;
+        out.push(
+          Decoration.widget(
+            pos + line.to,
+            (view, getPos) => {
+              const first = document.createElement('span');
+              first.className = 'pg-l pw-c pg-cite-head';
+              first.dataset.line = '';
+              first.textContent = pieces.head;
+              first.setAttribute('aria-hidden', 'true');
+              first.onmousedown = (event) => {
+                const at = getPos();
+                if (
+                  at === undefined ||
+                  event.button !== 0 ||
+                  view.state.doc.nodeAt(at)?.type.name !== 'cite'
+                )
+                  return;
+                event.preventDefault();
+                event.stopPropagation();
+                view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+                view.focus();
+              };
+              first.ondblclick = (event) => {
+                const at = getPos();
+                const atom = at === undefined ? null : view.state.doc.nodeAt(at);
+                if (event.button !== 0 || at === undefined || atom?.type.name !== 'cite') return;
+                view.someProp('handleDoubleClickOn', (handle) =>
+                  handle(view, at, atom, at, event, true),
+                );
+              };
+              return first;
+            },
+            { side: -2, key: 'cite-head:' + pieces.head, marks: [], ignoreSelection: true },
+          ),
+          Decoration.node(
+            pos + line.to,
+            pos + line.to + 1,
+            { 'data-citation-tail': pieces.tail, 'data-citation-text': pieces.text },
+            { citationTail: pieces },
+          ),
+        );
+      }
       // Where the line may wrap after the spaces it ends in, the browser wraps there itself.
       if (!(soft && line.trail && !line.hyphen && jump === null))
         out.push(
-          Decoration.widget(pos + line.to, lineEnd(line.hyphen, jump, soft, said[li]), {
-            side: -1,
-            key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}${said[li] ? `:${said[li]!.rest}:${said[li]!.after}` : ''}`,
-          }),
+          Decoration.widget(
+            pos + line.to,
+            lineEnd(line.hyphen, jump, soft, said[li], s.citationRows),
+            {
+              side: -1,
+              key: `${line.hyphen ? 'hy' : 'br'}${jump ?? ''}${soft ? 's' : ''}${s.citationRows ? 'c' : ''}${said[li] ? `:${said[li]!.rest}:${said[li]!.after}` : ''}`,
+            },
+          ),
         );
     }
     const spacing = line.space !== 0 ? `word-spacing:${line.space.toFixed(3)}px` : '';
@@ -993,11 +1048,19 @@ export function goesOn(para: Para, from: number, to: number): Said | null {
  * the rest of its word (`said`) to a screen reader, and what follows it on the next line, in
  * place of the piece hidden there.
  */
-function lineEnd(hyphen: boolean, jump: number | null, soft: boolean, said: Said | null) {
+function lineEnd(
+  hyphen: boolean,
+  jump: number | null,
+  soft: boolean,
+  said: Said | null,
+  citationRows?: boolean,
+) {
   return () => {
     let end: HTMLElement;
-    if (jump === null) end = document.createElement(soft ? 'wbr' : 'br');
-    else {
+    if (jump === null) {
+      end = document.createElement(soft ? 'wbr' : 'br');
+      if (citationRows) end.className = 'pg-cite-break';
+    } else {
       end = document.createElement('span');
       end.className = 'pg-jump';
       end.style.marginTop = `${jump}px`;
