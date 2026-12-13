@@ -42,31 +42,32 @@ checks the exact file contents through undo and redo at the capture boundary.
 
 ### Abstract sizing
 
-PR #599 at `b7d0a86e` uses the measured PDF size and inset for a proved flush abstract. All
-five owner-paper abstract body rows drew at 9.96 pt against 9.9626 pt in the PDF. Each met
-the baseline and edge tolerances. The reviewed tree passed 820 unit tests, and the offline
-check inspected 36 archived PDFs. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599)
+PR #599 merged on 13 December from `180d029f` as `27b7ec77`. The reviewed head passed 821
+unit tests. All required checks passed on both revisions. Optional `pages-perf` failed on
+both. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
+[PR CI run 49163526050](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49163526050) ·
+[Main CI run 49164321544](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49164321544)
 
-The exact owner-paper scores, in criterion order, were:
+The exact owner-paper scores are in criterion order.
 
 ```text
 e957cfc8  0 0 0 0 1856 36 159 384 8 65 0 1 0 480 25 13 8
-b7d0a86e  0 0 0 0 1802 36 159 384 8 65 0 1 0 480 25 13 5
+180d029f  0 0 0 0 1793 36 160 384 8 65 0 1 0 478 25 13 9
+27b7ec77  0 0 0 0 1794 36 159 384 8 65 0 1 0 480 25 13 8
 ```
 
-Both runs completed 14 builds. The first 13 build inputs matched byte for byte. The final
-undo ended at different source, so the total score changes cannot be attributed entirely
-to abstract typography.
+The PR-head and post-merge runs each completed all 14 builds and passed every committed
+baseline criterion. The first 13 build hashes matched `e957cfc8`. The final undo source
+varied, limiting direct comparison of the totals.
 
-The required split-citation test failed at `pages-printed.spec.ts:887` because undo after the
-rebuild did not restore the source. Enter had closed the field as designed, and the root page
-was active when the failure was recorded. Optional `pages-perf` also failed. Resolve the
-citation failure first. [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
+The heading and all five abstract body rows met the PDF size and position tolerances. The
+body rows drew at 9.96 pt against 9.9626 pt in the PDF. The heading kept its position through
+edit 5 while the first paragraph reflowed. The split-citation regression checks that the editor
+regains focus on save and keeps it through the rebuild, then undo restores the source. This
+resolves the earlier failure at `pages-printed.spec.ts:887`.
+[Earlier CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
 
-`origin/pages/abstract-title-position` at `cb73ef33` sets the proved heading's size and baseline
-gap from the first abstract line. All 820 unit tests passed. Verify the heading in the browser
-and run the exact owner paper before updating #599.
-[Heading follow-up](https://github.com/pranav-ramanathan/PaperWeave/commit/cb73ef33)
+The owner's Mac visual trial and separate strict scorer calibration remain open.
 
 ## 13 December release checkpoint
 
@@ -134,8 +135,8 @@ kept using the split paragraph's block indices after the join. The regression ch
 real downstream move still counts. The fix at `origin/pages/strict-join-checked` (`2990351b`)
 passed 169 unit tests. [Strict candidate](https://github.com/pranav-ramanathan/PaperWeave/commit/2990351b)
 
-1. Use `e957cfc8` as the main product for this comparison. Run article, two columns, the
-   owner paper, and Parts on the exact strict candidate. Keep the fixture,
+1. Retarget the strict scorer to `27b7ec77`, the current main product. Run article, two columns,
+   the owner paper, and Parts on the exact strict candidate. Keep the fixture,
    viewport, and edit cadence matched for each comparison.
 2. Replay complete paired observations with both scorers on the same product. For
    criterion 14, retain all-sheet landing frames and verify that the saved source,

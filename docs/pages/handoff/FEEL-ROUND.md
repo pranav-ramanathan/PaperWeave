@@ -13,7 +13,13 @@ The other parts are reference. Part 8 archives the 10 December launch prompt.
 **The goal** (owner, 16:05 UTC, 9 Dec): editing a paper in Pages should feel like editing the
 actual PDF. Performance comes later. The advisor (a frontier reasoning model) plans and reviews; a strong coder model writes the code.
 
-**Resume here · 13 December 2026.** #598 merged as `e957cfc8`. An unchanged crop now keeps
+**Resume here · 13 December 2026.** #599 merged as `27b7ec77`. The owner paper's abstract heading
+and five body lines match the PDF, and the heading stays put during edit 5. The editor regains
+focus after a split-citation save and keeps it through the rebuild. All required checks passed
+on the PR head and on `main`.
+[Abstract typography release](TEST-LEDGER.md#abstract-sizing)
+
+#598 merged as `e957cfc8`. An unchanged crop keeps
 its proved position when undo restores the surrounding text and the next line map is still
 pending. All required checks passed on PR head `85c9d763` and on `e957cfc8`. The fresh owner-paper
 run on `e957cfc8` completed all 14 builds. The replacement title remained after four undo presses.
@@ -75,20 +81,13 @@ strict verification candidate on the #598 product is `origin/pages/strict-join-c
 
 **What to do first**
 
-1. **Fix the split-citation undo failure blocking #599.** Undo failed to restore the source at
-   `pages-printed.spec.ts:887`. Enter had closed the field as designed, and the root page was
-   active when the failure was recorded. Resolve it before moving the PR to the abstract-heading
-   follow-up. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
-   [CI run 49153777841](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49153777841)
-2. **Track the owner's Mac trial.** Visual acceptance is still open. The #580 overlap
+1. **Track the owner's Mac trial.** Visual acceptance is still open. The #580 overlap
    notice and the screenshot request were sent at the earlier checkpoint.
-3. **Verify strict FEEL-CHECK.** Run article, two columns, the owner paper, and Parts on
-   `2990351b`. Replay both scorers over the same observations and reconcile changed counts and
-   coverage before setting new ceilings.
+2. **Calibrate strict FEEL-CHECK separately.** Retarget the scorer candidate from `2990351b`
+   to the current product, `27b7ec77`. Run article, two columns, the owner paper, and Parts.
+   Replay both scorers over the same observations and reconcile counts and coverage before
+   setting new ceilings.
    [Calibration pickup](TEST-LEDGER.md#resume-strict-calibration)
-4. **Verify the measured abstract heading in the browser.** Follow up on `cb73ef33` after the
-   citation fix. Verify the heading size and baseline, then collect an exact owner-paper run
-   before updating #599. [Abstract sizing](TEST-LEDGER.md#abstract-sizing)
 
 For a new owner-paper run, use the verified archive already on hand if available. It is
 228,248 bytes with SHA-256 `52384a2a4f32e562755e44ced55a58f857f8706425f2f04904190f613531801e`.
@@ -246,7 +245,7 @@ same kinds of regression, not all of them. A kit run took about 14 minutes in th
 ## Part 4: branch status and next steps
 
 The branch notes and PR drafts below record earlier work, including the merge order at the
-pause. Follow Part 0 for current priorities and the restart ledger for the #596 and #598
+pause. Follow Part 0 for current priorities and the restart ledger for the #596, #598, and #599
 release results. Use the resulting `main` product for fresh comparisons. Part 7 covers worktree
 recovery. Line numbers in "Cause (main's code)" refer to `3843d27` unless marked otherwise.
 
@@ -266,11 +265,13 @@ that the restored rows remain visible and the saved source matches the original 
 
 ### Abstract typography in #599
 
-`b7d0a86e` draws the owner paper's five abstract body rows at 9.96 pt, matching the PDF's
-9.9626 pt within the size tolerance. All five rows met the baseline and edge tolerances.
-The split-citation undo test blocks the PR. The heading-size and baseline follow-up at
-`cb73ef33` passed 820 unit tests. Browser verification and the exact owner comparison are
-pending. [PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
+`27b7ec77` merged the verified head `180d029f`. The abstract heading and all five body rows
+met the PDF size and position tolerances. The heading kept its proved position through edit 5
+while the first body row reflowed. The split-citation regression verified that the editor
+regains focus on save and keeps it through the rebuild, and that undo restores the source.
+The exact PR-head and post-merge owner runs each completed 14 builds and passed every
+committed baseline criterion.
+[PR #599](https://github.com/pranav-ramanathan/PaperWeave/pull/599) ·
 [Scorecards and CI](TEST-LEDGER.md#abstract-sizing)
 
 ### Earlier test speed and acceptance checks
