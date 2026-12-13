@@ -121,8 +121,9 @@ export function pinnedLines(
     if (pieces) {
       const atom = para.runs.find((r) => r.from === to)?.atom;
       if (atom === undefined) return null;
-      tail = citation!.width(to, pieces.tail) - atom;
-      line.citation = pieces;
+      const tailWidth = citation!.width(to, pieces.tail);
+      tail = tailWidth - atom;
+      line.citation = { ...pieces, tailWidth };
     }
     lines.push(line);
     from = to;

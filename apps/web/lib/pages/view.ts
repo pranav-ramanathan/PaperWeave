@@ -448,8 +448,21 @@ function frozenOf(typing: Typing, para: Para): Line[] {
   const upTo = Math.min(sameUpTo(typing.was.para, para), typing.offset);
   const keep: Line[] = [];
   const old = typing.was.lines;
-  for (let li = 0; li < old.length - 1 && old[li].to <= upTo && !old[li].citation; li++)
-    keep.push(old[li]);
+  for (let li = 0; li < old.length - 1 && old[li].to <= upTo; li++) {
+    const line = old[li];
+    if (line.citation) {
+      const atom = typing.node.nodeAt(line.to);
+      const was = typing.from?.nodeAt(line.to);
+      if (
+        line.to >= upTo ||
+        !atom ||
+        !was?.eq(atom) ||
+        !citationStillDrawn(typing.node, line.to, line.citation.text)
+      )
+        break;
+    }
+    keep.push(line);
+  }
   return keep;
 }
 

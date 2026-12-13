@@ -892,12 +892,21 @@ test('the public two-column paper shows and edits its lone split citation', asyn
 
   const releaseAfterUndo = await holdAfter(page, undone);
   try {
+    const citingRows = async () => blockOf(await rowsOf(page), 'The measurements in this paper');
+    const [beforeTyping] = await citingRows();
     const comma = await pointIn(page, ', which compared drawn lines', 1, 'start');
     await page.mouse.click(comma.x + 0.5, comma.y);
     await expect(page.locator(GALLEY)).toBeFocused();
     const words = ' too';
     await keysArrive(page, words.length, () => page.keyboard.type(words, { delay: 30 }));
     await savedSource(page, source.replace(command, command + words));
+    await still(page);
+    const [afterTyping, continuation] = await citingRows();
+    expect(afterTyping.text).toBe(beforeTyping.text);
+    expect(afterTyping.base).toBeCloseTo(beforeTyping.base, 1);
+    expect(afterTyping.left).toBeCloseTo(beforeTyping.left, 1);
+    expect(afterTyping.right).toBeCloseTo(beforeTyping.right, 1);
+    expect(squash(continuation.text)).toMatch(/^andQuist,2019\)too,/);
     for (let i = 0; i < words.length; i++) await page.keyboard.press('Backspace');
     await savedSource(page, source);
     await atRest(page, { held: true });

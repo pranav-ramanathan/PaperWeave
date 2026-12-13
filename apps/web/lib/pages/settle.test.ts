@@ -8,12 +8,22 @@ import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { describe, expect, test, vi } from 'vitest';
+import { replica } from '../../../../packages/bridge/src/harness';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { type FeatureEnv, mountFeatures } from './feature';
 import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
-import { ATOM, drawnWidth, FIT, type Line, type Measure, type Para, type Setting } from './lines';
+import {
+  ATOM,
+  drawnWidth,
+  FIT,
+  type Line,
+  type Measure,
+  type Para,
+  type Setting,
+  widthOf,
+} from './lines';
 import {
   type Heard,
   heardBuilds,
@@ -28,7 +38,7 @@ import {
   untilMade,
 } from './settle';
 import { ARTICLE } from './sheets';
-import { partOf } from './view';
+import { partOf, typingOf } from './view';
 import { pageShows } from './shown';
 
 // ---------------------------------------------------------------- A build, typeset by hand
@@ -409,6 +419,71 @@ describe('pinnedLines', () => {
       off();
     }
   });
+
+  test.each(['tex', 'first-fit'] as const)(
+    '%s keeps the citation head on its original row when typing after the tail',
+    (policy) => {
+      const lead = 'The measurements in this paper follow earlier work ';
+      const command = '\\citep{marlow2019}';
+      const label = { text: '(Marlow and Quist, 2019)', head: '(Marlow', tail: 'and Quist, 2019)' };
+      const following = ', which compared drawn lines with the lines ';
+      const source = lead + command + following + 'of the printed file, one page at a time.';
+      const editor = replica(source);
+      const paragraph = editor.state.doc.child(0);
+      const offset = lead.length;
+      const { ctx } = pinnedPart(paragraph, 0, 0);
+      ctx.policy = policy;
+      ctx.pins.delete(paragraph);
+      ctx.parts.inlineWidth.set('cite', () => measure(label.text, 'f'));
+      ctx.parts.citationBlock.push((part) =>
+        part === paragraph
+          ? {
+              ends: [
+                { to: offset, hyphen: false, citation: true },
+                { to: offset + 1 + following.length, hyphen: false },
+              ],
+              splits: new Map([[offset, label]]),
+            }
+          : undefined,
+      );
+      const settings = { ...set, width: 400, indent: 0 };
+      let printed = label.text;
+      const off = pageShows(() => printed);
+      try {
+        const before = partOf(paragraph, 1, settings, ctx, null, null);
+        const [head] = before.lines;
+        expect(head.citation?.head).toBe(label.head);
+        editor.select(1 + offset + 1);
+
+        let typed = '';
+        const type = (key: string) => {
+          const old = editor.state;
+          const tr = old.tr.insertText(key);
+          expect(editor.dispatch(tr)).toBe(true);
+          const typing = typingOf(old, editor.state, ctx.texts, tr.mapping);
+          return partOf(editor.state.selection.$head.parent, 1, settings, ctx, null, typing);
+        };
+        for (const key of ' too') {
+          const layout = type(key);
+          typed += key;
+          expect(editor.src).toBe(source.replace(command, command + typed));
+          expect(layout.lines[0]).toBe(head);
+          expect(layout.pinned).toBe(false);
+          expect(tooWide(layout.para, layout.lines, settings)).toBe(false);
+          const tail = layout.lines[1];
+          expect(tail.from).toBe(offset);
+          expect(layout.para.text[tail.from]).toBe(ATOM);
+          const rest = widthOf(layout.para, tail.from + 1, tail.to - tail.trail, measure);
+          expect(tail.natural).toBe(rest + measure(label.tail, 'f'));
+        }
+
+        printed = '(Marlow and Quist, 2023)';
+        expect(type('!').lines.some((line) => line.citation)).toBe(false);
+      } finally {
+        off();
+      }
+    },
+  );
 
   test('the view keeps the normal word-space floor on a pinned line with an open field', () => {
     const node = schema.nodes.paragraph.create(null, [

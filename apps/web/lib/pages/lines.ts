@@ -62,8 +62,8 @@ export type Line = {
   trail: number;
   /** The line ends inside a word and shows a hyphen that is not in the text. */
   hyphen: boolean;
-  /** The first piece of the citation whose atom starts the next line. */
-  citation?: CitationPieces;
+  /** The first piece of the citation whose atom starts the next line, with its tail measured. */
+  citation?: CitationPieces & { tailWidth: number };
   /** Added to every word space of the line so that it fills its width. 0: not stretched. */
   space: number;
   /** The line's width before that is added (its indent not counted, its hyphen counted). */
@@ -261,6 +261,8 @@ export function breakText(
   measure: Measure,
   opts: BreakOptions = {},
 ): Broken {
+  const split = opts.frozen?.findLastIndex((line) => line.citation) ?? -1;
+  if (split >= 0) return breakContinuation(para, set, measure, opts, split);
   if (opts.policy === 'tex' && /[^ \u00a0]/.test(para.text)) {
     const tex = texLines(para, set, measure, opts.frozen ?? []);
     const firstOverfull = tex.lines.findIndex((line, i) => lineTooWide(para, line, set, i));
@@ -298,6 +300,43 @@ export function breakText(
     from = end.to;
   }
   return { lines: firstFit(para, set, measure, kept), frozen: kept.length };
+}
+
+/**
+ * The head of a continued citation is already fixed above the caret. Break from its tail, with
+ * the atom at that piece's width and every offset still referring to the one source node.
+ */
+function breakContinuation(
+  para: Para,
+  set: Setting,
+  measure: Measure,
+  opts: BreakOptions,
+  split: number,
+): Broken {
+  const frozen = opts.frozen!;
+  const { to: start, citation } = frozen[split];
+  const runs = para.runs
+    .filter((run) => run.to > start)
+    .map((run) => ({
+      ...run,
+      from: Math.max(0, run.from - start),
+      to: run.to - start,
+      ...(run.from === start && { atom: citation!.tailWidth }),
+    }));
+  const before = frozen.slice(split + 1);
+  const shifted = before.map((line) => ({ ...line, from: line.from - start, to: line.to - start }));
+  const broken = breakText({ text: para.text.slice(start), runs }, { ...set, indent: 0 }, measure, {
+    ...opts,
+    frozen: shifted,
+  });
+  const lines = broken.lines.map((line, i) =>
+    line === shifted[i] ? before[i] : { ...line, from: line.from + start, to: line.to + start },
+  );
+  return {
+    ...broken,
+    lines: [...frozen.slice(0, split + 1), ...lines],
+    frozen: split + 1 + broken.frozen,
+  };
 }
 
 /**
