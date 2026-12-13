@@ -272,7 +272,24 @@ test('a command is set by its definition until the build prints it; then what it
   // while it is open.
   const printed = page.locator(RAW).filter({ hasText: 'Weave' });
   await expect(printed).toHaveCount(1);
+  const { margin, gap } = await page.locator(GALLEY).evaluate((galley) => {
+    const title = galley.querySelector('.pg-hard-wrap[data-crop="maketitle"]')!;
+    const css = getComputedStyle(title);
+    return {
+      margin: parseFloat(css.marginTop),
+      gap:
+        title.getBoundingClientRect().top -
+        galley.getBoundingClientRect().top -
+        parseFloat(css.top),
+    };
+  });
+  expect(margin, 'the title has a gap before it').toBeGreaterThan(0);
+  expect(gap, 'the title gap is inside the galley used for click coordinates').toBeCloseTo(
+    margin,
+    1,
+  );
   await printed.click();
+  await expect(printed).toHaveClass(/\bProseMirror-selectednode\b/);
   await page.keyboard.press('Enter');
   await expect(field(page)).toBeFocused();
   await expect(field(page)).toHaveValue('\\method{}');
