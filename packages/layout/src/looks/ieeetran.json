@@ -10,6 +10,7 @@
     "ascent": 0.68,
     "descent": -0.22
   },
+  "abstract": null,
   "leading": { "value": 11.96, "agree": 0.92, "n": 189 },
   "columns": [
     { "left": 48.96, "right": 300.02, "width": 251.06, "lines": 97 },
@@ -71,7 +72,7 @@
     { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 3,
+  "v": 5,
   "confidence": "high",
   "reasons": [],
   "usable": true,

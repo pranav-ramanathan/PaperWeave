@@ -99,7 +99,7 @@ import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
 import { flushOf, listIndent } from './indent';
 import { listBoxOf } from './nodes/list';
 import { envOf, isHard, isReferenceList } from './nodes/hardview';
-import { hasInlineNotice, textAtEdge, unprintedOf } from './pageone';
+import { hasInlineNotice, isBeginAbstract, textAtEdge, unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, openParagraphAt, readScreen, selectionPlace } from './selection';
 import { type Pin, pinnedLines, rebreakBeforeTail, sameEnds, tooWide } from './settle';
@@ -122,6 +122,7 @@ import {
 import type { HeldEdits } from './held';
 import { altTool, type Held, hold, type PagesTool, TOOL_KEYS, whereHeld } from './tools';
 import { type Refused, refusedWords, type SourceRange, stretchOf } from './stretch';
+import { abstractTitleShift } from './styles';
 import { MINI_CLASS } from './mini-editor';
 
 /** The file the view shows, and the person's history of it. */
@@ -220,7 +221,7 @@ type Layout = {
   placement: Placement;
   decos: DecorationSet;
   /** Per block node: what its decorations were made from; `far`: drawn in the cheap form. */
-  made: Map<PMNode, { from: string; lines: Line[][]; far?: boolean }>;
+  made: Map<PMNode, { from: string; lines: Line[][]; far?: boolean; titleShift?: number }>;
   /** The first block whose decorations are behind the layout, or -1. */
   stale: number;
   /** Every block whose decorations are behind the layout, in order (`stale` is the first). */
@@ -265,6 +266,8 @@ const familyName = (name: string) =>
 
 type Ctx = {
   f: Frame;
+  /** PDF baseline pitch from the abstract heading to its first line, in CSS pixels. */
+  abstractTitlePitch?: number;
   measure: ReturnType<typeof canvasMeasure>;
   fonts: Fonts;
   /** Changes when the fonts do: every cached line is then stale. */
@@ -483,23 +486,24 @@ const fontOfStyle = (cs: CSSStyleDeclaration) =>
  * drawn (the style sheet, and later the paper's look, decide the faces; P18).
  */
 function readFonts(root: HTMLElement): Fonts {
+  const probes = { ...FONT_PROBES };
+  if (root.style.getPropertyValue('--pg-abstract-title-size'))
+    probes['abstract-title'] = 'div.pw-atom.pg-abs-title';
   const probe = document.createElement('div');
   probe.className = 'pg-galley pg-probe';
   probe.setAttribute('aria-hidden', 'true');
   probe.innerHTML =
     '<p>x<code>x</code><strong>x</strong><span class="pw-atom">x</span></p>' +
-    '<ul><li>x</li></ul><h2>x</h2><h3>x</h3><h4>x</h4><h5>x</h5><h6>x</h6>' +
-    Object.values(FONT_PROBES)
-      .map((sel) => `<p class="${sel.split('.')[1]}">x</p>`)
-      .join('');
+    '<ul><li>x</li></ul><h2>x</h2><h3>x</h3><h4>x</h4><h5>x</h5><h6>x</h6>';
   // A line of one letter in each kind of text block, with a mark of no size on its baseline: how
   // far below the top of its row the baseline is (settling sets a line's row so that its baseline
   // is the PDF's). Read once for each face, never for a line.
   const lines = new Map<string, HTMLElement>();
-  for (const tag of ['p', 'li', 'h2', 'h3', 'h4', 'h5', 'h6', ...Object.keys(FONT_PROBES)]) {
-    const [name, cls] = (FONT_PROBES[tag] ?? tag).split('.');
+  const tags = ['p', 'li', 'h2', 'h3', 'h4', 'h5', 'h6', ...Object.keys(probes)];
+  for (const tag of tags) {
+    const [name, ...classes] = (probes[tag] ?? tag).split('.');
     const el = document.createElement(name);
-    if (cls) el.className = cls;
+    if (classes.length) el.className = classes.join(' ');
     const mark = document.createElement('span');
     mark.style.cssText = 'display:inline-block;width:0;height:0';
     el.append('x', mark);
@@ -518,9 +522,9 @@ function readFonts(root: HTMLElement): Fonts {
   const mono = read('code').fontFamily;
   type Face = { fontStyle: string; fontWeight: string; fontSize: string; fontFamily: string };
   const bases = new Map<string, Face>();
-  for (const tag of ['p', 'li', 'h2', 'h3', 'h4', 'h5', 'h6', ...Object.keys(FONT_PROBES)]) {
+  for (const tag of tags) {
     // Copied: a computed style follows its element, which is removed below.
-    const { fontStyle, fontWeight, fontSize, fontFamily } = read(FONT_PROBES[tag] ?? tag);
+    const { fontStyle, fontWeight, fontSize, fontFamily } = read(probes[tag] ?? tag);
     bases.set(tag, { fontStyle, fontWeight, fontSize, fontFamily });
   }
   const atom = fontOfStyle(read('.pw-atom'));
@@ -1360,22 +1364,41 @@ function drawn(
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
     const prefix =
       p.shown && laid.settled.prefix?.items.map(({ shift, width }) => `${shift}:${width}`);
-    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}|${laid.whole ?? ''}|${prefix?.join(';') ?? ''}`;
-    const lines = laid.parts.map((part) => part.lines);
     // A node that stands twice in the document is drawn once for each place.
     const was = only
       ? before?.made.get(laid.node)
       : made.has(laid.node)
         ? undefined
         : before?.made.get(laid.node);
+    let titleShift = 0;
+    if (ctx.abstractTitlePitch !== undefined && isBeginAbstract(laid.node)) {
+      let i = b + 1;
+      while (blocks[i]?.lh === 0) i++;
+      const next = blocks[i];
+      const role = next && roleOf(ctx.parts, next.node);
+      const first = placement.blocks[i];
+      if (role?.kind === 'text' && role.style.tag === 'abstract') {
+        // While the paragraph reflows, keep the correction to the heading's own flow position.
+        // Recompute it only when the first line is back at the build's baseline.
+        titleShift = was?.titleShift ?? 0;
+        if (first.slice === p.slice && placement.pag.places[i]?.fixed === 0) {
+          const titleBaseline = rowBox(p, 0, laid.lh, f).y + ctx.fonts.baseline('abstract-title');
+          const firstBaseline = rowBox(first, 0, next.lh, f).y + ctx.fonts.baseline('abstract');
+          titleShift = abstractTitleShift(titleBaseline, firstBaseline, ctx.abstractTitlePitch);
+        }
+      }
+    }
+    const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}|${laid.whole ?? ''}|${prefix?.join(';') ?? ''}${titleShift ? `|${titleShift}` : ''}`;
+    const lines = laid.parts.map((part) => part.lines);
     const same =
       was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i]);
     const far = p.slice >= upTo;
     if (was && same) {
-      if (was.from === from) return void made.set(laid.node, was);
+      const saved = (was.titleShift ?? 0) === titleShift ? was : { ...was, titleShift };
+      if (was.from === from) return void made.set(laid.node, saved);
       if (far) {
         behind.push(b);
-        return void made.set(laid.node, was);
+        return void made.set(laid.node, saved);
       }
     } else if (far && was?.far) {
       // Already drawn in the cheap form, which does not show the lines: it stays as it is.
@@ -1388,13 +1411,13 @@ function drawn(
     if (far) {
       // Far from the screen, and new or changed: the cheap form, brought up to date later.
       behind.push(b);
-      made.set(laid.node, { from: '', lines, far: true });
+      made.set(laid.node, { from: '', lines, far: true, ...(titleShift ? { titleShift } : {}) });
       add.push(decorateFar(laid, p, f));
       return;
     }
-    made.set(laid.node, { from, lines });
+    made.set(laid.node, { from, lines, ...(titleShift ? { titleShift } : {}) });
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
-    add.push(...decorate(laid, p, f, ctx.pins, pinned, moved));
+    add.push(...decorate(laid, p, f, ctx.pins, pinned, moved, titleShift));
   };
   if (only) for (const b of only) draw(blocks[b], b);
   else blocks.forEach(draw);
@@ -1500,10 +1523,13 @@ function decorate(
   pins: WeakMap<PMNode, Pin>,
   pinned = false,
   moved = false,
+  titleShift = 0,
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
-  const where = placeOf(p, f, hasOwnBox(laid.node));
+  const where =
+    placeOf(p, f, hasOwnBox(laid.node)) +
+    (titleShift ? `;--pg-abstract-title-shift:0 ${titleShift}px` : '');
   const list = laid.node.type.name === 'list';
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
@@ -2143,6 +2169,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
   // The faces are read once the features have set the look.
   const ctx: Ctx = {
     f,
+    abstractTitlePitch: opts.styles?.abstract.title?.pitch,
     measure: canvasMeasure(),
     fonts: readFonts(root),
     version: 0,

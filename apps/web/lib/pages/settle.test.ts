@@ -7,6 +7,7 @@ import { blockHash, lineMap, parse, parsePrelude, parseSyncTeX } from '@paperwea
 import type { LineMap, LineMapPage } from '@paperweave/latex';
 import type { Build } from '@paperweave/server';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { Transform } from '@tiptap/pm/transform';
 import { DecorationSet } from '@tiptap/pm/view';
 import { describe, expect, test, vi } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
@@ -26,6 +27,7 @@ import {
   type Setting,
   widthOf,
 } from './lines';
+import { rolesOf } from './pageone';
 import {
   type Heard,
   heardBuilds,
@@ -40,6 +42,7 @@ import {
   untilMade,
 } from './settle';
 import { ARTICLE, frameFromLook, PX } from './sheets';
+import { rowBox } from './slices';
 import { lay, partOf, typingOf } from './view';
 import { pageShows } from './shown';
 
@@ -407,6 +410,90 @@ describe('pinnedLines', () => {
       [14, false],
       [text.length, false],
     ]);
+  });
+
+  test('an abstract heading keeps its measured offset while the first paragraph is edited', () => {
+    const paragraph = (words: string) => schema.nodes.paragraph.create(null, schema.text(words));
+    const heading = schema.nodes.raw_block.create({ src: '\\begin{abstract}', label: 'abstract' });
+    const body = paragraph('The abstract summarizes the result.');
+    const end = schema.nodes.raw_block.create({ src: '\\end{abstract}', label: 'end' });
+    const doc = schema.topNodeType.create(null, [heading, body, end]);
+    const { ctx } = pinnedPart(body, 0, 0);
+    const { f } = ctx;
+    const pitch = 27;
+    const pin = (node: PMNode, baseline: number) => {
+      ctx.pins.set(node, {
+        build: 'build',
+        ends: [],
+        lines: [{ page: 1, x: f.x / PX, y: baseline / PX, width: f.colW / PX }],
+      });
+      ctx.built.add(node);
+    };
+    ctx.abstractTitlePitch = pitch;
+    const look = { size: 10, lineH: f.lineH, margin: 0, indent: 0 };
+    let roles = rolesOf(doc, look, f.lineH);
+    ctx.parts.begin.push((d) => void (roles = rolesOf(d, look, f.lineH)));
+    ctx.parts.role.push((n) => roles.get(n));
+
+    const firstBaseline = f.y + 32;
+    ctx.built.add(heading);
+    pin(body, firstBaseline);
+    const atRest = lay(doc, null, DecorationSet.empty, ctx, 1, null);
+    expect(atRest.placement.pag.places[1]?.fixed).toBe(0);
+    const baseline = (layout: ReturnType<typeof lay>, index: number) => {
+      const { lh } = layout.blocks[index]!;
+      return rowBox(layout.placement.blocks[index]!, 0, lh, f).y;
+    };
+    const titleBaseline = (layout: ReturnType<typeof lay>, index: number) => {
+      const { start } = layout.blocks[index]!;
+      const decoration = layout.decos
+        .find(start, start + heading.nodeSize)
+        .find((d) => d.from === start && d.to === start + heading.nodeSize);
+      const inner = decoration && 'type' in decoration ? decoration.type : undefined;
+      const type = inner as { attrs?: { style: string } } | undefined;
+      const shift = /--pg-abstract-title-shift:0 (-?[\d.]+)px/.exec(type?.attrs?.style ?? '');
+      return baseline(layout, index) + Number(shift?.[1] ?? 0);
+    };
+    const changed = (was: ReturnType<typeof lay>, edit: Transform) =>
+      lay(edit.doc, was, was.decos.map(edit.mapping, edit.doc), ctx, 1, {
+        mapping: edit.mapping,
+        composing: false,
+      });
+    expect(titleBaseline(atRest, 0)).toBe(firstBaseline - pitch);
+
+    const edit = new Transform(doc).insert(heading.nodeSize + 1, schema.text('Here, '));
+    const typing = changed(atRest, edit);
+    expect(typing.placement.pag.places[1]?.fixed).toBeUndefined();
+    expect(baseline(typing, 1)).not.toBe(firstBaseline);
+    expect(titleBaseline(typing, 0)).toBe(titleBaseline(atRest, 0));
+
+    const earlier = new Transform(edit.doc).insert(0, paragraph('Text added before the abstract.'));
+    const flowed = changed(typing, earlier);
+    expect(baseline(flowed, 1)).toBeGreaterThan(baseline(typing, 0));
+    expect(titleBaseline(flowed, 1) - titleBaseline(typing, 0)).toBe(
+      baseline(flowed, 1) - baseline(typing, 0),
+    );
+
+    const newBaseline = firstBaseline + 8;
+    pin(edit.doc.child(1), newBaseline);
+    const landed = lay(edit.doc, typing, typing.decos, ctx, 1, null);
+    expect(landed.placement.pag.places[1]?.fixed).toBe(0);
+    expect(titleBaseline(landed, 0)).toBe(newBaseline - pitch);
+
+    pin(body, newBaseline);
+    const deferred = lay(doc, atRest, atRest.decos, ctx, 0, null, null, Infinity);
+    expect(deferred.placement.pag.places[1]?.fixed).toBe(0);
+    expect(deferred.behind).toContain(0);
+    pin(body, firstBaseline);
+    const returned = lay(doc, deferred, deferred.decos, ctx, 0, null, null, Infinity);
+    expect(returned.placement.pag.places[1]?.fixed).toBe(0);
+    expect(returned.behind).not.toContain(0);
+
+    const freshEdit = new Transform(doc).insert(heading.nodeSize + 1, schema.text('Briefly, '));
+    expect(ctx.pins.has(freshEdit.doc.child(1))).toBe(false);
+    const freshTyping = changed(returned, freshEdit);
+    expect(freshTyping.placement.pag.places[1]?.fixed).toBeUndefined();
+    expect(titleBaseline(freshTyping, 0)).toBe(titleBaseline(atRest, 0));
   });
 
   test('the view passes the part width and text scale when measuring a citation', () => {

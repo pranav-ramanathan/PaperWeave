@@ -464,7 +464,51 @@ function prelude(left: number, width: number, extra: Prelude = {}): Prelude {
   };
 }
 
+const ABSTRACT_TITLE = { str: 'Abstract', x: 162, y: 746, w: 44, size: 12, font: 'h' };
+const ABSTRACT_PROSE = Array.from({ length: 3 }, (_, i) => ({
+  str: TEXT,
+  x: 97,
+  y: 728 - i * 12,
+  w: 174,
+  size: 10,
+  font: 'f',
+}));
+
+function abstractInput(items = [ABSTRACT_TITLE, ...ABSTRACT_PROSE]): LookInput {
+  const p = page(
+    [
+      [72, 296],
+      [316, 540],
+    ],
+    680,
+  );
+  return {
+    pages: [{ ...p, items: [...p.items, ...items] }],
+    fonts: FONTS,
+    prelude: prelude(72, 468, { twocolumn: true }),
+  };
+}
+
 describe('the traps', () => {
+  test('a centered two-column abstract keeps separate PDF title and body typography', () => {
+    const title = ABSTRACT_TITLE;
+    const prose = ABSTRACT_PROSE;
+    const look = (items: LookItem[]) => learnLook(abstractInput(items));
+
+    expect(look([title, ...prose]).abstract).toEqual({
+      size: 10,
+      leading: 12,
+      inset: 25,
+      title: { size: 12, pitch: 18 },
+    });
+    expect(look([title, ...prose.map((it) => ({ ...it, size: 9 }))]).abstract).toBeNull();
+    expect(look([{ ...title, x: 72 }, ...prose]).abstract).toBeNull();
+    const [first, ...rest] = prose;
+    expect(
+      look([title, { ...first, x: first.x + 10, w: first.w - 10 }, ...rest]).abstract,
+    ).toBeNull();
+  });
+
   test('a class that changes columns mid-paper is named, page by page', () => {
     const two: [number, number][] = [
       [72, 296],
@@ -583,6 +627,10 @@ describe("the look's version", () => {
     // PAPER-SPACING: each heading's own gaps (`each`), and the list lengths (\topsep, \itemsep,
     // \parsep, \leftmargini) the prelude now prints.
     3: 'f517ff0734561bdbfd5f15287e5d3ddac097eb59cca3b557ac4c58072b9a92de',
+    // Typography for a body-sized, flush abstract proved by the PDF.
+    4: 'd74c1ccbdf570f88942c6fadf0586e5bc6e3a833e860988b8798f95c95031386',
+    // The centered abstract's heading has its own size and baseline pitch.
+    5: '5c43d45a07f60f623b0ee4634d35ea5d3297c28261c105f3ead17311c7e77762',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {
@@ -590,6 +638,10 @@ describe("the look's version", () => {
     // The version itself is left out: the digest is of what the code makes.
     for (const name of Object.keys(SOURCES).sort())
       made.update(`${name}\0${JSON.stringify({ ...learnLook(input(name)), v: undefined })}\n`);
+    // The captured papers have no centered two-column abstract, so also pin a measured one.
+    made.update(
+      `centered abstract\0${JSON.stringify({ ...learnLook(abstractInput()), v: undefined })}\n`,
+    );
     expect(made.digest('hex'), `LOOK_VERSION ${LOOK_VERSION}`).toBe(MADE[LOOK_VERSION]);
   });
 

@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 3;
+export const LOOK_VERSION = 5;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -175,6 +175,14 @@ export type PaperLook = {
     ascent: number | null;
     descent: number | null;
   };
+  /** The body-sized, flush abstract's typography and column inset, proved in PDF points. */
+  abstract: {
+    size: number;
+    leading: number;
+    inset: number;
+    /** The heading's type size and its baseline distance to the first body line. */
+    title?: { size: number; pitch: number };
+  } | null;
   leading: Measured;
   columns: ColumnBox[];
   columnSep: number;
@@ -429,6 +437,40 @@ function linesOf(pages: LookPage[], bodyKey: string): Line[] {
     l.body = l.key === bodyKey;
   }
   return lines;
+}
+
+/** A centered Abstract heading followed by a narrower, justified block at the body pitch. */
+function abstractOf(lines: Line[], columns: ColumnBox[], size: number, leading: number | null) {
+  if (columns.length !== 2 || leading === null || leading <= 0 || size <= 0) return;
+  const firstPage = lines.filter((l) => l.page === 1);
+  const titles = firstPage.filter((l) => /^abstract$/i.test(l.text));
+  const title = titles[0];
+  if (titles.length !== 1 || title.body) return;
+  const col = columns.find((c) => Math.abs((title.x0 + title.x1 - c.left - c.right) / 2) <= AGREE);
+  if (!col) return;
+  const prose = firstPage
+    .filter((l) => l.y < title.y && l.x0 >= col.left - AGREE && l.x1 <= col.right + AGREE)
+    .slice(0, 3);
+  const [first, second, third] = prose;
+  if (!third || title.y - first.y > 2 * leading || prose.some((l) => !l.body || l.text.length < 20))
+    return;
+  if (
+    Math.abs(first.y - second.y - leading) > AGREE ||
+    Math.abs(second.y - third.y - leading) > AGREE
+  )
+    return;
+  const inset = second.x0 - col.left;
+  if (inset < size / 2 || prose.some((l) => Math.abs(l.x0 - second.x0) > AGREE)) return;
+  if (Math.abs(col.right - Math.max(...prose.map((l) => l.x1)) - inset) > 2 * AGREE) return;
+  return {
+    size,
+    leading: r2((first.y - third.y) / 2),
+    inset: r2(inset),
+    title: {
+      size: Number(title.key.slice(title.key.lastIndexOf('@') + 1)),
+      pitch: r2(title.y - first.y),
+    },
+  };
 }
 
 /** The columns full body lines sit in (`columnsIn`). */
@@ -784,6 +826,7 @@ export function learnLook(input: LookInput): PaperLook {
 
   // ---- headings: the printed lines that match the source's heading titles
   const headings = matchHeadings(input.headings ?? [], lines, columns, fonts, blockTopY);
+  const abstract = bitmap ? null : (abstractOf(lines, columns, bodySize, lead) ?? null);
   // ---- theorems: the printed lines that start with a head and go on with a theorem's body
   const theorems = matchTheorems(input.theorems ?? [], lines, columns, fonts);
 
@@ -807,6 +850,7 @@ export function learnLook(input: LookInput): PaperLook {
       ascent: r2n(bf.ascent),
       descent: r2n(bf.descent),
     },
+    abstract,
     leading: { value: r2n(lead), agree: r2(pdfLeading.agree), n: pdfLeading.n },
     columns: columns.map((c) => ({
       left: r2(c.left),

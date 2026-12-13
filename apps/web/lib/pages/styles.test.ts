@@ -5,6 +5,7 @@ import { looks } from '../../../../packages/layout/src/fixtures';
 import { expect, test } from 'vitest';
 import { frameFromLook, headOf } from './sheets';
 import {
+  abstractTitleShift,
   faceOf,
   nominal,
   reportOf as servedReport,
@@ -116,12 +117,39 @@ test("what the look does not measure is LaTeX's size table, and says so", () => 
   expect(s.caption.size * PT).toBeCloseTo(10, 6);
   expect(s.footnote.size * PT).toBeCloseTo(9, 6);
   expect(s.caption.from).toBe('default');
+  expect(s.abstract.size * PT).toBeCloseTo(10, 6);
+  expect(s.abstract.from).toBe('default');
+  expect(s.abstract.indent).toBe(s.abstract.margin);
+  expect(styleVariables(s)['--pg-abstract-title-size']).toBeUndefined();
   expect(s.heads[3].from).toBe('default');
   expect(s.heads[3].size * PT).toBeCloseTo(10.95, 6);
   expect(s.heads[4].runIn).toBe(true);
   expect(nominal(10.91)).toBe(11);
   expect(nominal(9.96)).toBe(10);
   expect(nominal(8.97)).toBe(9);
+});
+
+test('the CSS uses the measured size and inset of a flush abstract', () => {
+  const look = {
+    ...article.look,
+    abstract: { size: 9.96, leading: 11.96, inset: 24.91, title: { size: 11.96, pitch: 18.59 } },
+  };
+  const s = stylesFromLook({ look, report: article.report });
+  expect(s.abstract.size * PT).toBeCloseTo(9.96, 6);
+  expect(s.abstract.lineH * PT).toBeCloseTo(11.96, 2);
+  expect(s.abstract.margin * PT).toBeCloseTo(24.91, 2);
+  expect(s.abstract.from).toBe('look');
+  const css = styleVariables(s);
+  expect(css['--pg-abstract-size']).toBe(`${s.abstract.size}px`);
+  expect(css['--pg-abstract-margin']).toBe(`${s.abstract.margin}px`);
+  expect(css['--pg-abstract-indent']).toBe('0px');
+  expect(parseFloat(css['--pg-abstract-title-size']) * PT).toBeCloseTo(11.96, 6);
+  expect(s.abstract.title!.pitch * PT).toBeCloseTo(18.59, 2);
+
+  const titleBaseline = 206.18 / PT;
+  const firstBaseline = 221.756 / PT;
+  const shift = abstractTitleShift(titleBaseline, firstBaseline, s.abstract.title!.pitch);
+  expect((titleBaseline + shift) * PT).toBeCloseTo(203.17, 2);
 });
 
 test('bitmap fonts and unknown names are approximate, never drawn as if sure', () => {

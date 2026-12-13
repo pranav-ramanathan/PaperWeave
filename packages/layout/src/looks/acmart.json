@@ -10,6 +10,7 @@
     "ascent": 0,
     "descent": 0
   },
+  "abstract": null,
   "leading": { "value": 10.96, "agree": 1, "n": 154 },
   "columns": [
     { "left": 53.8, "right": 294.04, "width": 240.25, "lines": 72 },
@@ -68,7 +69,7 @@
     { "name": "LinBiolinumTB", "type": "Type1", "chars": 14, "sizes": [17.22] }
   ],
   "ms": 0,
-  "v": 3,
+  "v": 5,
   "confidence": "high",
   "reasons": [],
   "usable": true,
