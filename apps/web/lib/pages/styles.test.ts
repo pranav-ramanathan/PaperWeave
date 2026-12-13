@@ -44,6 +44,16 @@ test('article: the same numbers as the frame the sheets and the breaker use', ()
   expect(s.heads[1].lineH).toBe(frame.heads[1].lineH);
 });
 
+test('the galley and line breaker take their list margin from the same look', () => {
+  const input = {
+    look: article.look,
+    report: [{ what: 'list indent (\\leftmargini)', tex: 18 }],
+  };
+  const frame = frameFromLook(input);
+  expect(frame.listMargin).toBe(24);
+  expect(styleVariables(stylesFromLook(input))['--pg-list']).toBe('24px');
+});
+
 test('every heading baseline sits on the body grid when pinned', () => {
   // Pinned (DESIGN 4.5): a heading's block is a whole number of body lines, so the next line's
   // baseline is where TeX put it. The heading's own line box stays within 0.5 pt of 1.2 x size.

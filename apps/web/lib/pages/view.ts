@@ -95,7 +95,8 @@ import {
   sliceOf,
 } from './anchors';
 import { reveal, SCROLLED, scrollBy, scrollerOf, sight } from './eye';
-import { flushOf } from './indent';
+import { flushOf, listIndent } from './indent';
+import { listBoxOf } from './nodes/list';
 import { unprintedOf } from './pageone';
 import { pressOf } from './press';
 import { caretClick, readScreen } from './selection';
@@ -649,15 +650,13 @@ function settingOf(node: PMNode, flush: boolean, f: Frame): Setting {
   // A nested list's item is one list indent further in for each level (P28).
   if (node.type.name === 'list_item')
     return {
-      width: f.colW - listIndent(f) * (1 + (node.attrs.depth ?? 0)),
+      width: f.colW - listIndent(f.size, f.listMargin, node.attrs.depth),
       indent: 0,
       justify: true,
       space,
     };
   return { width: f.colW, indent: flush ? 0 : f.indent, justify: true, space };
 }
-
-const listIndent = (f: Frame) => q(2.5 * f.size);
 
 /** The old lines of the text block now at `pos`, kept while an editor uses them, or null. */
 type Hold = (part: Pick<Part, 'node' | 'pos' | 'key' | 'para'>, set: Setting) => Line[] | null;
@@ -970,7 +969,7 @@ function builtOf(parts: readonly Part[], ctx: Ctx): number | undefined {
  * the first block (so that a step always breaks one at least); the others are laid out on the
  * lines they had, or on an estimate (`rough`).
  */
-function lay(
+export function lay(
   doc: PMNode,
   before: Layout | null,
   mapped: DecorationSet,
@@ -1158,7 +1157,7 @@ function lay(
           f,
           text: true,
           baseline: ctx.fonts.baseline('li'),
-          inset: listIndent(f),
+          inset: listIndent(f.size, f.listMargin),
         };
         let settled = settledFor(ctx.settled, node, parts, ctx, set);
         const old = before?.blocks[bi];
@@ -1386,7 +1385,7 @@ function drawn(
     }
     made.set(laid.node, { from, lines });
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
-    add.push(...decorate(laid, p, f, pinned, moved));
+    add.push(...decorate(laid, p, f, ctx.pins, pinned, moved));
   };
   if (only) for (const b of only) draw(blocks[b], b);
   else blocks.forEach(draw);
@@ -1486,12 +1485,14 @@ function decorate(
   laid: Laid,
   p: Placement['blocks'][number],
   f: Frame,
+  pins: WeakMap<PMNode, Pin>,
   pinned = false,
   moved = false,
 ): Decoration[] {
   const split = p.splits.length > 0;
   const splitClass = split ? (f.cols > 1 ? ' pg-x pg-multicolumn' : ' pg-x') : '';
   const where = placeOf(p, f, laid.node.type.name === 'frozen');
+  const list = laid.node.type.name === 'list';
   // A paragraph's box is TeX's line box too: as wide as its lines (the abstract's is narrower).
   const { shift, width, firstLineInset } = laid.settled;
   // A single line's horizontal position is still known when earlier edits reflow it vertically.
@@ -1508,7 +1509,8 @@ function decorate(
   // starts past an offset a column wide (`pg-x`, pages-view.css), which a column-wide box would
   // wrap onto a row of its own.
   const across = split && f.cols > 1 && !whole;
-  const left = measured && shift && !across ? `;left:${target(p.slice, f).x + shift}px` : '';
+  const left =
+    measured && shift && !across && !list ? `;left:${target(p.slice, f).x + shift}px` : '';
   const wide =
     measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
@@ -1525,37 +1527,37 @@ function decorate(
     laid.parts.map((part) => ({ row: part.row, lines: part.lines.length })),
     laid.lh,
   );
-  const splitList = split && f.cols > 1 && laid.node.type.name === 'list';
+  const splitList = split && f.cols > 1 && list;
+  const itemFrame = laid.whole ? wholeOf(f) : f;
   laid.parts.forEach((part, i) => {
     const jump = margins[i];
     const column = (li: number) => target(sliceOfRow(p, part.row + li).slice, f).col;
-    // An item with rows in a later column than the first: each of them starts past an offset a
-    // column wide, the offset and a line as wide as the item's box from the list's indent. A line
-    // drawn a hair wider (TeX's line, justified: ICML's list indent is 2em, the page's 2.5em)
-    // would wrap under the offset, into the first column, over the rows there, and every row of
-    // the item after it would be a row lower, over the next item. Its lines are broken already,
-    // so it runs on instead (`pg-set`). That holds for an item that starts in the first column
-    // and goes on in the next too (ICML's page 1 with a one-line title: the page builder split
-    // its list inside an item, at the foot of the first column). Such an item keeps its marker
-    // where it is; one that starts in a later column has it drawn beside its first row there.
+    // A split item's box includes the offset for its later-column rows. Its marker belongs
+    // beside its first row and its lines already have explicit ends (`pg-set`).
     const rightItem = splitList && column(0) > 0;
     const goesOn = rightItem || (splitList && part.lines.some((_, li) => column(li) > 0));
     const kept = p.shown ? laid.settled.prefix?.items[i] : undefined;
-    if (jump !== null || goesOn || kept) {
+    const line = list && part.pinned ? pins.get(part.node)?.lines?.[0] : undefined;
+    const box = kept ?? (line && listBoxOf(line, itemFrame, part.node.attrs.depth ?? 0));
+    if (jump !== null || goesOn || box) {
+      const columnOffset = goesOn ? f.colW + f.colGap : 0;
       const style = [
         jump === null ? '' : `margin-top:${jump}px`,
-        kept ? `--pg-item-left:${kept.shift}px;--pg-item-width:${kept.width}px` : '',
+        box ? `--pg-item-left:${box.shift}px;--pg-item-width:${box.width + columnOffset}px` : '',
       ]
         .filter(Boolean)
         .join(';');
+      const classes = [
+        rightItem && 'pg-list-right',
+        box && 'pg-list-measured',
+        (goesOn || kept) && 'pg-set',
+      ]
+        .filter(Boolean)
+        .join(' ');
       out.push(
         Decoration.node(part.pos - 1, part.pos - 1 + part.node.nodeSize, {
           ...(style ? { style } : {}),
-          ...(kept
-            ? { class: 'pg-list-measured pg-set' }
-            : goesOn
-              ? { class: rightItem ? 'pg-list-right pg-set' : 'pg-set' }
-              : {}),
+          ...(classes ? { class: classes } : {}),
         }),
       );
     }
@@ -1567,7 +1569,7 @@ function decorate(
           soft: true,
           citationRows,
           split,
-          width: kept?.width ?? part.width,
+          width: box?.width ?? part.width,
           jumpBefore: (li) => jumpAt(p, part.row + li),
           column,
         },
@@ -2932,7 +2934,7 @@ function setVariables(root: HTMLElement, f: Frame) {
   set('--pg-line', f.lineH);
   set('--pg-size', f.size);
   set('--pg-indent', f.indent);
-  set('--pg-list', listIndent(f));
+  set('--pg-list', listIndent(f.size, f.listMargin));
   set('--pg-x0', f.x);
   set('--pg-block', f.cols * f.colW + (f.cols - 1) * f.colGap);
   for (let level = 1; level <= 5; level++) {

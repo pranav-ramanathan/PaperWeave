@@ -6,6 +6,7 @@
 // is LaTeX's size table for the body's nominal size, marked as such in `from`.
 import type { Look } from '@paperweave/layout';
 import type { LookFrom } from '@paperweave/latex';
+import { listIndent } from './indent';
 import { q } from './sheets';
 
 /** Points to CSS pixels. */
@@ -262,6 +263,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
   if (heads[5].from === 'default') heads[5] = { ...heads[5], face: heads[4].face };
 
   const sizePx = size * PX;
+  const listMargin = tex('list indent (\\leftmargini)');
   const faces = [bodyFace, ...Object.values(heads).map((h) => h.face)];
   const theorems: Record<string, TheoremType> = {};
   for (const [env, t] of Object.entries(look.theorems ?? {}))
@@ -282,7 +284,10 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     // article's abstract is \small in a quotation: 1.5em in from each side.
     abstract: { ...smaller(small), margin: q(1.5 * small * PX) },
     footnote: smaller(foot),
-    list: { indent: q(2.5 * sizePx), label: q(2 * sizePx) },
+    list: {
+      indent: listIndent(sizePx, listMargin === null ? null : listMargin * PX),
+      label: q(2 * sizePx),
+    },
     theorems,
     approximate: look.body.type === 'Type3' || faces.some((f) => !f.exact),
   };
