@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { extractOutline, type OutlineHeading } from './index.ts';
+import { extractOutline, outlineTitle, type OutlineHeading } from './index.ts';
 import { fixtureFiles } from './testutil.ts';
 
 describe('extractOutline', () => {
@@ -182,5 +182,60 @@ describe('extractOutline', () => {
     expect(extractOutline(amsResult)).toEqual([
       { level: 1, title: 'Main result', line: 1, from: 0 },
     ]);
+  });
+});
+
+describe('outlineTitle', () => {
+  test('leaves plain headings alone', () => {
+    expect(outlineTitle('Related Work')).toBe('Related Work');
+    expect(outlineTitle('')).toBe('');
+  });
+
+  test('reads inline formatting commands as their words', () => {
+    expect(outlineTitle('You \\emph{can} have an appendix here.')).toBe(
+      'You can have an appendix here.',
+    );
+    expect(outlineTitle('A \\textbf{bold}, \\textit{italic}, \\textsc{small} claim')).toBe(
+      'A bold, italic, small claim',
+    );
+    expect(outlineTitle('The \\texttt{pw} tool, \\text{and} \\mathrm{more}')).toBe(
+      'The pw tool, and more',
+    );
+    expect(outlineTitle('Old {\\it style} and {\\bf bold}')).toBe('Old style and bold');
+  });
+
+  test('reads nested commands and unknown commands as their words', () => {
+    expect(outlineTitle('\\textbf{Very \\emph{deep \\texttt{nesting}}} here')).toBe(
+      'Very deep nesting here',
+    );
+    expect(outlineTitle('\\foo{Kept} \\protect\\bar words')).toBe('Kept words');
+  });
+
+  test('reads TeX punctuation and logos as what they print', () => {
+    expect(outlineTitle('On \\LaTeX{} and \\TeX')).toBe('On LaTeX and TeX');
+    expect(outlineTitle('Section~3 and pp.~1--2')).toBe('Section 3 and pp. 1–2');
+    expect(outlineTitle('Wait --- what')).toBe('Wait — what');
+    expect(outlineTitle('100\\% R\\&D, snake\\_case, \\{set\\}')).toBe(
+      '100% R&D, snake_case, {set}',
+    );
+    expect(outlineTitle('Line one \\\\ line two')).toBe('Line one line two');
+  });
+
+  test('leaves math as written, with the words round it spaced', () => {
+    expect(outlineTitle('Sets $\\{1, 2\\}$ and \\emph{$x_i$} here')).toBe(
+      'Sets $\\{1, 2\\}$ and $x_i$ here',
+    );
+    expect(outlineTitle('Costs \\$5 and $a^2$')).toBe('Costs $5 and $a^2$');
+  });
+
+  test('extractOutline keeps the line and offset of a heading whose title is cleaned', () => {
+    const src = 'Intro\n\\section{You \\emph{can} have an appendix here.}\n';
+    const [h] = extractOutline(src);
+    expect({ ...h, title: outlineTitle(h.title) }).toEqual({
+      level: 1,
+      title: 'You can have an appendix here.',
+      line: 2,
+      from: src.indexOf('\\section'),
+    });
   });
 });

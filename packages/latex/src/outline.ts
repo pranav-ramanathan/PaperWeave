@@ -1,3 +1,4 @@
+import { plainText } from './bib.ts';
 import { uncomment } from './graph.ts';
 import { groupEnds } from './scan.ts';
 
@@ -99,4 +100,21 @@ export function extractOutline(source: string): OutlineHeading[] {
   }
 
   return out;
+}
+
+/** Math and escaped `$ { }` in a title: kept as written (math) or as the one character they print. */
+const KEPT = /\\([{}$])|\$[^$]*\$|\\\(.*?\\\)/g;
+
+/**
+ * A heading's title as the Outline shows it: inline commands read as their words (`\emph{x}` is
+ * `x`), TeX punctuation as what it prints (`~`, `--`, `---`, `\%`, `\LaTeX`), math left as written.
+ * `extractOutline` keeps the source's own title; this is only for display.
+ */
+export function outlineTitle(title: string): string {
+  const kept: string[] = [];
+  const held = title
+    .replace(KEPT, (all, brace?: string) => `\uE000${kept.push(brace ?? all) - 1}\uE001`)
+    .replace(/\\\\(?:\[[^\]]*\])?/g, ' ')
+    .replace(/---/g, '\u2014');
+  return plainText(held).replace(/\uE000(\d+)\uE001/g, (_, i: string) => kept[+i]!);
 }
