@@ -1994,15 +1994,21 @@ describe('settled pages break where the build’s do (G1-F22)', () => {
     expect(pag.slices).toHaveLength(2);
   });
 
-  test('a float taller than the room the build gave it: the text is still below the float after it', () => {
-    // The table is taller than its rectangle (a line under it, its LaTeX open): its room runs
-    // into the figure's. The column started at the table's foot, inside the figure's room, and
-    // the page builder was given the whole page from there: the text was laid out through the
-    // figure ("3 Results" and the paragraphs after it under the bar chart).
+  test('a float taller than the room the build gave it: the colliding float moves down and text starts below it', () => {
+    // The table grew taller than its build rectangle (height 30 vs figure at 22): instead of
+    // overlapping the figure by 8 px, the colliding figure moves down to 30..70, and the flowing
+    // text starts cleanly below the shifted figure with zero overlaps.
     const blocks = stacked(30);
     const pag = paginateSettled(blocks, RULES, SHAPE);
-    expect(where(pag, blocks).slice(4)).toEqual(['c@1/62', 'd@1/85']);
-    expect(overlapping(pag, blocks)).toEqual(['table and figure']);
+    expect(where(pag, blocks)).toEqual([
+      'a@0/0',
+      'table@1/0',
+      'figure@1/30',
+      'b@0/80',
+      'c@1/70',
+      'd@1/90',
+    ]);
+    expect(overlapping(pag, blocks)).toEqual([]);
   });
 
   test('text laid out down to a float in the middle of a page goes on below it', () => {
@@ -2071,7 +2077,7 @@ describe('a settled paper is where the build set it, at rest (ICML)', () => {
       'notice@0/45',
       'abstract head@0/60',
       'abstract@0/76',
-      'h1@0/118',
+      'h1@0/120',
       'p1@0/134',
       'p2@0/170',
       'p3@0/186',
@@ -3440,5 +3446,62 @@ describe('a paragraph moved by whole lines still fits its column', () => {
     expect(where(page, blocks)).toEqual(['edited@0/0', 'heading@0/70', `following@0/${top}`]);
     expect(page.places[2].splits).toEqual([2]);
     expect(page.slices[0].bottom).toBe(page.slices[1].top);
+  });
+
+  test('mid-column headings before a proven paragraph align to the paragraph’s below gap, keeping extra room above', () => {
+    const tall: Shape = { first: [], rest: { x: 72, y: 72, height: 300 } };
+    const blocks: Block[] = [
+      text('abstract', 3, { at: rows(0, 0, 3) }),
+      { id: 'end-abstract', kind: 'box', height: 0, space: 0 },
+      heading('sec1', { space: 12, lineHeight: 19 }),
+      { id: 'label', kind: 'box', height: 0, space: 0 },
+      text('p1', 2, { space: 8, at: rows(0, 90, 2) }),
+      heading('sec2', { space: 12, lineHeight: 19 }),
+      heading('sub2', { space: 10, lineHeight: 15 }),
+      text('p2', 2, { space: 6, at: rows(0, 190, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, tall);
+    // sec1 sits 8 px above p1 (90 - 8 - 19 = 63), putting the extra gap above sec1 instead of below it.
+    // sec2 + sub2 sit together 6 px above p2 (sub2 at 190 - 6 - 15 = 169, sec2 at 169 - 10 - 19 = 140).
+    expect(where(page, blocks)).toEqual([
+      'abstract@0/0',
+      'end-abstract@0/30',
+      'sec1@0/63',
+      'label@0/82',
+      'p1@0/90',
+      'sec2@0/140',
+      'sub2@0/169',
+      'p2@0/190',
+    ]);
+    expect(page.places[4].fixed).toBe(0);
+    expect(page.places[7].fixed).toBe(0);
+  });
+
+  test('stacked held floats resolve collisions cleanly when an upper float grows', () => {
+    const tall: Shape = { first: [], rest: { x: 72, y: 72, height: 200 } };
+    // Lower float listed before upper float in document order, plus a third cascading float.
+    const blocks: Block[] = [
+      text('a', 20, { at: rows(0, 0, 20) }),
+      { id: 'middle', kind: 'box', height: 30, float: true, at: [{ slice: 1, top: 22 }] },
+      { id: 'upper', kind: 'box', height: 30, float: true, at: [{ slice: 1, top: 0 }] },
+      { id: 'lower', kind: 'box', height: 20, float: true, at: [{ slice: 1, top: 55 }] },
+      text('b', 2, { changed: true }),
+      text('c', 2, { at: rows(1, 120, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, tall);
+    // upper stays at 0..30, middle shifts from 22 -> 30..60, lower shifts from 55 -> 60..80,
+    // and flowing text b starts clear below lower at 80.
+    expect(where(page, blocks)).toEqual([
+      'a@0/0',
+      'middle@1/30',
+      'upper@1/0',
+      'lower@1/60',
+      'b@1/80',
+      'c@1/100',
+    ]);
+    expect(page.places[1]).toMatchObject({ slice: 1, apart: true, set: 30 });
+    expect(page.places[2]).toMatchObject({ slice: 1, apart: true });
+    expect(page.places[2].set).toBeUndefined();
+    expect(page.places[3]).toMatchObject({ slice: 1, apart: true, set: 60 });
   });
 });

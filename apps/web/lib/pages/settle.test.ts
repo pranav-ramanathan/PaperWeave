@@ -36,6 +36,7 @@ import {
   type Pin,
   pinnedLines,
   provedOf,
+  RETRY_MS,
   type SettleDeps,
   settler,
   tooWide,
@@ -1461,18 +1462,53 @@ describe('the settler', () => {
     heardBuilds(heard(build('b2')));
     await r.run();
     expect(r.applied.at(-1)).toEqual({ build: 'b2', pinned: [], unpinned: ['Next'] });
-    // b3 has none at all: nothing is applied, and the page matches the PDF's text.
+    // b3 has none at all (terminal 404): obsolete pins from earlier builds are released.
     r.answer('b3', 404);
     heardBuilds(heard(build('b3')));
     await r.run();
-    expect(r.applied).toHaveLength(2);
+    expect(r.applied).toHaveLength(3);
+    expect(r.applied.at(-1)).toEqual({ build: 'b3', pinned: [], unpinned: ['Alpha'] });
+    expect([...r.pins.keys()]).toEqual([]);
     expect(r.status()).toBe(MATCHES);
     r.answer('b4', 200, { v: 2, junk: true });
     heardBuilds(heard(build('b4')));
     await r.run();
-    expect(r.applied).toHaveLength(2);
+    expect(r.applied).toHaveLength(3);
     expect(r.s.settled()).toBe('b4');
     r.s.stop();
+  });
+
+  test('a terminal 404 map reconciles against an empty proof set, while 202 keeps waiting', async () => {
+    const r = rig();
+    try {
+      r.answer('b1', 200, MAP);
+      heardBuilds(heard(build('b1')));
+      await r.run();
+      expect([...r.pins.keys()].sort()).toEqual(['Alpha', 'Next']);
+      expect(r.s.settled()).toBe('b1');
+      expect(r.s.proved()).toHaveLength(2);
+      // Build b2 temporarily returns 202: pins and settled build stay on b1.
+      r.answer('b2', 202);
+      heardBuilds(heard(build('b2')));
+      await r.run(RETRY_MS * 2);
+      expect(r.s.settled()).toBe('b1');
+      expect([...r.pins.keys()].sort()).toEqual(['Alpha', 'Next']);
+      expect(r.s.proved()).toHaveLength(2);
+      // Build b2 then returns terminal 404: obsolete pins are released and empty proof reconciled.
+      r.answer('b2', 404);
+      await r.run(RETRY_MS * 2);
+      expect(r.s.settled()).toBe('b2');
+      expect([...r.pins.keys()]).toEqual([]);
+      expect(r.s.proved()).toEqual([]);
+      expect(r.applied.at(-1)).toEqual({
+        build: 'b2',
+        pinned: [],
+        unpinned: ['Alpha', 'Next'],
+      });
+      expect(r.builts.at(-1)).toEqual([]);
+    } finally {
+      r.s.stop();
+    }
   });
 
   test('a map whose block was edited since is never pinned to it, whatever the order', async () => {

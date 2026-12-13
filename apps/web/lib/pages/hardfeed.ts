@@ -113,7 +113,10 @@ export function hardFeed(o: {
       return undefined;
     }
     if (!lastGood || without.has(lastGood.id)) {
-      if (shown) set({ ...shown, now });
+      if (shown) {
+        const missing = !!lastGood && without.has(lastGood.id) && shown.build !== lastGood.id;
+        set({ ...shown, now: missing && now === 'done' ? 'failed' : now });
+      }
       return undefined;
     }
     if (wanted !== lastGood.id) pendingSince = 0;
@@ -131,8 +134,12 @@ export function hardFeed(o: {
     }
     pendingSince = 0;
     if (!lines?.ok) {
-      if (lines?.status === 404) without.add(lastGood.id);
-      if (shown) set({ ...shown, now });
+      const terminal = lines?.status === 404;
+      if (terminal) without.add(lastGood.id);
+      if (shown) {
+        const stale = shown.build !== lastGood.id && now === 'done';
+        set({ ...shown, now: stale ? (terminal ? 'failed' : 'building') : now });
+      }
       return undefined;
     }
     const body = (await lines.json()) as { rects?: Rect[] };

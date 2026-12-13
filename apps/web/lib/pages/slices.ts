@@ -285,7 +285,7 @@ export function place(
     const { slice: k, splits, fixed, set, room, apart } = pag.places[b];
     if (apart) {
       // A float: where the build set it, out of the galley's flow (`Placed.apart`).
-      const shown = [target(k, f).y + block.at![0]!.top];
+      const shown = [target(k, f).y + (set ?? block.at![0]!.top)];
       out[b] = {
         slice: k,
         top: g,
