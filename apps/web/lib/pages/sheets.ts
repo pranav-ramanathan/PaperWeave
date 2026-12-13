@@ -3,8 +3,10 @@
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
 import type { HeadingStyle, Look, SpaceGlue } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { cropScale, renderRect } from './crops';
 import type { TexBreaks } from './lines';
 import { unprintedOf } from './pageone';
+import type { PdfDocLike } from './pdfdoc';
 
 /** Points to CSS pixels. */
 export const PX = 96 / 72;
@@ -499,6 +501,59 @@ export function headOf(f: Frame, level: number): HeadShape {
     : head;
 }
 
+/**
+ * The text block on a sheet, in CSS pixels: from TeX's top of the text (\topskip above the first
+ * baseline) to the foot of a column's last row, and from the first column's left to the last's
+ * right.
+ */
+export function bodyOf(f: Frame) {
+  const baseline = f.y + f.lineH / 2 + 0.3 * f.size;
+  return {
+    top: baseline - (f.columnBaseline?.topSkip ?? f.size),
+    bottom: f.y + f.colH,
+    left: f.x,
+    right: f.x + f.cols * f.colW + (f.cols - 1) * f.colGap,
+  };
+}
+
+/** Room left around the text block when its furniture is drawn: a line a little past its column. */
+const SLACK = 3 * PX;
+
+/**
+ * What of a sheet is the page's furniture, in CSS pixels: everything outside the text block and
+ * `SLACK` around it (the running head and its rule, a margin's line numbers, the foot). This is
+ * drawn as the PDF prints it; inside is the page's own text.
+ */
+export function furnitureHole(f: Frame) {
+  const b = bodyOf(f);
+  return {
+    x: b.left - SLACK,
+    y: b.top,
+    w: b.right - b.left + 2 * SLACK,
+    h: b.bottom - b.top + SLACK,
+  };
+}
+
+/** The build whose PDF the sheets take their furniture from (hardview.ts), by view. */
+type Furnisher = { build: string; doc: Promise<PdfDocLike> };
+const furnishers = new WeakMap<HTMLElement, Furnisher>();
+const repaints = new WeakMap<HTMLElement, () => void>();
+
+/**
+ * The PDF the sheets of `root` draw their furniture from, as the build that has it lands; null
+ * for none (no build yet). Each sheet near the screen shows its PDF page's furniture once that
+ * page is drawn; until then, and on a sheet the PDF has no page for, the sheet is white.
+ */
+export function furnish(root: HTMLElement, pdf: Furnisher | null) {
+  if ((furnishers.get(root)?.build ?? null) === (pdf?.build ?? null)) return;
+  if (pdf) furnishers.set(root, pdf);
+  else furnishers.delete(root);
+  repaints.get(root)?.();
+}
+
+/** Sheets whose furniture is kept drawn at once: a full page's picture each. */
+const FURNISHED = 6;
+
 /** The sheets behind the text: one white page per page of the layout, with its number. */
 export function drawSheets(root: HTMLElement) {
   const layer = document.createElement('div');
@@ -506,13 +561,101 @@ export function drawSheets(root: HTMLElement) {
   layer.setAttribute('aria-hidden', 'true');
   root.prepend(layer);
   let drawn = '';
+  let frame: Frame | null = null;
+
+  // ---- the furniture, as the PDF prints it, on the sheets near the screen
+  /** The sheets near the screen, the most recent last; at most `FURNISHED` keep their picture. */
+  let near: HTMLElement[] = [];
+  const clear = (sheet: HTMLElement) => {
+    sheet.querySelector(':scope > .pg-furniture')?.remove();
+    sheet.querySelector<HTMLElement>(':scope > .pg-folio')?.style.removeProperty('color');
+  };
+  /**
+   * The pictures last drawn, by build, page and shape, at most `FURNISHED`: a sheet made again
+   * (the layout gained a page) shows its picture at once, not white until it is drawn again.
+   */
+  const kept = new Map<string, HTMLCanvasElement>();
+  const show = (sheet: HTMLElement, canvas: HTMLCanvasElement, f: Frame) => {
+    clear(sheet);
+    sheet.prepend(canvas);
+    // The page number outside the text block is the PDF's own now: the folio is kept, unseen,
+    // for what reads the page.
+    const hole = furnitureHole(f);
+    const folio = sheet.querySelector<HTMLElement>(':scope > .pg-folio');
+    if (folio && f.folio !== null && (f.folio < hole.y || f.folio > hole.y + hole.h))
+      folio.style.color = 'transparent';
+  };
+  const keyOf = (pdf: Furnisher, f: Frame, n: number) => {
+    const hole = furnitureHole(f);
+    return `${pdf.build}|${n}|${f.pageW}|${f.pageH}|${hole.x},${hole.y},${hole.w},${hole.h}`;
+  };
+  const paint = async (sheet: HTMLElement) => {
+    const pdf = furnishers.get(root);
+    const f = frame;
+    if (!pdf || !f) return unpaint(sheet);
+    const n = Number(sheet.dataset.page);
+    const hole = furnitureHole(f);
+    const key = keyOf(pdf, f, n);
+    if (sheet.dataset.furnished === key) return;
+    sheet.dataset.furnished = key;
+    const had = kept.get(key);
+    if (had) return show(sheet, had, f);
+    const w = f.pageW / PX;
+    const h = f.pageH / PX;
+    const scale = cropScale(PX, window.devicePixelRatio, { w, h });
+    const canvas = document.createElement('canvas');
+    try {
+      const doc = await pdf.doc;
+      if (n > doc.numPages) throw new Error('no such page');
+      await renderRect(await doc.getPage(n), { x: 0, y: 0, w, h }, scale, canvas);
+    } catch {
+      if (sheet.dataset.furnished === key) clear(sheet);
+      return;
+    }
+    // The text block is the page's own. `renderRect` opens an opaque (`alpha: false`) canvas where
+    // `clearRect` paints black, so cover the text block with the sheet's own white paper.
+    const k = scale / PX;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(hole.x * k, hole.y * k, hole.w * k, hole.h * k);
+    }
+    canvas.className = 'pg-furniture';
+    canvas.style.cssText = `position:absolute;left:0;top:0;width:${f.pageW}px;height:${f.pageH}px;pointer-events:none`;
+    kept.set(key, canvas);
+    if (kept.size > FURNISHED) kept.delete(kept.keys().next().value!);
+    if (sheet.dataset.furnished === key && near.includes(sheet)) show(sheet, canvas, f);
+  };
+  const unpaint = (sheet: HTMLElement) => {
+    delete sheet.dataset.furnished;
+    clear(sheet);
+  };
+  const observer =
+    typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            const sheet = e.target as HTMLElement;
+            if (!e.isIntersecting) continue;
+            near = [...near.filter((s) => s !== sheet), sheet];
+            void paint(sheet);
+          }
+          while (near.length > FURNISHED) unpaint(near.shift()!);
+        });
+  repaints.set(root, () => {
+    for (const sheet of near) void paint(sheet);
+  });
+
   return {
     update(pages: number, f: Frame) {
       const key = `${pages}|${f.pageW}|${f.pageH}|${f.gap}|${f.folio}|${f.folioX}`;
       if (key === drawn) return;
       drawn = key;
+      frame = f;
       root.style.height = `${pages * (f.pageH + f.gap)}px`;
       root.style.width = `${f.pageW}px`;
+      observer?.disconnect();
+      near = [];
       layer.replaceChildren(
         ...Array.from({ length: pages }, (_, p) => {
           const sheet = document.createElement('div');
@@ -529,10 +672,24 @@ export function drawSheets(root: HTMLElement) {
             no.textContent = String(p + 1);
             sheet.append(no);
           }
+          observer?.observe(sheet);
+          // Its picture at once, where it was drawn for the sheet this one replaces.
+          const pdf = furnishers.get(root);
+          const had = pdf && kept.get(keyOf(pdf, f, p + 1));
+          if (pdf && had) {
+            sheet.dataset.furnished = keyOf(pdf, f, p + 1);
+            near.push(sheet);
+            show(sheet, had, f);
+          }
           return sheet;
         }),
       );
     },
-    destroy: () => layer.remove(),
+    destroy: () => {
+      observer?.disconnect();
+      kept.clear();
+      repaints.delete(root);
+      layer.remove();
+    },
   };
 }

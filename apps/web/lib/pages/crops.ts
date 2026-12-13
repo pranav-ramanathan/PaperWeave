@@ -11,7 +11,8 @@
 // - `Crops`: draws a rectangle on request, once for each build, block and size, and reads the
 //   text the PDF has in it (`textIn`), which is what a screen reader is told it shows (G1-F8).
 import type { BlockRect } from '@paperweave/latex';
-import type { PdfDocLike } from './pdfdoc';
+import { type OperatorList, type PdfRule, rulesOf } from './pdf-rules';
+import type { PdfDocLike, PdfPageLike } from './pdfdoc';
 
 /** A block's rectangle on one page of a build (`BlockRect` of @paperweave/latex, as served). */
 export type Rect = {
@@ -182,7 +183,7 @@ export function cropScale(pxPerPt: number, dpr: number, rect: Pick<Rect, 'w' | '
 // ---------------------------------------------------------------- text
 
 /** A run of a PDF page's text as pdf.js gives it: its characters and where its baseline starts. */
-export type TextItem = { str: string; transform: number[] };
+export type TextItem = { str: string; transform: number[]; width?: number };
 
 /**
  * The text of a page that is inside a rectangle, in reading order: each run whose baseline starts
@@ -224,6 +225,27 @@ function surface(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
   return c;
 }
 
+/**
+ * Paint a rectangle of a page (PDF points from its top-left) at `scale` pixels to the point onto
+ * `canvas`, sized to it: the page is rendered through a viewport that moves the rectangle's corner
+ * to the canvas's, so only the rectangle is painted.
+ */
+export async function renderRect(
+  page: PdfPageLike,
+  rect: Pick<Rect, 'x' | 'y' | 'w' | 'h'>,
+  scale: number,
+  canvas: HTMLCanvasElement | OffscreenCanvas = surface(1, 1),
+) {
+  canvas.width = Math.max(1, Math.ceil(rect.w * scale));
+  canvas.height = Math.max(1, Math.ceil(rect.h * scale));
+  const viewport = page.getViewport({ scale, offsetX: -rect.x * scale, offsetY: -rect.y * scale });
+  await page.render({ canvas, viewport }).promise;
+  return canvas;
+}
+
+/** What a page of a build prints that a crop is placed by: its box, its text and its rules. */
+export type Printed = { view: number[]; runs: TextItem[]; rules: PdfRule[] };
+
 /** Draws crops from a build's document, once for each build, rectangle and size. */
 export class Crops {
   private readonly pending = new Map<string, Promise<ImageBitmap>>();
@@ -257,9 +279,39 @@ export class Crops {
     return job;
   }
 
+  private readonly pages = new Map<string, Promise<Printed>>();
+
+  /**
+   * A page's box, text and rules (pdf-rules.ts `rulesOf`), once for each build and page: none
+   * where the page has none to give.
+   */
+  printed(build: string, doc: Promise<PdfDocLike>, n: number): Promise<Printed> {
+    const key = `${build}|${n}`;
+    let job = this.pages.get(key);
+    if (!job) {
+      job = (async () => {
+        const page = (await (await doc).getPage(n)) as PdfPageLike & {
+          getOperatorList?(): Promise<OperatorList>;
+        };
+        const view = page.view ?? [0, 0, 0, 0];
+        const [content, ops] = await Promise.all([
+          page.getTextContent?.(),
+          page.getOperatorList?.(),
+        ]);
+        const runs = (content?.items ?? []).filter((it): it is TextItem => 'str' in it);
+        return { view, runs, rules: ops ? rulesOf(ops, view) : [] };
+      })();
+      job.catch(() => this.pages.delete(key));
+      this.pages.set(key, job);
+      if (this.pages.size > 64) this.pages.delete(this.pages.keys().next().value!);
+    }
+    return job;
+  }
+
   /** Let go of the texts of a build that is no longer shown. */
   dropTexts(build: string) {
     for (const k of this.texts.keys()) if (k.startsWith(`${build}|`)) this.texts.delete(k);
+    for (const k of this.pages.keys()) if (k.startsWith(`${build}|`)) this.pages.delete(k);
   }
 
   /** The bitmap if it is already there. */
@@ -280,15 +332,7 @@ export class Crops {
     if (going) return going;
     const job = (async () => {
       const page = await (await doc).getPage(rect.page);
-      const w = Math.max(1, Math.ceil(rect.w * scale));
-      const h = Math.max(1, Math.ceil(rect.h * scale));
-      const canvas = surface(w, h);
-      const viewport = page.getViewport({
-        scale,
-        offsetX: -rect.x * scale,
-        offsetY: -rect.y * scale,
-      });
-      await page.render({ canvas, viewport }).promise;
+      const canvas = await renderRect(page, rect, scale);
       const bitmap = await createImageBitmap(canvas);
       this.cache.set(key, bitmap);
       return bitmap;

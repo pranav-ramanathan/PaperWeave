@@ -4,10 +4,13 @@ import {
   CropCache,
   cropState,
   type HardBlock,
+  Crops,
   matchRects,
   type Rect,
+  renderRect,
   textInRect,
 } from './crops';
+import { OPS } from './pdf-rules';
 import { PdfDocs, type PdfLoader } from './pdfdoc';
 
 const rect = (n: number, from: number, hash: string, extra: Partial<Rect> = {}): Rect => ({
@@ -200,4 +203,67 @@ test('the text a rectangle holds, as pdf.js gives a page: in reading order, a ma
     '1 The noise is independent of the signal.',
   );
   expect(textInRect(page, { x: 0, y: 300, w: 10, h: 10 })).toBe('');
+});
+
+test('a rectangle of a page is painted alone: the canvas is its size, the page moved to its corner', async () => {
+  const seen: unknown[] = [];
+  const page = {
+    getViewport: (o: { scale: number; offsetX?: number; offsetY?: number }) => (
+      seen.push(o),
+      { width: 0, height: 0 }
+    ),
+    render: () => ({ promise: Promise.resolve() }),
+  };
+  const canvas = { width: 0, height: 0 } as HTMLCanvasElement;
+  await renderRect(page, { x: 10, y: 20, w: 100.2, h: 50 }, 2, canvas);
+  expect([canvas.width, canvas.height]).toEqual([201, 100]);
+  expect(seen).toEqual([{ scale: 2, offsetX: -20, offsetY: -40 }]);
+});
+
+describe('Crops.printed', () => {
+  const page = (ops?: boolean) => ({
+    view: [0, 0, 612, 792],
+    getViewport: () => ({ width: 0, height: 0 }),
+    render: () => ({ promise: Promise.resolve() }),
+    getTextContent: async () => ({
+      items: [
+        { str: 'Title', transform: [10, 0, 0, 10, 72, 700], width: 30 },
+        { type: 'beginMarkedContent' },
+      ],
+    }),
+    ...(ops && {
+      // pdfTeX's 4pt bar 1in from the top, as pdf.js lists it.
+      getOperatorList: async () => ({
+        fnArray: [OPS.save, OPS.transform, OPS.setLineWidth, OPS.constructPath, OPS.restore],
+        argsArray: [
+          null,
+          [1, 0, 0, 1, 72, 718],
+          [4],
+          [OPS.stroke, [null], new Float32Array([0, 0, 468, 0])],
+          null,
+        ],
+      }),
+    }),
+  });
+
+  test("a page's box, its text and its rules, read once for each build and page", async () => {
+    const getPage = vi.fn(async () => page(true));
+    const doc = Promise.resolve({ numPages: 1, getPage });
+    const crops = new Crops();
+    const read = await crops.printed('b1', doc, 1);
+    expect(read.view).toEqual([0, 0, 612, 792]);
+    expect(read.runs.map((r) => r.str)).toEqual(['Title']);
+    expect(read.rules).toEqual([{ x: 72, y: 72, w: 468, h: 4, color: '#000000' }]);
+    await crops.printed('b1', doc, 1);
+    expect(getPage).toHaveBeenCalledTimes(1);
+    // A build no longer shown is let go of.
+    crops.dropTexts('b1');
+    await crops.printed('b1', doc, 1);
+    expect(getPage).toHaveBeenCalledTimes(2);
+  });
+
+  test('no rules where pdf.js gives no operator list', async () => {
+    const doc = Promise.resolve({ numPages: 1, getPage: async () => page(false) });
+    expect((await new Crops().printed('b1', doc, 1)).rules).toEqual([]);
+  });
 });
