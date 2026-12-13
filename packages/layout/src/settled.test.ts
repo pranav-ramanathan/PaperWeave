@@ -2453,6 +2453,47 @@ describe('a paragraph typed in, whose lines the build counted (REST-IN-STEP, aft
 describe('line counts across pitches and column starts', () => {
   const two: Shape = { ...SHAPE, cols: 2 };
 
+  test.each([0, 1, -1])('keeps a proved column break after a %i-row edit fits', (delta) => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 40, 1) }),
+      text('edited', 3 + delta, { changed: true, built: 3 }),
+      text('right head', 4, { at: rows(1, 0, 4) }),
+      text('right tail', 2, { space: 6, at: rows(1, 58, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, two);
+    expect(where(page, blocks)).toEqual([
+      'left@0/40',
+      'edited@0/50',
+      'right head@1/0',
+      'right tail@1/58',
+    ]);
+    expect(page.places.map((place) => place.splits)).toEqual([[], [], [], []]);
+  });
+
+  test.each([
+    { floatTop: undefined, built: 9, position: 'following@0/70' },
+    { floatTop: 0, built: 3, position: 'following@1/40' },
+    { floatTop: 20, built: 7, position: 'following@0/70' },
+  ])('checks what filled the next column head before a deletion (float: $floatTop)', (c) => {
+    const blocks = [
+      text('left', 1, { at: rows(0, 40, 1) }),
+      text('edited', 2, { changed: true, built: c.built }),
+      text('following', 2, { at: rows(1, 40, 2) }),
+    ];
+    if (c.floatTop !== undefined) {
+      blocks.push({
+        id: 'figure',
+        kind: 'box',
+        height: 40 - c.floatTop,
+        float: true,
+        at: rows(1, c.floatTop, 1),
+      });
+    }
+    const page = paginateSettled(blocks, RULES, two);
+    expect(where(page, blocks).slice(0, 3)).toEqual(['left@0/40', 'edited@0/50', c.position]);
+    expect(page.places[2].splits).toEqual([]);
+  });
+
   test('shortening a smaller-pitch paragraph keeps the following body on its grid', () => {
     const shape = { ...SHAPE, rest: { ...SHAPE.rest, height: 200 } };
     const blocks = [
