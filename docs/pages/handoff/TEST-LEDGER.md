@@ -4,14 +4,14 @@ Read the round brief, fetch main, and check open PRs first. [Round brief](FEEL-R
 
 ## 13 December release checkpoint
 
-| Checkpoint | Revision or outcome |
-| --- | --- |
-| #596 published head | `e287142b` |
-| Required PR checks | Passed |
-| Optional PR checks | `timing` measured 51 ms against 50 ms. `pages-perf` failed during APT setup when the Microsoft package server returned HTTP 403. |
-| Resulting `main` revision | `669086b0` |
-| CI on resulting `main` | All 36 jobs passed |
-| Fresh owner-paper run on resulting `main` | All 14 builds succeeded. All criteria stayed within the committed baseline. |
+| Checkpoint                                | Revision or outcome                                                                                                              |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| #596 published head                       | `e287142b`                                                                                                                       |
+| Required PR checks                        | Passed                                                                                                                           |
+| Optional PR checks                        | `timing` measured 51 ms against 50 ms. `pages-perf` failed during APT setup when the Microsoft package server returned HTTP 403. |
+| Resulting `main` revision                 | `669086b0`                                                                                                                       |
+| CI on resulting `main`                    | All 36 jobs passed                                                                                                               |
+| Fresh owner-paper run on resulting `main` | All 14 builds succeeded. All criteria stayed within the committed baseline.                                                      |
 
 [PR #596](https://github.com/pranav-ramanathan/PaperWeave/pull/596) ·
 [PR CI run 49116710418](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49116710418) ·
@@ -39,10 +39,10 @@ criteria and compares against public CI on `3aceea66` and the archived owner run
 [Full scorecards](https://github.com/pranav-ramanathan/PaperWeave/pull/596) ·
 [Public comparison](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49039994478)
 
-| Paper | Recorded comparison |
-| --- | --- |
-| Article | Landing line movement fell from 93 to 50. Column or page changes fell from 2 to 0. |
-| Two columns | Landing line movement rose from 297 to 299, within the 419 limit. Column or page changes stayed at 5. |
+| Paper       | Recorded comparison                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Article     | Landing line movement fell from 93 to 50. Column or page changes fell from 2 to 0.                                          |
+| Two columns | Landing line movement rose from 297 to 299, within the 419 limit. Column or page changes stayed at 5.                       |
 | Owner paper | All 14 builds succeeded. Overlap, clipping, and lines past the column went to zero. Saved-source mismatches stayed at zero. |
 
 The owner run on `e1d23fc8` and the run on `e287142b` had identical first 13 build inputs.
