@@ -889,6 +889,22 @@ test('the public two-column paper shows and edits its lone split citation', asyn
   await landed(page, undone);
   await expect(head).toHaveText('(Marlow');
   await checkRows(label, pdf.columns);
+
+  const releaseAfterUndo = await holdAfter(page, undone);
+  try {
+    const comma = await pointIn(page, ', which compared drawn lines', 1, 'start');
+    await page.mouse.click(comma.x + 0.5, comma.y);
+    await expect(page.locator(GALLEY)).toBeFocused();
+    const words = ' too';
+    await keysArrive(page, words.length, () => page.keyboard.type(words, { delay: 30 }));
+    await savedSource(page, source.replace(command, command + words));
+    for (let i = 0; i < words.length; i++) await page.keyboard.press('Backspace');
+    await savedSource(page, source);
+    await atRest(page, { held: true });
+    await checkRows(label, pdf.columns);
+  } finally {
+    releaseAfterUndo();
+  }
 });
 
 test('typing next to a citation keeps it printed', async ({ browser }) => {

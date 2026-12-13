@@ -380,14 +380,27 @@ const citeAndMaths =
       page.evaluate(
         ({ GALLEY, what, re, flags }) => {
           const g = document.querySelector(GALLEY)!;
-          const cites = [...g.querySelectorAll<HTMLElement>('[class*="cite"]')];
           const test = (s: string | null) => new RegExp(re, flags).test(s ?? '');
+          const labels = new Map<HTMLElement, string>();
+          if (what === 'cite') {
+            const pieces = [...g.querySelectorAll<HTMLElement>('.pg-cite-head, .pw-cite')];
+            for (const [i, cite] of pieces.entries()) {
+              if (!cite.matches('.pw-cite')) continue;
+              const head = pieces[i - 1];
+              const tail = cite.textContent ?? '';
+              const continued =
+                cite.dataset.citationTail !== undefined &&
+                head?.matches('.pg-cite-head') &&
+                head.closest('.pg-galley > *') === cite.closest('.pg-galley > *');
+              labels.set(cite, continued ? `${head.textContent} ${tail}` : tail);
+            }
+          }
           // By what it shows; or, where it shows none of it (a citation not built yet is "…"),
           // by the keys it names to a screen reader.
           const hit =
             what === 'cite'
-              ? (cites.find((e) => test(e.textContent)) ??
-                cites.find((e) => test(e.getAttribute('aria-label'))))
+              ? ([...labels].find(([, text]) => test(text))?.[0] ??
+                [...labels.keys()].find((e) => test(e.getAttribute('aria-label'))))
               : [...g.querySelectorAll<HTMLElement>('.pw-m-i')].find((m) => {
                   const block = m.closest('.pg-galley > *');
                   if (!block) return false;
@@ -397,6 +410,15 @@ const citeAndMaths =
                   return /the first\s*$/.test(pre.toString());
                 });
           if (!hit) return null;
+          const text = labels.get(hit) ?? hit.textContent ?? '';
+          if (
+            what === 'cite' &&
+            hit.dataset.citationText !== undefined &&
+            (text !== hit.dataset.citationText || hit.textContent !== hit.dataset.citationTail)
+          )
+            throw new Error(
+              `The two drawn citation pieces do not make ${hit.dataset.citationText}`,
+            );
           // Where a person clicks to be right after it: the left edge of the next character drawn
           // (a citation or maths at a line's end goes on on the next line, so not its own box).
           const walk = document.createTreeWalker(g, NodeFilter.SHOW_TEXT);
@@ -422,7 +444,7 @@ const citeAndMaths =
             y: r.top + r.height / 2,
             top: r.top,
             bottom: r.bottom,
-            text: hit.textContent ?? '',
+            text,
           };
         },
         { GALLEY, what, re: citeText.source, flags: citeText.flags },
