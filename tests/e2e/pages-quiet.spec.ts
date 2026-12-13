@@ -219,11 +219,14 @@ test('the page area shows only the page; what Pages says is one indicator in the
   await expect(status).toHaveAttribute('data-state', 'building');
   await expect(status).toHaveAttribute('role', 'status');
   await expect(status).toBeVisible();
+  const openingScroll = () => pane(page).evaluate((el) => el.scrollTop);
+  expect(await openingScroll(), 'the paper opens at the top of the pane').toBe(0);
 
   // Settled on the build: "Matches the PDF", in the toolbar row, and nothing on the page but it.
   const first = await arrive();
   await expect(status).toHaveText(MATCHES);
   await expect(status).toHaveAttribute('data-state', 'matches');
+  expect(await openingScroll(), 'the first build leaves the paper at the top').toBe(0);
   expect(await notThePage(page), 'the page area, settled').toEqual([]);
   // The indicator is in the toolbar's row: as high as its tools, left of nothing on the page.
   const toolbar = page.getByRole('toolbar', { name: 'Editor tools' });

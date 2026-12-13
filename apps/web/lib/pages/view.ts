@@ -2474,9 +2474,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
    * settling, a page laid out after the keys, someone else's edit, the person's own key moving a
    * paragraph to the other page) moves the view by as much, in the same frame: the line the eye
    * is on stays at its height in the window. The eye is on the caret's line while the text has
-   * the keyboard and the caret is in sight, and else on the first line in sight. Before, a settle
-   * that moved Results between pages 1 and 2 moved the line being typed 404 px down the screen,
-   * and under first fit off it (pi-reviewer F3).
+   * the keyboard and the caret is in sight, otherwise on the top of the paper if it is still
+   * visible, or the first line in sight after scrolling. Before, a settle that moved Results
+   * between pages 1 and 2 moved the line being typed 404 px down the screen, and under first fit
+   * off it (pi-reviewer F3).
    *
    * For a key the person typed the layout answers, from the rows before and after, with nothing
    * read from the screen (a key's cost, DESIGN 5): the line the caret was on is followed, from its
@@ -2512,8 +2513,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     if (typed || far) {
       const top = (l: Layout, r: { b: number; row: number }) =>
         rowBox(l.placement.blocks[r.b], r.row, l.blocks[r.b].lh, f).y;
-      // The caret's line while the text has the keyboard and it is in sight (a key's always is);
-      // else the first line in sight, from the band last read off the screen (`inSight`).
+      // The caret's line while the text has the keyboard and it is in sight (a key's always is),
+      // otherwise the first line in sight once the top of the paper has passed out of view.
       const band = inSight ?? readSight();
       let r: { b: number; row: number } | null = null;
       if (view.hasFocus()) {
@@ -2521,7 +2522,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         const y = top(before, c);
         if (typed || !band || (y + before.blocks[c.b].lh > band.top && y < band.bottom)) r = c;
       }
-      if (!r && !typed && band) r = firstInSight(before, band);
+      if (!r && !typed && band && band.top > 0) r = firstInSight(before, band);
       if (!r) return null;
       const at = lineOfRow(before.blocks[r.b], r.row);
       const first = at ? at.part.pos + at.part.lines[at.li].from : before.blocks[r.b].start;
@@ -2547,9 +2548,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     }
     if (pos === null) {
       const o = view.dom.getBoundingClientRect();
-      pos =
-        view.posAtCoords({ left: o.left + f.x + 2, top: Math.max(shown.top, o.top) + 2 })?.pos ??
-        null;
+      if (o.top >= shown.top) return null;
+      pos = view.posAtCoords({ left: o.left + f.x + 2, top: shown.top + 2 })?.pos ?? null;
     }
     const y0 = pos === null ? null : coords(pos)?.top;
     if (pos === null || y0 == null) return null;
