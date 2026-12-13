@@ -2071,7 +2071,10 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
     },
     caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
     forget: (node) => void ctx.texts.delete(node),
-    relayout: (why) => layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true }),
+    relayout(why, before) {
+      if (before) press.stageBeforeLayout(before);
+      layAgain(why === 'rebreak' ? { rebreak: true } : { settle: true });
+    },
     toolsAfter: (pos) => keepAfter?.(pos),
   };
   /** Set once the view is made (`keepAfter`, below). */
@@ -2616,6 +2619,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       return true;
     },
     dispatchTransaction(tr) {
+      press.beforeLayout(
+        tr.docChanged,
+        Boolean(tr.getMeta(layoutKey)),
+        ctx.frozen !== null && ctx.frozen !== tr.selection.$head.parent,
+      );
       const was = view.state;
       const { state, transactions } = was.applyTransaction(tr);
       typing = transactions.some((t) => t.docChanged);

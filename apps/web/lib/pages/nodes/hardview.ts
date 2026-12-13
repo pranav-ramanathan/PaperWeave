@@ -2116,7 +2116,7 @@ export function createHard(env: HardEnv): Hards {
 
   // ---- the build changed: every block is drawn again, and the layout with it -----------------
   let last: string | null = null;
-  const heard = () => {
+  const heard = (landed: boolean) => {
     const build = now()?.build ?? null;
     // The pictures of a build that is no longer the one shown are let go.
     if (last && last !== build) {
@@ -2127,7 +2127,7 @@ export function createHard(env: HardEnv): Hards {
     begin(env.doc());
     shownVersion++;
     for (const v of live) v.draw();
-    env.resize();
+    if (!landed) env.resize();
   };
   const unsubscribe = env.feed?.subscribe(heard);
   // Whether a block with no picture will get one says the PDF against the text: drawn again as

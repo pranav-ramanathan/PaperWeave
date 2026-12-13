@@ -93,6 +93,26 @@ test('what asked for a layout during the press is told once it is over, each kin
   expect(p.press.waiting()).toBe(false);
 });
 
+test('a collaborator layout uses the newest accepted crop during a press', () => {
+  const p = pages();
+  const previous = vi.fn();
+  const next = vi.fn();
+  p.down();
+  p.press.stageBeforeLayout(previous);
+  p.press.wait({ rebreak: true });
+  p.press.stageBeforeLayout(next);
+  p.press.beforeLayout(false, false, true);
+  expect(next).not.toHaveBeenCalled();
+  p.press.beforeLayout(true, false, false);
+  expect(previous).not.toHaveBeenCalled();
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(p.press.waiting()).toBe(true);
+  p.up();
+  vi.advanceTimersByTime(DOUBLE_MS);
+  p.press.beforeLayout(false, true, false);
+  expect(next).toHaveBeenCalledTimes(1);
+});
+
 test('a drag keeps the layout waiting for as long as the pointer is heard of', () => {
   const p = pages();
   p.down();

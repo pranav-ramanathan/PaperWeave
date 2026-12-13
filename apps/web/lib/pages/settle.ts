@@ -30,6 +30,8 @@ import type { BlockLines, LineMap } from '@paperweave/latex';
 import { builds, type Heard, heardBuilds, onPdf } from '../pdfstate';
 import type { BuiltLine } from './anchors';
 import { asBuilt, asBuiltHeadings, carry, type End, type Here, type HereHeading } from './carry';
+import type { Rect } from './crops';
+import type { HardLanding } from './hardfeed';
 import {
   ATOM,
   type FontKey,
@@ -163,10 +165,11 @@ export type SettleHost<T> = {
   pins: { get(node: T): Pin | undefined };
   /**
    * Pin these blocks and unpin those (`undefined`) in one frame, keeping the eye still. With no
-   * change of pins it is called only when `built` said the layout reads something new: the page
-   * is laid out again all the same.
+   * change of pins it is called when `built` said the layout reads something new or a build
+   * brings new picture geometry.
    */
-  apply(changes: Map<T, Pin | undefined>, build: string): void;
+  apply(changes: Map<T, Pin | undefined>, build: string, rects?: Rect[]): void;
+  pictures?: Pick<HardLanding, 'ready'>;
   /**
    * The text blocks and lines the build saw, told before `apply` on every map. `held` says a
    * changed pin must wait for the caret. True when the layout reads a change.
@@ -290,7 +293,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
   /** What the settled map proves, as carried when the page settled on it. */
   let proved: Proved<T>[] = [];
   type Request = { build: string; url: string; since: number };
-  type Answer = { build: string; map: LineMap | null };
+  type Answer = { build: string; map: (LineMap & { rects?: Rect[] }) | null; arrived: number };
   let asking: Request | null = null;
   let accepted: Answer | null = null;
   let cancelAsk: (() => void) | null = null;
@@ -312,6 +315,15 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     const quiet = deps.now() - host.lastKey();
     if (quiet < QUIET_MS) {
       cancelHold = retrySettle(answer, QUIET_MS - quiet);
+      return;
+    }
+    const pictures = settled !== build ? host.pictures : undefined;
+    const rects = m && pictures ? (m.rects ?? []) : undefined;
+    // Both consumers read the same map. When the picture request is slow, use the rectangles
+    // already in the settler's answer.
+    const wait = RETRY_MS - (deps.now() - answer.arrived);
+    if (rects && wait > 0 && !pictures?.ready(build)) {
+      cancelHold = retrySettle(answer, wait);
       return;
     }
     const changes = new Map<T, Pin | undefined>();
@@ -350,11 +362,7 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
           : undefined;
       told = host.built?.(asBuilt(m.blocks, blocks, path), build, held, proves, headings) === true;
     }
-    // The layout reads what the build saw and how many lines it set, as well as the pins.
-    // Laid out only for new pins, a map that pinned nothing new left the page as the layout before
-    // it had it: its pictures where the build put them if their rectangles came after the map,
-    // and where the galley's flow put them if they came before (a line on another page, then).
-    if (changes.size || told) host.apply(changes, build);
+    if (changes.size || told || rects) host.apply(changes, build, rects);
     settled = build;
     proved = proves;
     host.settledOn?.(build);
@@ -368,30 +376,28 @@ export function settler<T>(host: SettleHost<T>, deps: SettleDeps = browserDeps()
     asking = null;
     cancelHold?.();
     cancelHold = null;
-    const answer = { build: request.build, map: valid(data) ? data : null };
+    const answer = { build: request.build, map: valid(data) ? data : null, arrived: deps.now() };
     accepted = answer;
     deps.frame(() => settle(answer));
   };
   const ask = (request: Request) => {
     if (!h || !stillAsking(request)) return;
-    deps.fetch(request.url).then(
-      async (res) => {
-        if (!stillAsking(request)) return;
-        if (res.status === 200) {
-          receive(request, await res.json());
-        } else if (res.status === 202) {
-          cancelAsk = deps.later(() => ask(request), againIn(deps.now() - request.since));
-        } else {
-          // None, and none to come: the page stays as the breaker set it, and matches the
-          // PDF as far as the text goes.
-          receive(request, null);
-        }
-      },
-      () => {
-        if (!stillAsking(request)) return;
-        cancelAsk = deps.later(() => ask(request), RETRY_MS * 4);
-      },
-    );
+    const retry = () => {
+      if (stillAsking(request)) cancelAsk = deps.later(() => ask(request), RETRY_MS * 4);
+    };
+    deps.fetch(request.url).then((res) => {
+      if (!stillAsking(request)) return;
+      if (res.status === 200) {
+        return res.json().then((data) => receive(request, data), retry);
+      } else if (res.status === 202) {
+        cancelAsk = deps.later(() => ask(request), againIn(deps.now() - request.since));
+      } else if (res.status >= 500) retry();
+      else {
+        // None, and none to come: the page stays as the breaker set it, and matches the
+        // PDF as far as the text goes.
+        receive(request, null);
+      }
+    }, retry);
   };
 
   const hear = (next: Heard | null) => {

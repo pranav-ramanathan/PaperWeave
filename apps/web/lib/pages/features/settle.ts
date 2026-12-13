@@ -156,14 +156,16 @@ export const settle: PagesFeature = {
             const expired = env.setBuiltLines(build, proved);
             return grew || headingsChanged || expired;
           },
-          apply(changes) {
+          pictures: env.opts.feed?.landing,
+          apply(changes, build, rects) {
             for (const [node, pin] of changes) {
               if (pin) env.pins.set(node, pin);
               else env.pins.delete(node);
             }
             // The eye is kept still by the view, as through every change of the layout (view.ts,
             // `keepEye`): what it is on stays at the same height in the window.
-            env.relayout('settle');
+            if (rects) env.relayout('rebreak', () => env.opts.feed?.landing?.land(build, rects));
+            else env.relayout('settle');
           },
           settledOn: (build) => {
             root.dataset.settled = build;

@@ -418,7 +418,7 @@ export function PagesView({
   const [feed, setFeed] = useState<HardFeed | undefined>(undefined);
   useEffect(() => {
     if (!projectId) return;
-    const made = hardFeed({ url: `/projects/${projectId}/builds` });
+    const made = hardFeed({ url: `/projects/${projectId}/builds`, coordinated: true });
     setFeed(made);
     return () => {
       made.stop();
