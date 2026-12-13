@@ -221,7 +221,7 @@ type Layout = {
   placement: Placement;
   decos: DecorationSet;
   /** Per block node: what its decorations were made from; `far`: drawn in the cheap form. */
-  made: Map<PMNode, { from: string; lines: Line[][]; far?: boolean }>;
+  made: Map<PMNode, { from: string; lines: Line[][]; far?: boolean; titleShift?: number }>;
   /** The first block whose decorations are behind the layout, or -1. */
   stale: number;
   /** Every block whose decorations are behind the layout, in order (`stale` is the first). */
@@ -1364,6 +1364,12 @@ function drawn(
     const pinned = laid.parts.some((part) => ctx.pins.has(part.node) && !part.wide);
     const prefix =
       p.shown && laid.settled.prefix?.items.map(({ shift, width }) => `${shift}:${width}`);
+    // A node that stands twice in the document is drawn once for each place.
+    const was = only
+      ? before?.made.get(laid.node)
+      : made.has(laid.node)
+        ? undefined
+        : before?.made.get(laid.node);
     let titleShift = 0;
     if (ctx.abstractTitlePitch !== undefined && isBeginAbstract(laid.node)) {
       let i = b + 1;
@@ -1371,28 +1377,28 @@ function drawn(
       const next = blocks[i];
       const role = next && roleOf(ctx.parts, next.node);
       const first = placement.blocks[i];
-      if (role?.kind === 'text' && role.style.tag === 'abstract' && first.slice === p.slice) {
-        const titleBaseline = rowBox(p, 0, laid.lh, f).y + ctx.fonts.baseline('abstract-title');
-        const firstBaseline = rowBox(first, 0, next.lh, f).y + ctx.fonts.baseline('abstract');
-        titleShift = abstractTitleShift(titleBaseline, firstBaseline, ctx.abstractTitlePitch);
+      if (role?.kind === 'text' && role.style.tag === 'abstract') {
+        // While the paragraph reflows, keep the correction to the heading's own flow position.
+        // Recompute it only when the first line is back at the build's baseline.
+        titleShift = was?.titleShift ?? 0;
+        if (first.slice === p.slice && placement.pag.places[i]?.fixed === 0) {
+          const titleBaseline = rowBox(p, 0, laid.lh, f).y + ctx.fonts.baseline('abstract-title');
+          const firstBaseline = rowBox(first, 0, next.lh, f).y + ctx.fonts.baseline('abstract');
+          titleShift = abstractTitleShift(titleBaseline, firstBaseline, ctx.abstractTitlePitch);
+        }
       }
     }
     const from = `${p.slice}|${p.pad}|${p.height}|${laid.flush}|${p.splits.map((s) => `${s.row}:${s.slice}:${s.jump}`).join(';')}|${p.jumps?.join(',')}|${laid.settled.shift}|${laid.settled.width}|${pinned}|${p.apart ? p.shown![0] : ''}|${p.span ?? ''}|${laid.whole ?? ''}|${prefix?.join(';') ?? ''}${titleShift ? `|${titleShift}` : ''}`;
     const lines = laid.parts.map((part) => part.lines);
-    // A node that stands twice in the document is drawn once for each place.
-    const was = only
-      ? before?.made.get(laid.node)
-      : made.has(laid.node)
-        ? undefined
-        : before?.made.get(laid.node);
     const same =
       was && was.lines.length === lines.length && was.lines.every((l, i) => l === lines[i]);
     const far = p.slice >= upTo;
     if (was && same) {
-      if (was.from === from) return void made.set(laid.node, was);
+      const saved = (was.titleShift ?? 0) === titleShift ? was : { ...was, titleShift };
+      if (was.from === from) return void made.set(laid.node, saved);
       if (far) {
         behind.push(b);
-        return void made.set(laid.node, was);
+        return void made.set(laid.node, saved);
       }
     } else if (far && was?.far) {
       // Already drawn in the cheap form, which does not show the lines: it stays as it is.
@@ -1405,11 +1411,11 @@ function drawn(
     if (far) {
       // Far from the screen, and new or changed: the cheap form, brought up to date later.
       behind.push(b);
-      made.set(laid.node, { from: '', lines, far: true });
+      made.set(laid.node, { from: '', lines, far: true, ...(titleShift ? { titleShift } : {}) });
       add.push(decorateFar(laid, p, f));
       return;
     }
-    made.set(laid.node, { from, lines });
+    made.set(laid.node, { from, lines, ...(titleShift ? { titleShift } : {}) });
     const moved = laid.parts.some((part) => ctx.moved.has(part.node));
     add.push(...decorate(laid, p, f, ctx.pins, pinned, moved, titleShift));
   };
