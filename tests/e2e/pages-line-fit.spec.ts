@@ -336,12 +336,14 @@ test('an unpinned line with a wide raw command keeps its wrapped text clear of t
 }) => {
   test.setTimeout(900_000);
   const { page, email } = await person(browser, 'pages-line-fit-raw');
-  const raw = '\\foundryarchiveclassificationid{}';
+  const command = '\\foundryarchiveclassificationid';
+  const raw = `${command}{}`;
   const target = `Here ${raw} ends.`;
   const sentinel = 'Sentinel remains separate.';
+  // TeX prints Q via the optional default. Pages cannot expand that definition from source.
   const source = paper([target, sentinel, ...PARAGRAPHS]).replace(
     '\\begin{document}',
-    '\\newcommand{\\foundryarchiveclassificationid}{Q}\n\\begin{document}',
+    `\\newcommand{${command}}[1][Q]{#1}\n\\begin{document}`,
   );
   const from = source.indexOf(target);
   // An unproved paragraph has no usable line ends or printed command runs. All the other

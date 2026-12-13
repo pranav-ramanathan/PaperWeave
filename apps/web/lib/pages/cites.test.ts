@@ -668,6 +668,31 @@ See \sectionword{} and \appendix{}.
     });
   });
 
+  test('a paper macro with an optional default stays as its exact source until printed', () => {
+    const command = '\\foundryarchiveclassificationid';
+    const src = command + '{}';
+    const paper = `\\documentclass{article}
+\\newcommand{${command}}[1][Q]{#1}
+\\begin{document}
+Here ${src} ends.
+\\end{document}`;
+    const { macros, opaque } = macroRegistry({ 'main.tex': paper }, 'main.tex');
+    const paragraph = projector(schema)(model(parse(paper))).child(1);
+    const atom = paragraph.child(1);
+    expect(atom.attrs.src).toBe(src);
+    const runs = new Map<string, Run>();
+    const kind = commandKind(
+      () => runs,
+      () => macros,
+      undefined,
+      () => new Set(opaque),
+    );
+    expect(kind.draws?.(atom)).toBe(true);
+    expect(kind.shown(src, atom)).toEqual({ text: src, how: 'source', says: src });
+    runs.set(src, { text: 'Q', mono: false });
+    expect(kind.shown(src, atom)).toMatchObject({ text: 'Q', how: 'build' });
+  });
+
   test('inferred roman punctuation is available to Find, while literal text stays literal', () => {
     const runs = new Map<string, Run>();
     const macros = { '\\dashword': 'A--B---C' };
