@@ -126,9 +126,12 @@ export const FIGURE_CSS = `
 .pg-fig-cap .pg-fig-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
 .pg-hard-wrap .pg-hard-line{z-index:2}
 .pg-root[data-reading] .pg-fig-cap{position:static}
-.pg-hard-wrap .pg-fig-bar{display:none;position:absolute;top:0;right:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:flex-end;z-index:3;gap:2px;align-items:center;padding:2px;background:#fff;border-radius:3px;box-shadow:0 0 0 1px #9db4d6,0 2px 6px rgb(0 0 0 / 15%);font:400 12px/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#1d2a3a;text-indent:0;white-space:nowrap;word-spacing:normal}
+.pg-hard-wrap .pg-fig-bar{display:none;position:absolute;bottom:100%;right:0;margin-bottom:2px;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:flex-end;z-index:3;gap:2px;align-items:center;padding:2px;background:#fff;border-radius:3px;box-shadow:0 0 0 1px #9db4d6,0 2px 6px rgb(0 0 0 / 15%);font:400 12px/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#1d2a3a;text-indent:0;white-space:nowrap;word-spacing:normal}
 .pg-hard-wrap.ProseMirror-selectednode .pg-fig-bar,.pg-hard-wrap .pg-fig-bar:focus-within{display:flex}
 .pg-hard-wrap.pg-hard-open .pg-fig-bar:not(:focus-within){display:none}
+/* The bar sits above the figure, outside its crop: the block lets it out while it is shown. */
+.pg-b:has(.pg-fig-bar:focus-within),.pg-b:has(.ProseMirror-selectednode>.pg-fig-bar){content-visibility:visible}
+.pg-hard-wrap.ProseMirror-selectednode:has(>.pg-fig-bar),.pg-hard-wrap:has(>.pg-fig-bar:focus-within){overflow:visible}
 .pg-fig-bar button,.pg-fig-bar select,.pg-fig-bar input{font:inherit;color:inherit;margin:0;padding:1px 6px;border:1px solid #9db4d6;border-radius:2px;background:#f4f7fb}
 .pg-fig-bar button:focus-visible,.pg-fig-bar select:focus-visible,.pg-fig-bar input:focus-visible{outline:2px solid #146ee0;outline-offset:1px}
 .pg-fig-bar label{display:flex;align-items:center;gap:3px}

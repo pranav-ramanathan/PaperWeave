@@ -31,7 +31,7 @@ import {
   watchSaved,
   wholeSpans,
 } from '@paperweave/bridge';
-import { extractOutline } from '@paperweave/latex';
+import { extractOutline, outlineTitle } from '@paperweave/latex';
 import { TextSelection } from '@tiptap/pm/state';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -1977,7 +1977,11 @@ export default function FileEditor(props: {
     const publish = () => {
       counting = null;
       const src = text.toString();
-      publishOutline(props.visual ? extractOutline(src).map((h) => ({ ...h, fileId })) : []);
+      publishOutline(
+        props.visual
+          ? extractOutline(src).map((h) => ({ ...h, title: outlineTitle(h.title), fileId }))
+          : [],
+      );
       const n = props.visual ? countWords(src) : null;
       publishWordCount(n);
       setWordCount(n);

@@ -130,10 +130,10 @@
   text-indent: 0;
 }
 .pg-galley :is(h2, h3, h4, h5, h6) {
-  /* Face, size and line come from the look (styles.ts). Its capitals, small capitals and
-     alignment are also written (--pg-hN-transform, -variant, -align) but not applied here: the
-     lines are measured from the canvas in the face above, which knows none of them, so applying
-     them would move the line ends. They go on with the measuring of them (P20 draws the title). */
+  /* Face, size, line and small capitals come from the look (styles.ts) and are read into the
+     canvas measuring font (view.ts `readFonts`). Its capitals and alignment (--pg-hN-transform,
+     -align) are also written but not applied here: the canvas font knows neither, so applying
+     them would move the line ends. */
   margin: 0;
   font-weight: 700;
   white-space: pre-wrap;
@@ -142,6 +142,7 @@
   font-family: var(--pg-h2-font, inherit);
   font-weight: var(--pg-h2-weight, 700);
   font-style: var(--pg-h2-style, normal);
+  font-variant-caps: var(--pg-h2-variant, normal);
   font-size: var(--pg-h2-size);
   line-height: var(--pg-h2-line);
 }
@@ -149,6 +150,7 @@
   font-family: var(--pg-h3-font, inherit);
   font-weight: var(--pg-h3-weight, 700);
   font-style: var(--pg-h3-style, normal);
+  font-variant-caps: var(--pg-h3-variant, normal);
   font-size: var(--pg-h3-size);
   line-height: var(--pg-h3-line);
 }
@@ -156,6 +158,7 @@
   font-family: var(--pg-h4-font, inherit);
   font-weight: var(--pg-h4-weight, 700);
   font-style: var(--pg-h4-style, normal);
+  font-variant-caps: var(--pg-h4-variant, normal);
   font-size: var(--pg-h4-size);
   line-height: var(--pg-h4-line);
 }
@@ -163,6 +166,7 @@
   font-family: var(--pg-h5-font, inherit);
   font-weight: var(--pg-h5-weight, 700);
   font-style: var(--pg-h5-style, normal);
+  font-variant-caps: var(--pg-h5-variant, normal);
   font-size: var(--pg-h5-size);
   line-height: var(--pg-h5-line);
 }
@@ -170,6 +174,7 @@
   font-family: var(--pg-h6-font, inherit);
   font-weight: var(--pg-h6-weight, 700);
   font-style: var(--pg-h6-style, normal);
+  font-variant-caps: var(--pg-h6-variant, normal);
   font-size: var(--pg-h6-size);
   line-height: var(--pg-h6-line);
 }
