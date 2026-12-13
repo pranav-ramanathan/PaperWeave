@@ -6,20 +6,26 @@ of [`NEXT-COORDINATOR.md`](NEXT-COORDINATOR.md) for this round. Follow its Part 
 here gives no different instructions._
 
 Read this in order: **Part 0** (what to do first), then Part 1 (the goal and the owner's decisions).
-The other parts are reference. Part 8 is a prompt to paste into a new session.
+The other parts are reference. Part 8 archives the 10 December launch prompt.
 
 ## Part 0: where things stand, and what to do first
 
 **The goal** (owner, 16:05 UTC, 9 Dec): editing a paper in Pages should feel like editing the
 actual PDF. Performance comes later. The advisor (a frontier reasoning model) plans and reviews; a strong coder model writes the code.
 
-**Resume here · 12 December 2026.** The owner asked to shorten CI first. The target is
-under a minute from push through all required checks. Keep the existing assertions.
-[How to continue](TEST-LEDGER.md#how-to-continue) covers parallel work, the last valid
-recording and recovery after a cloud restart. [The audit](CI-AUDIT.md) lists individual
-test costs. Use this checkpoint over conflicting historical launch instructions.
+**Resume here · 13 December 2026.** #596 merged as `669086b0` after all required checks
+passed on `e287142b`. It combines the printed-inline fix with page layout, notices, and
+undo. All 36 post-merge CI jobs passed. The fresh owner-paper run completed all 14 builds
+within the committed baseline. Fix the confirmed title-undo crop overlap first. The
+published strict FEEL-CHECK candidate still needs four live paper runs. Visual acceptance
+on the owner's Mac remains open. The release checkpoint takes precedence over earlier
+launch notes.
+[Release checkpoint](TEST-LEDGER.md#13-december-release-checkpoint)
 
-**Merged on `main` through `6aef53b7`**
+The owner tabled the under-one-minute CI goal. Keep the existing required checks and
+assertions. [CI audit](CI-AUDIT.md)
+
+**Selected earlier merges on `main`**
 
 | PR                       | What the owner gets                                                                                                                                                                                                                |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -66,46 +72,28 @@ test costs. Use this checkpoint over conflicting historical launch instructions.
   fell from 86.5 s to 66 s, and all required checks passed in 8m 10s.
   [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/actions/runs/49037551478)
 
-**Published product branches awaiting verification**
+The PR product is preserved at `origin/pages/product-candidate` (`e287142b`). The
+published scorer with the criterion 2, 6, and 9 corrections is
+`origin/pages/strict-candidate` (`d983af1c`).
 
-| Branch                    | Pushed head | Verification pending                                                                 |
-| ------------------------- | ----------- | ------------------------------------------------------------------------------------ |
-| `pages/feel-check-review` | `02a42c84`  | Complete the remeasured scorecard and verify the baseline update.                    |
-| `pages/quiet-page`        | `5ac3ca74`  | Verify the indicator and release behavior, then repeat the owner-paper check.        |
-| `pages/caret-undo`        | `12c34c4d`  | Verify title setup and caret/undo in the browser, then repeat the owner-paper check. |
-| `pages/printed-inline`    | `be6f7aeb`  | Verify citation behavior and repeat the public and owner-paper comparisons.          |
+**What to do first**
 
-Part 4 retains the original work-at-pause evidence and identifies the historical heads.
+1. **Fix the title-undo crop overlap.** In edit 10 on `669086b0`, a neighboring verbatim
+   crop obscures three prose rows while the next line map is pending. Verify the rows
+   stay visible with the map held back in a focused regression.
+   [Post-merge evidence](TEST-LEDGER.md#post-merge-owner-paper-comparison)
+2. **Verify the published strict FEEL-CHECK candidate** on article, two columns, the
+   owner paper, and Parts. Replay both scorers over the same observations and reconcile
+   changed counts before setting new ceilings.
+   [Calibration pickup](TEST-LEDGER.md#resume-strict-calibration)
+3. **Track the owner's Mac trial.** Visual acceptance is still open. The #580 overlap
+   notice and the screenshot request were sent at the earlier checkpoint.
 
-**What to do first, in order:**
-
-0. **Check `main`'s CI.** Use the post-merge CI link for the latest commit above. If a required
-   check on `main` fails, investigate it first.
-1. **Bring the machine back** (Part 7, "The machine"): Docker and the TeX image, then the kit.
-   - **The kit stays outside the repo.** Check existing private attachments and extracted files
-     first. Ask for `icml2027.zip` only if the verified copy is unavailable. It must be the file the baselines were measured
-     with: 228,248 bytes, sha256
-     `52384a2a4f32e562755e44ced55a58f857f8706425f2f04904190f613531801e`. If it differs, tell the
-     owner, and measure a new `main` row before judging any branch. Unzip it outside the repo and
-     point `FEEL_ICML_KIT` at the folder that holds `example_paper.tex`.
-   - The full owner-kit scorecard on `4f2d711b` is complete. The only values above the committed
-     baseline were criteria 1, 10 and 15 (37, 93 and 46, respectively). Preserve Part 3's historical
-     rows. Measure each base and candidate under the same conditions.
-2. **Continue the CI work** using [the restart ledger](TEST-LEDGER.md#how-to-continue).
-   Verify the separate acceptance-setup branch live before opening a PR and keep tracing
-   the acceptance aborts. The eight-runner Pages matrix and overlapping setup are on `main`.
-3. **Finish the four remaining branches**, one workflow each. Part 4 has each branch's next steps
-   and Part 6 has the merge order. Merge current `main` into each candidate and compare with
-   `tests/e2e/pages-feel.baseline.json`. Measure feel-check-review's base with the new check and
-   remeasure `main` with that check after it lands.
-4. **Start the next wave** (Part 5) once the current branches are on `main`. Run the feel check on
-   `main` with the kit, have the advisor re-rank the work, then build flow-delta, list-x,
-   printed-furniture, breaker-params and land-once.
-5. **The owner can try the overlap fix on `main`.** The outgoing coordinator sent the Part 2
-   trial steps at about 06:40 UTC on 10 Dec, with the page-5 caveat. After #580 merged, the
-   coordinator reported the overlap fix in the conversation and asked for one Mac screenshot of a
-   paragraph just after its build lands. Treat the earlier instructions in Parts 2 and 8 to send
-   that notification and request as completed milestones.
+For a new owner-paper run, use the verified archive already on hand if available. It is
+228,248 bytes with SHA-256 `52384a2a4f32e562755e44ced55a58f857f8706425f2f04904190f613531801e`.
+Keep the archive and extracted files outside the repository. Set `FEEL_ICML_KIT` to the
+folder containing `example_paper.tex`. If the input differs, measure `main` with that
+input before comparing any candidate.
 
 ### Words used here
 
@@ -256,23 +244,22 @@ same kinds of regression, not all of them. A kit run took about 14 minutes in th
 
 ## Part 4: branch status and next steps
 
-Each section says what the owner will see, the cause, what was checked, what is open, and the
-next steps. They are in merge order (Part 6). The original notes used `3843d27` as the integration
-point. For fresh comparisons, use current `main` and follow Part 0, step 3. To pick a
-branch up in a new container, see Part 7, "Worktrees". Line numbers in "Cause (main's code)" are on 3843d27; the others are the branch's, unless marked.
+The branch notes and PR drafts below record earlier work, including the merge order at the
+pause. Follow Part 0 for current priorities and the restart ledger for the exact #596 release
+results. Use the resulting `main` product for fresh comparisons. Part 7 covers worktree
+recovery. Line numbers in "Cause (main's code)" refer to `3843d27` unless marked otherwise.
 
-The PR drafts in [`feel-round/pr-drafts/`](feel-round/pr-drafts/) are the builders' own, as they
-were at the pause. Their numbers and placeholders need filling from new runs, and their
-file:line references are from db2442c, before #577 moved lines in `lines.ts`, `view.ts`,
-`settled.ts` and `pages-view.css`: check each against the merged head. The probes and
-replay scripts the builders left are in [`feel-round/probes.md`](feel-round/probes.md).
+The PR drafts retain the builders' notes at the pause. Their placeholders and `db2442c`
+line references describe the older trees. The recorded probes and replay scripts are
+available for recovering specific comparisons.
+[Early PR drafts](feel-round/pr-drafts/) · [Probes and replays](feel-round/probes.md)
 
-### Test speed and the failed acceptance check
+### Earlier test speed and acceptance checks
 
-The published speed batch `1be3a6b6` was a precursor to #588, which merged scoring, bridge,
-build-wait, setup and invariant changes. #589 and #592 changed Pages scheduling. #590 and #593
+The owner tabled further CI-speed work. The published speed batch `1be3a6b6` preceded
+#588, which merged scoring, bridge, build-wait, setup and invariant changes. #589 and #592 changed Pages scheduling. #590 and #593
 changed browser setup. The owner approved the CI work, and required checks stayed in place.
-The [restart ledger](TEST-LEDGER.md#how-to-continue) records the CI runs, the one-time live-paper
+The [restart ledger](TEST-LEDGER.md#earlier-ci-speed-work) records the CI runs, the one-time live-paper
 waiver for #588, and the separate acceptance and diagnostics branches. The `adenkf` and
 `amortized-evidence` aborts remain unresolved.
 
@@ -488,7 +475,7 @@ baseline, only:
 
 Any rise the replay does not explain is a Pages defect to fix or name, not to record.
 
-**Next steps:**
+**Next steps recorded at the pause**
 
 1. Merge `main` (3843d27). Re-run the unit tests, typecheck and lint.
 2. Run the recorder spec and the feel check with the kit and `FEEL_DEBUG=1`, on slot E. "parts"
@@ -584,7 +571,7 @@ records it.
 
    The branch's `docs/pages-feel.md` paragraph has the same last error.
 
-**Next steps:**
+**Next steps recorded at the pause**
 
 1. **Run the probe** (copy it from [`feel-round/probes.md`](feel-round/probes.md) to
    `tests/e2e/zz-qp-probe.spec.ts`) in a detached worktree of db2442c, the branch's base, where 444
@@ -683,7 +670,7 @@ CSS rules are now unused.
      and `arriveAt` (`nodes/hardview.ts:1910`) ask for is lost somewhere.
    - **What to do:** a separate small PR, with a failing browser test first.
 
-**Next steps:**
+**Next steps recorded at the pause**
 
 1. Find why the title test's keys are sometimes lost. Write the probe again:
    `--repeat-each=20` on the setup of the title test (`pages-caret-undo.spec.ts:371`, its
@@ -825,7 +812,17 @@ merge commit. [Post-merge CI](https://github.com/pranav-ramanathan/PaperWeave/ac
 
 ### printed-inline (`pages/printed-inline`, historical head 690ad77, slot A)
 
-The test-only route repair from `pages/printed-landing` landed in #579. The printed-inline product work below remains separate.
+#596 merged as `669086b0`. It combines printed commands and split citations with notice
+placement, QUIET-PAGE, CARET-UNDO, FLOW-DELTA, LIST-X, PRINTED-FURNITURE, BREAKER-PARAMS,
+and LAND-ONCE. It also recovers interrupted citation maps and restores known text positions
+while undo waits for the next build. All required checks passed on `e287142b`, the published
+head with all three scorecards. The release checkpoint records the 36 green main jobs
+and the exact post-merge owner-paper scorecard, including the edit 10 difference.
+[PR #596](https://github.com/pranav-ramanathan/PaperWeave/pull/596) ·
+[Release checkpoint](TEST-LEDGER.md#13-december-release-checkpoint)
+
+The historical notes below describe the standalone branch at the pause. The test-only
+route repair from `pages/printed-landing` landed in #579.
 
 **What the owner sees.** The pages no longer show LaTeX source.
 
@@ -891,11 +888,10 @@ fixture in our own words, `fixtures/pages-printed/`, and `tests/e2e/pages-printe
    page 5's citing paragraph is now judged and pinned on TeX's lines, so the follow-up's fallback
    no longer runs for it. When deleting `LAST_SHRINK` and `squeeze`, also remove any use of them
    the follow-up added.
-6. **The PR draft has placeholders** in double braces (`{{TESTS}}`, `{{FEEL}}`, `{{BASELINE}}`,
-   `{{SPECS}}`, `{{WEBUNIT}}`, `{{LATEXUNIT}}`, `{{FAR}}`, `{{NOTCHECKED}}`, `{{OPEN}}`,
-   `{{HEAD}}`), and still says `main` is fa9984e.
+6. **The historical PR draft** left its verification fields open and used `fa9984e` as main.
+   The combined evidence is in #596.
 
-**Next steps:**
+**Next steps recorded at the pause**
 
 1. Merge `main` (3843d27). No files overlap with #577, but the feel recorder and baseline change.
    Then lint, typecheck, and the `apps/web` and `packages/latex` unit tests.
@@ -1319,12 +1315,10 @@ the owner for it (Part 0).
 | `followups-8dec.md`                                             | The coordinator's running log of the round.                                                       |
 | `browser-turn.sh`, `s3-origins.override.yaml`                   | The gate script and the S3 override (both reproduced above).                                      |
 
-## Part 8: a prompt to paste into a new session
+## Part 8: the original 10 December launch prompt
 
-Paste this into a new Claude Code session on this repository. Before pasting, replace
-`<ADVISOR_MODEL>` and `<CODER_MODEL>` with the two models the owner chose (committed text names no
-models). Use `<CODER_MODEL>` as the coordinator. Turn ultracode on in the new session first ("Words used here"); the prompt also tells the
-coordinator to run each step as a Workflow.
+This prompt records the original takeover plan. Use Part 0 and the restart ledger to
+start a new session from the #596 checkpoint.
 
 ```text
 You are taking over as coordinator of the Pages "feels like editing the PDF" round in
