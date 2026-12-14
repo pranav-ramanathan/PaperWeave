@@ -55,13 +55,17 @@ const firstName = (family: string) =>
     .replace(/^["']|["']$/g, '');
 
 /**
- * The served faces a look draws in: the body's and every heading's, once each. A face whose
+ * The served faces a look draws in: the body's, every heading's and the typewriter's, once each. A face whose
  * first family is not a served one (a name the service does not have) is not asked for: it is
  * drawn in the app's serif, and the styles already say "approximate".
  */
 export function facesOf(styles: PageStyles | undefined): WantedFace[] {
   if (!styles) return [];
-  const all = [styles.body.face, ...Object.values(styles.heads).map((h) => h.face)];
+  const all = [
+    styles.body.face,
+    ...Object.values(styles.heads).map((h) => h.face),
+    ...(styles.mono ? [styles.mono] : []),
+  ];
   const out = new Map<string, WantedFace>();
   for (const face of all) {
     const family = firstName(face.family);

@@ -695,7 +695,10 @@ test('a late mono font refits an inferred URL and reevaluates its width guard', 
         outer: { family: outer.fontFamily, style: outer.fontStyle },
         body: { family: body.fontFamily, style: body.fontStyle },
         inner: family(inner.fontFamily),
-        mono: family(inner.getPropertyValue('--pw-font-mono')),
+        // The paper's typewriter face where the PDF has one (styles.ts `mono`), else the app's.
+        mono: family(
+          inner.getPropertyValue('--pg-mono') || inner.getPropertyValue('--pw-font-mono'),
+        ),
         pitch: (3 * Number.parseFloat(body.getPropertyValue('--pg-line'))) / 4,
       };
     });
@@ -730,7 +733,9 @@ test('a late mono font refits an inferred URL and reevaluates its width guard', 
               ` font-display: swap; size-adjust: ${adjust}%; }`,
           );
           document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-          document.querySelector<HTMLElement>(root)!.style.setProperty('--pw-font-mono', family);
+          // The face the URL is drawn in arrives late, whichever variable names it.
+          for (const v of ['--pg-mono', '--pw-font-mono'])
+            document.querySelector<HTMLElement>(root)!.style.setProperty(v, family);
           const faces = await document.fonts.load(`16px ${family}`);
           await document.fonts.ready;
           return faces.map((face) => face.status);

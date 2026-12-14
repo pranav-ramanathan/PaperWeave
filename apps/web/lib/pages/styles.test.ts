@@ -330,3 +330,26 @@ test("a caption's head is set in the slant and weight the PDF printed it in", ()
     styleVariables(stylesFromLook({ look: article.look }))['--pg-cap-head-style'],
   ).toBeUndefined();
 });
+
+test("the paper's \\texttt is in its typewriter font, the one that sets the most characters", () => {
+  const font = (name: string, chars: number) => ({ name, type: 'Type1', chars, sizes: [9.96] });
+  // icml2027: Times with Courier for \texttt, and a little cmtt in an algorithm.
+  const times = stylesFromLook({
+    look: {
+      ...article.look,
+      fonts: [font('NimbusRomNo9L-Regu', 21134), font('NimbusMonL-Regu', 276), font('CMTT10', 66)],
+    },
+  });
+  expect(times.mono?.family).toMatch(
+    /^"PW TeX Gyre Cursor", .*, var\(--pw-font-mono\), monospace$/,
+  );
+  expect(styleVariables(times)['--pg-mono']).toBe(times.mono!.family);
+  const cm = stylesFromLook({
+    look: { ...article.look, fonts: [font('CMR10', 9000), font('CMTT10', 300)] },
+  });
+  expect(cm.mono?.family).toMatch(/^"PW Latin Modern Mono"/);
+  // A PDF with no typewriter font: \texttt stays in the app's monospace.
+  const none = stylesFromLook({ look: { ...article.look, fonts: [font('CMR10', 9000)] } });
+  expect(none.mono).toBeUndefined();
+  expect(styleVariables(none)['--pg-mono']).toBeUndefined();
+});
