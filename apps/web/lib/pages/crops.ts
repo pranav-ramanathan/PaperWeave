@@ -38,6 +38,17 @@ export const LIMIT = 24;
 /** A crop's picture is never more than this many pixels: a canvas beyond it fails or crawls. */
 export const MAX_PIXELS = 12_000_000;
 
+/**
+ * How far past its rectangle's right edge a crop is drawn, in PDF points: as far as the sheet
+ * leaves to the page (sheets.ts `furnitureHole`), whose furniture draws the PDF beyond it. So a
+ * line TeX could not fit (an overfull box), printed past its column, shows whole: the crop draws
+ * it to here, the furniture from here.
+ */
+export const CROP_EDGE = 3;
+
+/** The rectangle a crop paints: its own and `CROP_EDGE` more to the right. */
+export const painted = <R extends Pick<Rect, 'w'>>(r: R): R => ({ ...r, w: r.w + CROP_EDGE });
+
 // ---------------------------------------------------------------- which rectangles
 
 /**

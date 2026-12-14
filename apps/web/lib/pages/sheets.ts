@@ -3,7 +3,7 @@
 // `aria-hidden`"). Nothing here is in the document or the accessibility tree.
 import type { HeadingStyle, Look, SpaceGlue } from '@paperweave/layout';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { cropScale, renderRect } from './crops';
+import { CROP_EDGE, cropScale, renderRect } from './crops';
 import type { TexBreaks } from './lines';
 import { unprintedOf } from './pageone';
 import type { PdfDocLike } from './pdfdoc';
@@ -517,7 +517,7 @@ export function bodyOf(f: Frame) {
 }
 
 /** Room left around the text block when its furniture is drawn: a line a little past its column. */
-const SLACK = 3 * PX;
+const SLACK = CROP_EDGE * PX;
 
 /**
  * What of a sheet is the page's furniture, in CSS pixels: everything outside the text block and

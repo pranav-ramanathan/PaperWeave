@@ -29,6 +29,8 @@ import {
   cropScale,
   cropState,
   type Crops,
+  CROP_EDGE,
+  painted,
   type Rect,
 } from '../crops';
 import { type PrintedList, type PrintedRun, type PrintedRow, joined } from '../biblist';
@@ -452,11 +454,14 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       // No pixels until a picture is painted (a canvas starts at 300 by 150).
       c.width = c.height = 0;
       c.style.display = 'block';
-      c.style.width = `${r.w * p.pxPerPt}px`;
+      // Drawn CROP_EDGE past the rectangle's right, and as wide as the rectangle where it is laid
+      // out: what an overfull line prints past its column shows there.
+      c.style.width = `${(r.w + CROP_EDGE) * p.pxPerPt}px`;
+      c.style.marginRight = `${-CROP_EDGE * p.pxPerPt}px`;
       c.style.height = `${r.h * p.pxPerPt}px`;
       // The rectangle's shape, kept where the column scales it down (max-width in the reading
       // layout): the height follows the width.
-      c.style.aspectRatio = `${r.w} / ${r.h}`;
+      c.style.aspectRatio = `${r.w + CROP_EDGE} / ${r.h}`;
       c.style.background = '#fff';
       const off = p.offset?.(r) ?? 0;
       if (off > 0) c.style.marginLeft = `${off}px`;
@@ -577,9 +582,9 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
         }
       };
       const scale = cropScale(p.pxPerPt, window.devicePixelRatio, r);
-      const have = crops.peek(build, r, scale);
+      const have = crops.peek(build, painted(r), scale);
       if (have) return done(have);
-      crops.draw(build, doc, r, scale).then(
+      crops.draw(build, doc, painted(r), scale).then(
         (b) => mine === wanted && done(b),
         () => {
           if (mine !== wanted) return;

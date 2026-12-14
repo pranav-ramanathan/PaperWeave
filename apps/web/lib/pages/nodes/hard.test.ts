@@ -2,7 +2,7 @@
 // scrolls inside the editor's pane, not the window, so "near" has to reach past the pane's own
 // edges too, or a block just under the pane's bottom is never painted until it is scrolled to.
 import { afterEach, expect, test, vi } from 'vitest';
-import type { Crops } from '../crops';
+import { CROP_EDGE, type Crops } from '../crops';
 import { drawHard, fitRuns, fitWhenShown, type HardProps, NEAR_MARGIN, watchNear } from './hard';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -204,5 +204,70 @@ test('a shorter crop keeps the previous drawing until its pixels are ready', asy
   expect(body.children.map((canvas) => [canvas.style.height, canvas.height])).toEqual([
     ['10px', 10],
   ]);
+  figure.destroy();
+});
+
+test('a crop is drawn CROP_EDGE past its right, where an overfull line prints, and laid out as wide as its rectangle', () => {
+  // ICML page 1: `dvips ... paper.dvi` runs past the column. The crop stops at the column and the
+  // sheet's furniture starts CROP_EDGE past it (sheets.ts furnitureHole), so the crop must reach it.
+  class Element {
+    children: Element[] = [];
+    style: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    width = 0;
+    height = 0;
+    setAttribute() {}
+    removeAttribute() {}
+    replaceChildren() {
+      this.children = [];
+    }
+    append(...children: Element[]) {
+      this.children.push(...children);
+    }
+    remove() {}
+    getContext() {
+      return { drawImage() {} };
+    }
+  }
+  vi.stubGlobal('document', { createElement: () => new Element() });
+  vi.stubGlobal('window', { devicePixelRatio: 1 });
+  const asked: { w: number; h: number }[] = [];
+  const crops = {
+    peek: () => undefined,
+    draw: (_b: string, _d: unknown, r: { w: number; h: number }) => {
+      asked.push({ w: r.w, h: r.h });
+      return new Promise(() => {});
+    },
+  } as unknown as Crops;
+  const rect = {
+    file: 'main.tex',
+    from: 0,
+    to: 10,
+    hash: 'h',
+    page: 1,
+    x: 0,
+    y: 0,
+    w: 234,
+    h: 17,
+    env: 'verbatim',
+    n: 1,
+  };
+  const figure = drawHard(crops, {
+    build: 'b',
+    doc: Promise.resolve({}) as HardProps['doc'],
+    pieces: [rect],
+    hash: rect.hash,
+    source: '\\begin{verbatim}dvips -o paper.ps paper.dvi\\end{verbatim}',
+    build_now: 'done',
+    logUrl: null,
+    pxPerPt: 2,
+    near: true,
+    env: rect.env,
+  });
+  expect(asked).toEqual([{ w: 234 + CROP_EDGE, h: 17 }]);
+  const canvas = (figure.el as unknown as Element).children[0]!.children[0]!;
+  expect(canvas.style.width).toBe(`${(234 + CROP_EDGE) * 2}px`);
+  expect(canvas.style.marginRight).toBe(`${-CROP_EDGE * 2}px`);
+  expect(canvas.style.height).toBe('34px');
   figure.destroy();
 });
