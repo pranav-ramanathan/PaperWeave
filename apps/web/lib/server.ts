@@ -245,6 +245,19 @@ export async function requireUser(returnTo: string) {
 }
 
 /**
+ * Run an action for something that stays on the page (the Share dialog): what the person got
+ * wrong comes back as its message, for the page to say; anything else is a bug and surfaces as one.
+ */
+export async function attempt(fn: () => Promise<unknown>): Promise<string | undefined> {
+  try {
+    await fn();
+  } catch (err) {
+    if (!(err instanceof AppError)) throw err;
+    return err.message;
+  }
+}
+
+/**
  * Run a form action. What the person got wrong comes back as a message on `back`; a project they
  * may not see is a 404; anything else is a bug and surfaces as one.
  */
