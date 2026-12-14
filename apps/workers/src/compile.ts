@@ -118,7 +118,7 @@ c = ctypes.CDLL(None, use_errno=True)
 READ = 1 << 2 | 1 << 3
 rs = c.syscall(444, struct.pack('=Q', READ), 8, 0)
 if rs < 0: sys.exit('the sandbox needs Landlock')
-for p in ('/usr', '/etc/texmf', '/etc/fonts', '/etc/ld.so.cache', '/var/lib/texmf', '/var/cache/fontconfig', '/dev', '/tmp', '/work'):
+for p in ('/usr', '/etc/texmf', '/etc/fonts', '/etc/ld.so.cache', '/var/lib/texmf', '/var/cache/fontconfig', '/var/lib/dpkg', '/etc/dpkg', '/dev', '/tmp', '/work'):
     if os.path.exists(p) and c.syscall(445, rs, 1, struct.pack('=Qi', READ if os.path.isdir(p) else 1 << 2, os.open(p, os.O_PATH)), 0): sys.exit(p)
 if c.prctl(38, 1, 0, 0, 0) or c.syscall(446, rs, 0): sys.exit('the sandbox needs Landlock')
 os.execvp(sys.argv[1], sys.argv[1:])`;
