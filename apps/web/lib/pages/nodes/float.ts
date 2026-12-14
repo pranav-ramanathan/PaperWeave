@@ -130,8 +130,7 @@ export const FIGURE_CSS = `
 .pg-hard-wrap.ProseMirror-selectednode .pg-fig-bar,.pg-hard-wrap .pg-fig-bar:focus-within{display:flex}
 .pg-hard-wrap.pg-hard-open .pg-fig-bar:not(:focus-within){display:none}
 /* The bar sits above the figure, outside its crop: the block lets it out while it is shown. */
-.pg-b:has(.pg-fig-bar:focus-within),.pg-b:has(.ProseMirror-selectednode>.pg-fig-bar){content-visibility:visible}
-.pg-hard-wrap.ProseMirror-selectednode:has(>.pg-fig-bar),.pg-hard-wrap:has(>.pg-fig-bar:focus-within){overflow:visible}
+.pg-hard-wrap.ProseMirror-selectednode:has(>.pg-hard>.pg-fig-bar),.pg-hard-wrap:has(>.pg-hard>.pg-fig-bar:focus-within){content-visibility:visible!important;overflow:visible!important;contain:size layout style!important;clip-path:none!important}
 .pg-fig-bar button,.pg-fig-bar select,.pg-fig-bar input{font:inherit;color:inherit;margin:0;padding:1px 6px;border:1px solid #9db4d6;border-radius:2px;background:#f4f7fb}
 .pg-fig-bar button:focus-visible,.pg-fig-bar select:focus-visible,.pg-fig-bar input:focus-visible{outline:2px solid #146ee0;outline-offset:1px}
 .pg-fig-bar label{display:flex;align-items:center;gap:3px}
