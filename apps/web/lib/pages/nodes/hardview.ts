@@ -257,10 +257,6 @@ const CSS = `
    paints that far above and below itself, and no further to its sides. */
 .pg-hard-wrap[data-ruled]{content-visibility:visible;overflow:visible;display:flow-root;clip-path:inset(var(--pg-rules-above,0) 0 var(--pg-rules-below,0) 0)}
 .pg-root:not([data-reading]) .pg-hard-wrap.pg-b[data-ruled]:not(.pg-x):has(> .pg-hard > .pg-hard-body > .pg-hard-crop){contain:size layout style}
-/* A line TeX could not fit (an overfull box) prints past its column, and the build's rectangle goes
-   as far (blockrects.ts): the crop shows it to its right, as the PDF does, and is cut as before
-   above, below and to its left. */
-.pg-root:not([data-reading]) .pg-hard-wrap.pg-b:not([data-ruled]):not(.pg-x):has(> .pg-hard > .pg-hard-body > .pg-hard-crop){contain:size layout style;overflow:visible;clip-path:inset(0 -100vw 0 0)}
 .pg-hard-rules{position:absolute;inset:0;pointer-events:none}
 .pg-hard-rules>div{position:absolute}
 .pg-root[data-reading] .pg-hard-rules{display:none}
