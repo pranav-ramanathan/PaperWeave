@@ -12,7 +12,16 @@ import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
-import { type AtomSaid, atomBeside, eraseKey, erasePlugin, namedBySource, typeOver } from './erase';
+import {
+  type AtomSaid,
+  atomBeside,
+  eraseKey,
+  erasePlugin,
+  HEADING_JOIN_REFUSED,
+  headingJoinKey,
+  namedBySource,
+  typeOver,
+} from './erase';
 import { unprintedOf } from './pageone';
 
 const n = schema.nodes;
@@ -324,4 +333,65 @@ test("typing in the text, or over a selection of text, is the editor's", () => {
   e.view.dispatch(e.view.state.tr.setSelection(TextSelection.create(line, 2, 5)));
   expect(typeOver(e.view as unknown as EditorView, 2, 5, 'z', env)).toBe(false);
   expect(e.heard).toEqual([]);
+});
+
+/** A paper whose keys go through the bridge, and what the page said. */
+function paperKeys(src: string) {
+  const paper = replica(src);
+  const heard: string[] = [];
+  const view = {
+    get state() {
+      return paper.state;
+    },
+    dom: { ownerDocument: { getSelection: () => null } },
+    dispatch: paper.dispatch,
+  } as unknown as EditorView;
+  const env = { editable: () => true, say: (m: string) => void heard.push(m), atom: named };
+  const press = (key: 'Backspace' | 'Delete') =>
+    headingJoinKey(view, { key, preventDefault() {} } as KeyboardEvent, env);
+  return { paper, heard, press };
+}
+
+test.each(['Backspace', 'Delete'] as const)(
+  '%s where a heading meets a paragraph joins the words to the title, in one step',
+  (key) => {
+    const src = '\\section{Format of the Paper}\n\nAll submissions must follow the format.\n';
+    const { paper, heard, press } = paperKeys(src);
+    const [title, body] = paper.state.doc.children;
+    paper.select(key === 'Backspace' ? title.nodeSize + 1 : title.nodeSize - 1);
+    expect(press(key)).toBe(true);
+    expect(paper.src).toBe(
+      '\\section{Format of the PaperAll submissions must follow the format.}\n',
+    );
+    expect(paper.state.doc.childCount).toBe(1);
+    expect(paper.state.doc.child(0).textContent).toBe(title.textContent + body.textContent);
+    // The caret stays where the two met.
+    expect(paper.state.selection.head).toBe(title.nodeSize - 1);
+    expect(heard).toEqual([]);
+  },
+);
+
+test.each(['Backspace', 'Delete'] as const)(
+  '%s where the title cannot hold the paragraph: nothing joined, the caret at the title end, said',
+  (key) => {
+    const src = '\\section{Head}\n\nBody\\footnote{A note.} text.\n';
+    const { paper, heard, press } = paperKeys(src);
+    const title = paper.state.doc.child(0);
+    paper.select(key === 'Backspace' ? title.nodeSize + 1 : title.nodeSize - 1);
+    expect(press(key)).toBe(true);
+    expect(paper.src).toBe(src);
+    expect(paper.state.selection.head).toBe(title.nodeSize - 1);
+    expect(heard).toEqual([HEADING_JOIN_REFUSED]);
+  },
+);
+
+test("a key between two paragraphs, or inside a title, is not the heading join's", () => {
+  const { paper, press } = paperKeys('\\section{Head}\n\nOne.\n\nTwo.\n');
+  const [title, one] = paper.state.doc.children;
+  paper.select(title.nodeSize + one.nodeSize + 1);
+  expect(press('Backspace')).toBe(false);
+  paper.select(title.nodeSize - 2);
+  expect(press('Delete')).toBe(false);
+  paper.select(title.nodeSize + 2);
+  expect(press('Backspace')).toBe(false);
 });
