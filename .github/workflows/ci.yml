@@ -42,6 +42,7 @@ jobs:
         env:
           BASE: ${{ steps.changes.outputs.base }}
         run: |
+          set -o pipefail
           git diff --name-only --diff-filter=d -z "$(git merge-base "$BASE" HEAD)" HEAD |
             xargs -0 -r pnpm exec prettier --check --ignore-unknown
 
