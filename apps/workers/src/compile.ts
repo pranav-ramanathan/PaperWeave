@@ -109,6 +109,20 @@ export function ownTree(
     else chown(join(path, e.name), uid, uid);
 }
 
+// The command may read only the project, /tmp and the TeX toolchain: never /proc, /etc/passwd or
+// any other file of the image, whatever path a paper names (`\input{/etc/passwd}`), while `../`
+// inside the project still works. Landlock (Linux 5.13+) enforces it in the kernel for the
+// command and all it starts; where Landlock is missing the command is not run at all.
+const CONFINE = `import ctypes, os, struct, sys
+c = ctypes.CDLL(None, use_errno=True)
+READ = 1 << 2 | 1 << 3
+rs = c.syscall(444, struct.pack('=Q', READ), 8, 0)
+if rs < 0: sys.exit('the sandbox needs Landlock')
+for p in ('/usr', '/etc/texmf', '/etc/fonts', '/etc/ld.so.cache', '/var/lib/texmf', '/var/cache/fontconfig', '/dev', '/tmp', '/work'):
+    if os.path.exists(p) and c.syscall(445, rs, 1, struct.pack('=Qi', READ if os.path.isdir(p) else 1 << 2, os.open(p, os.O_PATH)), 0): sys.exit(p)
+if c.prctl(38, 1, 0, 0, 0) or c.syscall(446, rs, 0): sys.exit('the sandbox needs Landlock')
+os.execvp(sys.argv[1], sys.argv[1:])`;
+
 /** Run a command in the sandbox with `work` mounted read-write at /work. */
 export function sandbox(
   work: string,
@@ -143,7 +157,7 @@ export function sandbox(
     // No line wrapping in the log, so one message is one line.
     ...['-e', 'HOME=/tmp', '-e', 'TEXMFVAR=/tmp/texmf-var', '-e', 'max_print_line=10000'],
     ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
-    ...[IMAGE, 'timeout', '-s', 'KILL', String(seconds), ...argv],
+    ...[IMAGE, 'timeout', '-s', 'KILL', String(seconds), 'python3', '-c', CONFINE, ...argv],
   ];
   return new Promise<{ code: number; output: string }>((done) => {
     // The inner `timeout` ends the job; the outer one is a backstop if the container hangs.
