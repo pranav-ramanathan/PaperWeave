@@ -10,9 +10,10 @@
 // saved. Runs only where the web server was started with PAGES=1 (README.md, "Test slots").
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { pdfText } from '../../apps/workers/src/linemap';
 import { readZip } from '../../packages/server/src/archive';
 import { atRest, PAGES_SAID } from './helpers';
-import { GALLEY, lookHeldPaper, settledPaper, VIEW } from './pages-drawn';
+import { GALLEY, lookHeldPaper, norm, PX, settledPaper, VIEW } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
 
@@ -249,4 +250,146 @@ test('a caption being typed in is not drawn again under the keys as the paper’
     MAIN.replace('\\caption{Counts at the site by morning.}', `\\caption{${typed}}`),
   );
   await page.unroute(buildLines);
+});
+
+// ICML's caption: in two columns, `\small`, its head in italic and a full stop's space after it
+// (`labelsep=period`), set by microtype, whose letters give a little on each line. Its words start
+// on the line after `\caption{`, as ICML's template writes them.
+const COLUMNS = [
+  '\\documentclass[10pt,twocolumn]{article}',
+  '\\usepackage[margin=0.75in]{geometry}',
+  '\\usepackage{times}',
+  '\\usepackage{microtype}',
+  '\\usepackage{graphicx}',
+  '\\usepackage[labelsep=period,labelfont=it,font=small]{caption}',
+  '\\begin{document}',
+  '\\section{Visits}',
+  'Birds were counted at the site every morning of the survey, as Figure~\\ref{fig:visits} shows.',
+  '',
+  '\\begin{figure}[ht]',
+  '  \\begin{center}',
+  '    \\centerline{\\includegraphics[width=0.5\\columnwidth]{dot.png}}',
+  '    \\caption{',
+  '      Historical counts of birds and number of accepted visits for International',
+  '      Survey Conferences (ISC 1993 -- ISC 2008) and International Workshops on',
+  '      Bird Counting (BC 1988 -- BC 1992). At the time this figure was produced, the',
+  '      number of accepted visits for ISC 2008 was unknown and instead estimated.',
+  '    }',
+  '    \\label{fig:visits}',
+  '  \\end{center}',
+  '\\end{figure}',
+  '',
+  'Later visits are in the second book.',
+  '\\end{document}',
+  '',
+].join('\n');
+
+test('a caption is set on the lines the PDF printed it on, its words after its head where the PDF has them, and nothing of the PDF’s beside it', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const { page, build } = await settledPaper(
+    browser,
+    {
+      name: 'caption lines',
+      files: [
+        { path: 'main.tex', text: COLUMNS },
+        { path: 'dot.png', text: PNG },
+      ],
+    },
+    'pages-figure-lines',
+  );
+  const caption = page.getByRole('textbox', { name: 'Caption of Figure 1' });
+  await expect(caption).toHaveText(/^\s*Historical counts of birds/);
+
+  // The PDF's caption: the line its head starts, and the lines under it in its column.
+  const pdf = await page.request.get(
+    `${new URL(page.url()).pathname.replace(/\/files\/.*/, '')}/builds/${build}/pdf`,
+  );
+  expect(pdf.status()).toBe(200);
+  const [first] = await pdfText(new Uint8Array(await pdf.body()));
+  const items = first!.items.filter((i) => norm(i.str));
+  const col = (x: number) => (x < first!.view[2]! / 2 ? 0 : 1);
+  const baseline = (i: (typeof items)[number]) =>
+    Math.round((first!.view[3]! - i.transform[5]!) * 10) / 10;
+  // Its words' first run, and its head: the first run on that line.
+  const words = items.find((i) => /^Historical/.test(i.str))!;
+  const head = items
+    .filter((i) => baseline(i) === baseline(words))
+    .sort((a, b) => a.transform[4]! - b.transform[4]!)[0]!;
+  expect(head.str).toMatch(/^Figure/);
+  const rows = new Map<number, (typeof items)[number][]>();
+  for (const i of items) {
+    if (col(i.transform[4]!) !== col(head.transform[4]!) || baseline(i) < baseline(head)) continue;
+    rows.set(baseline(i), [...(rows.get(baseline(i)) ?? []), i]);
+  }
+  const printed: string[] = [];
+  let last = baseline(head);
+  for (const y of [...rows.keys()].sort((a, b) => a - b)) {
+    if (y - last > 14) break;
+    last = y;
+    printed.push(
+      rows
+        .get(y)!
+        .sort((a, b) => a.transform[4]! - b.transform[4]!)
+        .map((i) => i.str)
+        .join(' '),
+    );
+  }
+  expect(printed.length, printed.join(' / ')).toBeGreaterThan(2);
+  // Where its words start, from where its head does.
+  const lead = (words.transform[4]! - head.transform[4]!) * PX;
+
+  // The caption as drawn: its rows of text, left to right, and the box they are set in.
+  const drawn = await caption.evaluate((box) => {
+    const out: { top: number; left: number; right: number; text: string }[] = [];
+    const range = document.createRange();
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const s = n.textContent ?? '';
+      for (let i = 0; i < s.length; i++) {
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        const r = range.getClientRects()[0];
+        // Spaces are left out: one a line ends in hangs past it.
+        if (!r || r.width === 0 || !s[i]!.trim()) continue;
+        const row = out.find((o) => Math.abs(o.top - r.top) < 3);
+        if (!row) out.push({ top: r.top, left: r.left, right: r.right, text: s[i]! });
+        else {
+          row.text += s[i];
+          row.left = Math.min(row.left, r.left);
+          row.right = Math.max(row.right, r.right);
+        }
+      }
+    }
+    const b = box.getBoundingClientRect();
+    // The column: the figure's box, which its crop fills.
+    const right = box.closest('.pg-hard')!.getBoundingClientRect().right;
+    const mid = (out[0]!.top + out[1]!.top) / 2 + 4;
+    const beside = document.elementsFromPoint(right + 2, mid)[0];
+    return {
+      rows: out.sort((a, b) => a.top - b.top),
+      left: b.left,
+      right,
+      beside: !!beside?.closest('.pg-fig-cap'),
+    };
+  });
+  // Each row has the words of the PDF's line, the head left out of the first.
+  expect(drawn.rows.map((r) => norm(r.text))).toEqual(
+    printed.map((t, i) => (i === 0 ? norm(t).replace(/^figure1/, '') : norm(t))),
+  );
+  // Its words start where the PDF's do, after the head and the full stop's space.
+  expect(Math.abs(drawn.rows[0]!.left - drawn.left - lead)).toBeLessThan(1);
+  // No row runs past the column, and what the crop draws past it is under the caption.
+  for (const r of drawn.rows) expect(r.right).toBeLessThanOrEqual(drawn.right + 0.5);
+  expect(drawn.beside, 'the PDF’s own caption shows beside it').toBe(true);
+
+  // End on its second line goes to that line's end, before the space it ends in, as on the page.
+  const second = drawn.rows[1]!;
+  await page.mouse.click((drawn.left + drawn.right) / 2, second.top + 4);
+  await expect(caption).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await expect(caption).toHaveText(/ISC 2008\) and! International Workshops/);
+  await atRest(page);
 });

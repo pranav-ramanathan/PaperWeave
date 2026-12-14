@@ -21,7 +21,13 @@ import type { Bridge, Note } from '@paperweave/bridge';
 import { diff } from '@paperweave/bridge';
 import { baseKeymap } from '@tiptap/pm/commands';
 import { keymap } from '@tiptap/pm/keymap';
-import { EditorState, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import {
+  type Command,
+  EditorState,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
 import { ReplaceStep } from '@tiptap/pm/transform';
 import { type EditorProps, EditorView } from '@tiptap/pm/view';
 import { VISUAL_SHORTCUTS } from '../../visual';
@@ -104,6 +110,10 @@ export type PartOptions = {
   applied?(): void;
   /** How its atoms are drawn, where not as their LaTeX (a title's line break, P20). */
   nodeViews?: EditorProps['nodeViews'];
+  /** How its words are drawn beyond their marks (a caption's lines, float.ts). */
+  decorations?: EditorProps['decorations'];
+  /** Keys of its own, before the editor's (Home and End on a caption's lines). */
+  keys?: Record<string, Command>;
 };
 
 export type PartEditor = {
@@ -140,6 +150,7 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
       state: EditorState.create({
         doc: first.doc,
         plugins: [
+          ...(o.keys ? [keymap(o.keys)] : []),
           keymap({
             Escape: () => exit('escape'),
             Enter: () => exit('after'),
@@ -176,6 +187,7 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
       }),
       editable: () => o.editable(),
       ...(o.nodeViews ? { nodeViews: o.nodeViews } : {}),
+      ...(o.decorations ? { decorations: o.decorations } : {}),
       attributes: {
         class: `${PART_CLASS} ${o.className}`,
         role: 'textbox',

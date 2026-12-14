@@ -2,7 +2,7 @@
 // that places it.
 import { expect, test } from 'vitest';
 import type { PrintedRun } from '../biblist';
-import { isFigure, placementEdit, placementOf, printedCaption } from './float';
+import { captionEnds, isFigure, placementEdit, placementOf, printedCaption } from './float';
 
 /** A run of the PDF's text: words at a baseline, in points from the page's top. */
 const run = (s: string, x: number, y: number, size = 10): PrintedRun => ({
@@ -35,6 +35,9 @@ test('the caption the build printed: its head, its first baseline and its lines'
     baseline: 210,
     size: 10,
     lines: 2,
+    rows: ['Mean wait against the arrival rate, over every', 'morning of the survey.'],
+    // The head is a run of its own: its words start 50 points on, where the next run does.
+    lead: 50,
   });
   // IEEEtran's "Fig. 2." and a sub-number.
   expect(printedCaption([run('x', 10, 130), run('Fig. 2. Counts.', 10, 180)], rect)?.label).toBe(
@@ -43,6 +46,53 @@ test('the caption the build printed: its head, its first baseline and its lines'
   expect(printedCaption([run('x', 10, 130), run('Figure 3.1: A.', 10, 180)], rect)?.label).toBe(
     'Figure 3.1:',
   );
+});
+
+test('the room after the head is measured where the PDF set it, or not at all', () => {
+  // ICML: "Figure 1." in italic and a full stop's space after it, wider than a word space.
+  const icml = [
+    run('Figure', 55.44, 280, 9),
+    run('1.', 85, 280, 9),
+    run('Historical locations and', 95.47, 280, 9),
+    run('papers.', 55.44, 290, 9),
+  ];
+  const c = printedCaption(icml, { y: 100 })!;
+  expect(c.label).toBe('Figure 1.');
+  expect(c.lead).toBeCloseTo(95.47 - 55.44, 6);
+  expect(c.rows).toEqual(['Historical locations and', 'papers.']);
+  // Head and words in one run: nothing to measure.
+  expect(printedCaption([run('Figure 1: Mean wait.', 10, 180)], { y: 100 })).not.toHaveProperty(
+    'lead',
+  );
+});
+
+test("a caption's line ends: where the PDF's lines end in its words, or none", () => {
+  const text = ' Historical locations (ICML 1993 – ICML 2008) and number of accepted papers ';
+  const at = (s: string) => text.indexOf(s);
+  // After the spaces a line ends in; a dash and a bracket end a line with no letters of their own.
+  expect(
+    captionEnds(text, [
+      'Historical locations (ICML 1993 –',
+      'ICML 2008) and',
+      'number of ac-',
+      'cepted papers',
+    ]),
+  ).toEqual([
+    { to: at('ICML 2008'), hyphen: false },
+    { to: at('number'), hyphen: false },
+    // TeX's hyphen, not in the text: the line ends inside the word.
+    { to: at('cepted'), hyphen: true },
+  ]);
+  // A ligature and a dash the PDF spells otherwise are the same letters.
+  expect(captionEnds('the figure -- here', ['the ﬁgure —', 'here'])).toEqual([
+    { to: 'the figure -- '.length, hyphen: false },
+  ]);
+  // A hyphen of the text's own ends a line where it is.
+  expect(captionEnds('state-of-the-art work', ['state-of-', 'the-art work'])).toEqual([
+    { to: 'state-of-'.length, hyphen: false },
+  ]);
+  // Other words (typed in since the build): none.
+  expect(captionEnds('Counts at the site.', ['Counts at', 'the sites.'])).toBeNull();
 });
 
 test('no caption where none is printed, or where it is over its picture', () => {
