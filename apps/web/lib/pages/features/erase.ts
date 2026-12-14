@@ -13,6 +13,7 @@ export const erase: PagesFeature = {
           editable: env.editable,
           say: (message) => env.source.say?.(message),
           atom: env.atomSaid,
+          ownStep: () => env.source.undo.stopCapturing(),
         }),
       ],
     };

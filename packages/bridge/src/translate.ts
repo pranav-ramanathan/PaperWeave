@@ -4,7 +4,7 @@ import { commentOpen, escape, type Item, parse, TEXT_WORDS, type Piece } from '@
 import type { Node as PMNode, Slice } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Transform } from '@tiptap/pm/transform';
-import { locate, markKey, type Model, type Phantom, width } from './project.ts';
+import { isEmptyBody, locate, markKey, type Model, type Phantom, width } from './project.ts';
 
 /** Replace source [from, to) with insert. A list is sorted and never overlaps. */
 export type Edit = { from: number; to: number; insert: string };
@@ -184,6 +184,20 @@ const breakAfter = (src: string, at: number) =>
   at >= src.length || /^[ \t]*\n[ \t]*(\n|$|\\end\{)/.test(src.slice(at, at + 200));
 
 const hasBlank = (ws: string) => /\n[ \t]*\n/.test(ws);
+
+/**
+ * Words put in the empty paragraph of an empty environment (project.ts `model`), at `at`: on a
+ * line of their own between its `\begin` line and its `\end` line. `k` is the paragraph's block.
+ */
+function intoEmpty(m: Model, k: number, at: number, esc: string): Edit {
+  const src = m.parsed.src;
+  const open = m.blocks[k - 1];
+  const before = src.slice(open.start + open.body.text.length, at);
+  const after = src.slice(at, m.blocks[k + 1].start);
+  const lead = before.includes('\n') ? '' : '\n';
+  const tail = after.includes('\n') ? '' : '\n';
+  return { from: at, to: at, insert: lead + guard(src.slice(0, at) + lead, esc) + esc + tail };
+}
 const TOP_WHOLE = /^\\begin\{([^{}]+)\}[\s\S]*\\end\{([^{}]+)\}$/;
 
 /**
@@ -209,19 +223,25 @@ function removeBlock(
   }
   const $a = before.resolve(a);
   const node = $a.nodeAfter;
-  if ($a.depth !== 0 || !node || endA !== a + node.nodeSize) return null;
-  if (!before.copy(before.content.cut(0, a).append(before.content.cut(endA))).eq(after))
-    return null;
+  if ($a.depth !== 0 || !node) return null;
   const i = $a.index(0);
   const ph = m.phantom;
   if (ph && i === ph.index) return null;
   const k = ph && i > ph.index ? i - 1 : i;
+  // An empty environment goes whole: its `\begin` line, its empty paragraph and its `\end` line.
+  const box = isEmptyBody(m.blocks[k + 1]) && !(ph && ph.index > i && ph.index <= i + 3);
+  const z = box ? k + 2 : k;
+  const size = box ? node.nodeSize + 2 + before.child(i + 2).nodeSize : node.nodeSize;
+  if (endA !== a + size) return null;
+  if (!before.copy(before.content.cut(0, a).append(before.content.cut(endA))).eq(after))
+    return null;
   const blk = m.blocks[k];
   const body = blk?.body;
   if (!body) return null;
-  let ok = false;
+  let ok = box;
   const name = node.type.name;
-  if (name === 'math_block') ok = body.kind === 'math' && body.text === node.attrs.src;
+  if (box) ok = body.text === node.attrs.src;
+  else if (name === 'math_block') ok = body.kind === 'math' && body.text === node.attrs.src;
   else if (name === 'raw_block' && body.kind === 'raw' && body.text === node.attrs.src) {
     const w = TOP_WHOLE.exec(body.text);
     ok = w
@@ -236,9 +256,9 @@ function removeBlock(
   if (!ok) return null;
   const src = m.parsed.src;
   const s = blk.start;
-  const e = s + body.text.length;
+  const e = m.blocks[z].start + m.blocks[z].body.text.length;
   const prev = m.blocks[k - 1];
-  const next = m.blocks[k + 1];
+  const next = m.blocks[z + 1];
   const prevEnd = prev ? prev.start + prev.body.text.length : 0;
   const nextStart = next ? next.start : src.length;
   const useBefore =
@@ -259,7 +279,7 @@ function removeBlock(
   // A just-opened empty paragraph further down moves up with the block that went.
   return {
     edits: [{ from, to, insert }],
-    phantom: ph && { ...ph, index: ph.index - (i < ph.index ? 1 : 0) },
+    phantom: ph && { ...ph, index: ph.index - (i < ph.index ? z - k + 1 : 0) },
   };
 }
 
@@ -1094,6 +1114,11 @@ function translateInner(
     });
     if (!plain || paras.length < 2) return null;
     const spot = locate(m, before, a)!;
+    if (isEmptyBody(m.blocks[spot.block]))
+      return {
+        edits: [intoEmpty(m, spot.block, spot.base, paras.map(escape).join('\n\n'))],
+        phantom: m.phantom,
+      };
     if (spot.block < 0) {
       if (endA !== a) return null;
       const at = spot.base;
@@ -1129,6 +1154,13 @@ function translateInner(
   });
   if (!plain) return null;
   const spot = locate(m, before, a)!;
+  if (isEmptyBody(m.blocks[spot.block])) {
+    // As in a paragraph just opened: plain words only, and a space alone writes nothing.
+    if (marks) return null;
+    const esc = escape(ins);
+    if (!esc.trim()) return { edits: [], phantom: m.phantom };
+    return { edits: [intoEmpty(m, spot.block, spot.base, esc)], phantom: m.phantom };
+  }
   if (spot.block < 0) {
     if (marks) return null;
     const esc = escape(ins);

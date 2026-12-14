@@ -9,11 +9,44 @@ import { Fragment, Mark as PMMark, type Node as PMNode, type Schema } from '@tip
 export type Phantom = { index: number; srcPos: number };
 export type Model = { parsed: Parsed; blocks: Block[]; phantom: Phantom | null };
 
-export const model = (parsed: Parsed, phantom: Phantom | null = null): Model => ({
-  parsed,
-  blocks: parsed.blocks.filter((b) => b.body.kind !== 'ws'),
-  phantom,
-});
+/** The name of the environment a block opens, if its body is read as blocks (a theorem, an abstract). */
+const opened = (parsed: Parsed, b: Block | undefined) =>
+  b?.body.kind === 'raw' &&
+  parsed.transparent.has(b.body.label) &&
+  b.body.text.startsWith('\\begin')
+    ? b.body.label
+    : null;
+
+/**
+ * Where the words of the empty environment that block `k` opens go, or -1 if block `k` does not
+ * open one: after the indentation of its first line, where a paragraph emptied there began.
+ */
+function emptyBody(parsed: Parsed, blocks: Block[], k: number): number {
+  const env = opened(parsed, blocks[k]);
+  const end = blocks[k + 1];
+  if (!env || end?.body.kind !== 'raw' || end.body.text !== `\\end{${env}}`) return -1;
+  const from = blocks[k].start + blocks[k].body.text.length;
+  return from + /^[ \t]*(\n[ \t]*)?/.exec(parsed.src.slice(from, end.start))![0].length;
+}
+
+/**
+ * The blocks the visual document is made of. An environment with nothing in it
+ * (`\begin{abstract}`, blank lines, `\end{abstract}`) gets an empty paragraph of no source text
+ * between its two lines: the place its words are typed. Without one, emptying an abstract left
+ * nowhere inside it for the caret, and the next words went in before its `\begin`.
+ */
+export function model(parsed: Parsed, phantom: Phantom | null = null): Model {
+  const blocks = parsed.blocks.filter((b) => b.body.kind !== 'ws');
+  for (let k = blocks.length - 2; k >= 0; k--) {
+    const start = emptyBody(parsed, blocks, k);
+    if (start >= 0)
+      blocks.splice(k + 1, 0, { start, body: { kind: 'para', text: '', pieces: [] } });
+  }
+  return { parsed, blocks, phantom };
+}
+
+/** The empty paragraph of an empty environment (`model`): it has no source text of its own. */
+export const isEmptyBody = (b: Block | undefined) => b?.body.kind === 'para' && !b.body.text;
 
 export const markKey = (marks: readonly string[]) => [...new Set(marks)].sort().join(',');
 /**
@@ -159,8 +192,10 @@ export function fromSrc(m: Model, doc: PMNode, src: number): number {
   let i = m.blocks.findIndex((b) => b.start + b.body.text.length > src);
   if (i < 0) i = m.blocks.length - 1;
   if (i < 0) return 0;
-  // A caret in the whitespace between two blocks belongs to the end of the earlier one.
-  if (m.blocks[i].start > src && i > 0) i--;
+  // A caret in the whitespace between two blocks belongs to the end of the earlier one; in an
+  // empty environment, to its empty paragraph, which may start where its `\end` does.
+  const { start: next } = m.blocks[i];
+  if (i > 0 && (next > src || (next === src && isEmptyBody(m.blocks[i - 1])))) i--;
   const { start, body } = m.blocks[i];
   const child = m.phantom && i >= m.phantom.index ? i + 1 : i;
   let pos = 0;

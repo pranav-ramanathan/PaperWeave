@@ -6,6 +6,7 @@
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { boxName, emptyBox } from '../erase';
 import type { BlockRole, PagesFeature } from '../feature';
 import { createUnprinted } from '../nodes/unprinted';
 import { hiddenInline, rolesOf } from '../pageone';
@@ -52,6 +53,17 @@ export const pageOne: PagesFeature = {
           state.doc.forEach((node, pos) => {
             if (rolesFor(state.doc).get(node)?.kind === 'text')
               marks.push(Decoration.node(pos, pos + node.nodeSize, { class: 'pg-abs' }));
+            // An empty environment says what it is where its words go. A theorem's head is drawn
+            // there already.
+            const box = node.content.size ? null : emptyBox(state.doc, pos + 1);
+            const named = box && env.atomSaid(state.doc.nodeAt(box.from)!, box.from);
+            if (box && !named!.whole)
+              marks.push(
+                Decoration.node(pos, pos + node.nodeSize, {
+                  class: 'pg-empty-box',
+                  'data-placeholder': boxName(state.doc, box, { atom: env.atomSaid }),
+                }),
+              );
           });
           return marks.length ? DecorationSet.create(state.doc, marks) : null;
         },
