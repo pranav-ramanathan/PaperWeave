@@ -157,9 +157,9 @@ said).
 - **CELL-SELECTALL (small, cosmetic):** Ctrl+A then typing in a table cell drops the space
   before the next `&` (`3 & 12& 38`). The parser keeps a cell's trailing spaces as its own text, so
   that a space typed at its end stays; select-all covers them. Valid LaTeX that prints the same.
-- **SYNC-COPY is still on `main`:** "a connection … is on a copy that is not the open one" shows
-  in 4 of the last 6 `main` runs, about once per job, once right after `editor-shell.spec:231`
-  (another file opened quickly).
+- **SYNC-COPY is done (14 Dec):** the stale-copy log line stopped with #544 and #551, and the
+  second tab that missed typed text was the test typing before its editor had the file (see
+  [followups](handoff/followups.md), 14 Dec).
 - **REVIEW-SPECS (C):** thread and proposal marks are not drawn in Pages: P39a and P40a.
 - **CITE-AUX:** unlabelled section numbers from the `.aux` toc; citations with several keys or a
   note; natbib and biblatex labels.
@@ -231,8 +231,6 @@ are in `tasks/edges.txt`. The original 73-task graph is `tasks/tasks.json` and
 
 Lesson from 7 December: open a PR as soon as one fix works, and let CI do the checking. Stacking
 fixes on one local branch for hours produced no PR at all.
-
-**Can start now** (they touch no Pages product code): SYNC-COPY.
 
 **Decisions waiting on the owner:**
 
