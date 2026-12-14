@@ -2,19 +2,36 @@
 # wait for that job to start: it starts with the others, and here takes the image from the Actions
 # cache, under the same key. Only when the cache does not have it yet (infra/tex changed) does it
 # wait for the tex-image job's artifact, and load that.
+#
+# The load is what a job's setup waits for: 4 GB written to the runner's disk at about 200 MB/s.
+# So everything else the job needs (`also`) is started as early as it can be and runs beside it:
+# the Compose services as soon as there is a checkout, the load as soon as the file is here, and
+# the packages and the browser while it loads. A step's background processes outlive the step.
 name: TeX image
-description: Load paperweave-tex, built once per run by the tex-image job.
+description: Load paperweave-tex, built once per run by the tex-image job, and set up the rest of the job beside it.
 inputs:
-  browser-stack:
-    description: Start Compose services and install Chromium Headless Shell alongside the image load.
-    default: 'false'
+  also:
+    description: >-
+      What else to set up, any of: node (pnpm, Node and the packages: call this right after the
+      checkout), services (Compose), chromium (Headless Shell and the system packages it needs),
+      poppler (poppler-utils).
+    default: ''
 runs:
   using: composite
   steps:
+    - if: contains(inputs.also, 'services')
+      shell: bash
+      run: |
+        (
+          set +e
+          docker compose -f infra/compose.yaml up -d --wait
+          echo $? > "$RUNNER_TEMP/services.status"
+        ) > "$RUNNER_TEMP/services.log" 2>&1 &
+        echo $! > "$RUNNER_TEMP/services.pid"
     - id: cache
       uses: actions/cache/restore@v4
       with:
-        path: ${{ runner.temp }}/tex-image.tar.zst
+        path: /dev/shm/tex-image.tar
         key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
     - if: steps.cache.outputs.cache-hit != 'true'
       name: Wait for the tex-image job's artifact
@@ -33,7 +50,7 @@ runs:
       uses: actions/download-artifact@v4
       with:
         name: tex-image
-        path: ${{ runner.temp }}
+        path: /dev/shm
     # `docker load` returns while gigabytes of the image it wrote are still only in memory. Every
     # container's overlay is unmounted with a sync of the whole disk, so the first containers of
     # the tests waited for all of that to be written. On a runner with a slow disk that was a
@@ -41,32 +58,49 @@ runs:
     # give `docker run` 60 s, failed: the sandbox charts and submit tests, charts.spec. Written
     # here, before the tests start. The numbers say how much there was and how long it took.
     - shell: bash
-      env:
-        BROWSER_STACK: ${{ inputs.browser-stack }}
       run: |
-        set -eo pipefail
         (
-          zstd -dc "$RUNNER_TEMP/tex-image.tar.zst" | docker load
-          rm "$RUNNER_TEMP/tex-image.tar.zst"
-          grep -E '^(Dirty|Writeback):' /proc/meminfo
-          time sync
-        ) &
-        pids=("$!")
-
-        if [[ "$BROWSER_STACK" == true ]]; then
-          (
-            docker compose -f infra/compose.yaml up -d --wait || {
-              docker compose -f infra/compose.yaml logs --tail 60
-              exit 1
-            }
-          ) &
-          pids+=("$!")
-          pnpm exec playwright install --only-shell --with-deps chromium &
-          pids+=("$!")
+          set +e
+          docker load -i /dev/shm/tex-image.tar &&
+            rm /dev/shm/tex-image.tar &&
+            grep -E '^(Dirty|Writeback):' /proc/meminfo &&
+            time sync
+          echo $? > "$RUNNER_TEMP/load.status"
+        ) > "$RUNNER_TEMP/load.log" 2>&1 &
+        echo $! > "$RUNNER_TEMP/load.pid"
+    - if: contains(inputs.also, 'node')
+      uses: pnpm/action-setup@v4
+    - if: contains(inputs.also, 'node')
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - if: contains(inputs.also, 'node')
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      env:
+        ALSO: ${{ inputs.also }}
+      run: |
+        # One after the other: both use apt.
+        if [[ "$ALSO" == *poppler* ]]; then
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+        fi
+        if [[ "$ALSO" == *chromium* ]]; then
+          pnpm exec playwright install --only-shell --with-deps chromium
         fi
 
         status=0
-        for pid in "${pids[@]}"; do
-          wait "$pid" || status=1
+        for name in load services; do
+          [ -e "$RUNNER_TEMP/$name.pid" ] || continue
+          while kill -0 "$(cat "$RUNNER_TEMP/$name.pid")" 2>/dev/null; do sleep 0.2; done
+          echo "::group::$name"
+          cat "$RUNNER_TEMP/$name.log"
+          echo "::endgroup::"
+          if [ "$(cat "$RUNNER_TEMP/$name.status" 2>/dev/null)" != 0 ]; then
+            echo "::error::$name failed"
+            status=1
+            if [ "$name" = services ]; then docker compose -f infra/compose.yaml logs --tail 60; fi
+          fi
         done
         exit "$status"

@@ -120,19 +120,22 @@ jobs:
       - id: cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/tex-image.tar.zst
+          path: /dev/shm/tex-image.tar
           key: tex-image-${{ runner.os }}-${{ hashFiles('infra/tex/**') }}
           lookup-only: true
+      # zstd layers: `docker load` unpacks them about a quarter faster than gzip ones (24 s against
+      # 32 s for this image on a runner). The file is kept in memory (/dev/shm) here and where it
+      # is loaded, so that the runner's disk, which is what the load waits for, writes it once.
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          docker build -t paperweave-tex infra/tex
-          docker save paperweave-tex | zstd -T0 -o "$RUNNER_TEMP/tex-image.tar.zst"
+          docker buildx build --output type=image,name=paperweave-tex,compression=zstd,force-compression=true infra/tex
+          docker save paperweave-tex -o /dev/shm/tex-image.tar
       # For the jobs of this run that did not find it in the cache: they wait for this.
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: tex-image
-          path: ${{ runner.temp }}/tex-image.tar.zst
+          path: /dev/shm/tex-image.tar
           # Already compressed.
           compression-level: 0
           retention-days: 1
@@ -165,26 +168,13 @@ jobs:
       - if: steps.changes.outputs.sandbox == 'none'
         run: |
           echo "skipped: no relevant changes (nothing this pull request changes is tested here)" | tee -a "$GITHUB_STEP_SUMMARY"
-      - if: steps.changes.outputs.sandbox != 'none'
-        uses: pnpm/action-setup@v4
-      - if: steps.changes.outputs.sandbox != 'none'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.changes.outputs.sandbox != 'none'
-        run: pnpm install --frozen-lockfile
-      # pdftotext, pdfinfo and pdffonts: the sandbox tests read what a built PDF says.
-      - if: steps.changes.outputs.sandbox != 'none'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
-      - if: steps.changes.outputs.sandbox != 'none'
-        run: docker compose -f infra/compose.yaml up -d --wait || (docker compose -f infra/compose.yaml logs --tail 60; exit 1)
-      # Group 2 runs the font and CSP tests that launch Chromium.
-      - if: steps.changes.outputs.sandbox != 'none' && matrix.group == 2
-        run: pnpm exec playwright install --only-shell --with-deps chromium
-      # The TeX image from the cache, or from the tex-image job when the cache lacks it.
+      # The TeX image from the cache, or from the tex-image job when the cache lacks it. poppler is
+      # pdftotext, pdfinfo and pdffonts: the sandbox tests read what a built PDF says. Group 2 runs
+      # the font and CSP tests that launch Chromium.
       - if: steps.changes.outputs.sandbox != 'none'
         uses: ./.github/actions/tex-image
+        with:
+          also: node services poppler ${{ matrix.group == 2 && 'chromium' || '' }}
       - if: (steps.changes.outputs.sandbox != 'none') && (steps.changes.outputs.sandbox == 'all')
         run: pnpm test:sandbox
         env:
@@ -259,18 +249,9 @@ jobs:
           done
           echo 'No general browser specs selected.' >> "$GITHUB_STEP_SUMMARY"
       - if: steps.shards.outputs.run == 'true'
-        uses: pnpm/action-setup@v4
-      - if: steps.shards.outputs.run == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.shards.outputs.run == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: steps.shards.outputs.run == 'true'
         uses: ./.github/actions/tex-image
         with:
-          browser-stack: 'true'
+          also: node services chromium
       # Every spec, or only those the pull request's changes need (.github/test-areas.yml), each
       # shard taking its share of them.
       - if: steps.shards.outputs.run == 'true'
@@ -395,18 +376,9 @@ jobs:
         run: |
           echo "skipped: no relevant changes (it runs with the whole browser suite)" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: steps.changes.outputs.e2e == 'all'
-        uses: pnpm/action-setup@v4
-      - if: steps.changes.outputs.e2e == 'all'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.changes.outputs.e2e == 'all'
-        run: pnpm install --frozen-lockfile
-      - if: steps.changes.outputs.e2e == 'all'
         uses: ./.github/actions/tex-image
         with:
-          browser-stack: 'true'
+          also: node services chromium
       - if: steps.changes.outputs.e2e == 'all'
         run: pnpm e2e --project=e2e --grep @a11y
         env:
@@ -436,18 +408,9 @@ jobs:
         run: |
           echo "skipped: no relevant changes (no Pages change)" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        uses: pnpm/action-setup@v4
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
-        run: pnpm install --frozen-lockfile
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         uses: ./.github/actions/tex-image
         with:
-          browser-stack: 'true'
+          also: node services chromium
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'pages.perf.spec.ts')
         run: pnpm e2e --project=e2e tests/e2e/pages.perf.spec.ts
         env:
@@ -483,18 +446,9 @@ jobs:
         run: |
           echo "skipped: no relevant changes (no Pages change)" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        uses: pnpm/action-setup@v4
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm install --frozen-lockfile
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
         with:
-          browser-stack: 'true'
+          also: node services chromium
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         # @extended: the slow typing cadence, the fidelity report's other fixtures and replayed
         # sessions, and the every-word click sweep on the fallback breaker. Each has its like in
@@ -551,18 +505,9 @@ jobs:
         run: |
           echo "skipped: no relevant changes (no Pages change)" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        uses: pnpm/action-setup@v4
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
-        run: pnpm install --frozen-lockfile
-      - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         uses: ./.github/actions/tex-image
         with:
-          browser-stack: 'true'
+          also: node services chromium
       - if: steps.changes.outputs.e2e == 'all' || contains(steps.changes.outputs.e2e, 'tests/e2e/pages')
         run: pnpm e2e --project=timing tests/e2e/pages- tests/e2e/pages.spec.ts
         env:
@@ -623,20 +568,11 @@ jobs:
           if [ "$(echo "$out" | sed -n 's/^any=//p')" != true ]; then
             echo "no changed specs" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-      - if: steps.specs.outputs.any == 'true'
-        uses: pnpm/action-setup@v4
-      - if: steps.specs.outputs.any == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.specs.outputs.any == 'true'
-        run: pnpm install --frozen-lockfile
       - id: tex
         if: steps.specs.outputs.any == 'true'
         uses: ./.github/actions/tex-image
         with:
-          browser-stack: 'true'
+          also: node services chromium
       # Each run below starts its own servers (PAGES, VERSIONS and PAPERWEAVE_PDF_EDIT are read
       # when the web app is built). Once the setup is done, a run that fails does not stop the
       # next: the job reports every one.
