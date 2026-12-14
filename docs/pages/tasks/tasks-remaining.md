@@ -1,5 +1,8 @@
 # Pages: remaining atomic tasks
 
+> **Superseded 14 December 2026.** G2 to G6 are retired and this file's milestone order is cut: see
+> [the roadmap](../ROADMAP.md) (one Ship gate).
+
 - **78 tasks** remain: G1 10, M2 26, M3 18, M4 12, M5 7, Deferred 5.
 - **By kind:** fix 24, feature 37, test 8, infra 2, docs 1, gate 6.
 - **By status:** 5 in progress (open PRs #480, #484, #486–#488), 3 queued for G1, 70 to do.

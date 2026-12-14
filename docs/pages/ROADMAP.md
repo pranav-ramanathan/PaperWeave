@@ -1,88 +1,63 @@
-# Pages roadmap, reordered: the product works first
+# Pages roadmap: cut to what ships
 
-**Decided 4 December 2026 by the owner.** After the G1 persona run (`gates/G1.md`), the owner chose to reorder the plan so that Pages works properly for a researcher writing a real paper, alone and then with co-authors, before it takes on a second layout, other classes or other languages.
+**Decided 14 December 2026 by the owner.** The plan of 4 December (milestones M1 to M5, gates G1
+to G6, 78 tasks) is cut to what is left to ship. Most of it is already on `main`:
 
-This supersedes the milestone order in the original task graph (M2 = IEEE two columns, M3 = whole paper and together, M4 = classes and engines). The tasks themselves are unchanged; only their order and gates move.
+- Pages is on by default, and the old visual view is offered to no one (#570, #571). `PAGES=0`
+  stays only for that view's tests.
+- Two-column papers open in Pages with each line in its PDF column (#554).
+- M1's fixes, and M2's parts (lists, footnotes, title block, figures, tables, theorems, the
+  reference list), are merged.
+- Multi-file papers are one document in Pages (#540, #543).
+- The 9–14 December "feels like editing the PDF" round fixed what was found on real two-column
+  papers (#596 to #627).
 
-## Why
+## One gate: Ship
 
-All five writing personas in the G1 run said "not yet". The causes were not missing breadth:
+G2 to G6 are retired. One gate replaces them. Ship passes when all three hold:
 
-- toolbar inserts landed in the wrong place;
-- the status said "Matches the PDF" while blocks overlapped;
-- a co-author collision dropped an edit under "All edits saved";
-- the parts every real paper has (theorems, figures, tables, footnotes, the title) were drawn as raw slabs.
+1. **CI.** Every required check is green on `main`. `pages-perf` is optional and logged in
+   [the deferred-tests log](handoff/DEFERRED-TESTS.md).
+2. **A real paper.** On a fresh import of a real paper: typing, caret, selection, undo and redo,
+   citations, maths, figures, tables, lists, paste, and saving all leave the saved source as
+   typed, and undo restores it byte for byte. The 14 December run on the owner's ICML paper is
+   the template (see its [round handoff](handoff/FEEL-ROUND.md)).
+3. **The owner's look.** The owner opens their own paper on their Mac and signs off.
 
-A one-column `article` with those parts has to work, and be trusted, before two columns or a second engine are worth building.
+A fourth persona run is no longer required; run one only if the owner asks.
 
-## The order
+## Left before Ship
 
-### M1: finish G1. Writing is trustworthy.
+These are kept because they touch security, data loss or accessibility, which are never cut.
 
-| Group | Tasks                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| First | **G1-F6** inserts at the caret, **G1-F7** an honest status, **G1-F9** co-editing truth. All three are in progress.                                                                                                                                                                                                                                                                                                                         |
-| Then  | G1-F11 literal Find/Replace in Source, G1-F12 the caret stays in the text, G1-F8 unsupported parts take their PDF room, G1-F10 `$…$` and `\` habits, G1-F14 the PDF overlay scrolls and opens at the caret, G1-F15 the page's furniture.                                                                                                                                                                                                   |
-| Again | After the second persona run (5 Dec), G1 held: G1-F16 picture blocks behave like blocks, G1-F17 the caret has a place after every hand-off, G1-F18 faces and widths that match the PDF, G1-F19 the conflict choice shows both sides, G1-F20 typed LaTeX is never escaped silently, G1-F21 copy and paste keep what the page made, G1-F22 pages break where the PDF breaks, G1-F23 a key costs the same on a long paper. See `gates/G1.md`. |
-| Third | After the third persona run (6 Dec), G1 held: G1-F24 typed LaTeX saves the bytes typed, G1-F25 keys go where the caret is, G1-F26 a picture never covers text in every state, G1-F27 maths and macros at the PDF's size and face, G1-F28 the caret stays on screen, G1-F29 tables and figures without false alarms, G1-F30 proposals from Pages anchor at the selection, G1-F31 whole words and honest messages. See `gates/G1.md`.        |
-| Gate  | **G1**: a fourth persona run by the same six personas, plus the fidelity suite and the gate test (already required in CI).                                                                                                                                                                                                                                                                                                                 |
+| Task            | Why it stays                                                                        |
+| --------------- | ----------------------------------------------------------------------------------- |
+| SEC-BUILD-READS | Owner decision: the build must not read absolute or `/proc` paths. Security.        |
+| SEC-SYNC-ROLE   | Owner decision: put the role in the sync ticket; refuse writes with 4401. Security. |
+| SYNC-COPY       | Root-cause the sync server's "copy that is not the open one". Possible lost edits.  |
+| P44             | Accessibility pass: roles, names, announcements, keyboard walk.                     |
 
-**G1-F13 moves to M4.** It covers live breaking closer to TeX and a calmer settle. The settled page is already exact, to within 0.012 pt. G1's bar of ≥ 85% of live paragraphs matching TeX moves with it to G4.
+## Cut: built only when evidence asks for it
 
-### M2: real one-column papers.
+Each row says what brings it back. Nothing here is lost: the task's full entry stays in
+[`tasks/tasks-remaining.json`](tasks/tasks-remaining.json).
 
-| Task      | What                                                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P32       | Theorems and proofs: learned head style, body as prose, end mark                                                                                        |
-| P29a, P29 | Figures: floats with caption and content as pieces; the picture at the build's size, the caption as prose                                               |
-| P30       | Tables: a real table in the class's style, with cells edited in place                                                                                   |
-| P27, P15c | Footnotes: editable, at the foot of the column                                                                                                          |
-| P20a, P20 | Title, authors, abstract and keywords, edited in place                                                                                                  |
-| P28       | Nested lists and custom item labels                                                                                                                     |
-| P52       | The reference list as printed, each entry linked to its record                                                                                          |
-| Gate      | **G2: real one-column papers.** The fidelity suite on one-column papers that use all of the above (corpus papers plus new fixtures), and a persona run. |
-
-### M3: everyday basics, alone and together.
-
-| Task           | What                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------ |
-| P36a, P36, P37 | Multi-file papers: one sync connection, the paper as one document, selection and deletion across files |
-| P35            | Paste from Word and the web                                                                            |
-| —              | Comment on a selection from Pages: a small fix found in the G1 run, until P39                          |
-| P39            | Comments in the margin                                                                                 |
-| P40            | Suggestions inline                                                                                     |
-| P38            | Co-authors' carets and selections on the page                                                          |
-| P33, P34       | The rest of custom macros; source comments and labels as margin items, and the paper setup strip       |
-| P44, P56a      | Accessibility pass; screen readers (NVDA, VoiceOver)                                                   |
-| Gate           | **G3: together on the page.**                                                                          |
-
-### M4: two columns and other classes.
-
-| Task          | What                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------- |
-| P15b, P47     | Several columns, a title block across them, floats; the IEEEtran fidelity pass                      |
-| P48, P49, P50 | acmart and `microtype` in the breaker; amsart; papers with their own class (the "approximate" note) |
-| P11, P08b     | Block markers; font service v2                                                                      |
-| G1-F13        | Live breaking closer to TeX; a calmer settle                                                        |
-| Gate          | **G4: two columns and other classes.** Includes the live-agreement bar moved from G1.               |
-
-### M5: Pages by default.
-
-P57 docs, **G5** Pages by default, P53, **G6** remove the old visual view (one release as a setting first, per D8), P54.
-
-### Deferred: other languages and extras. Not scheduled; revisited after M5.
-
-| Task      | What                                                                                                      |
-| --------- | --------------------------------------------------------------------------------------------------------- |
-| P46, P56b | Input methods and composition: Japanese and Chinese IMEs                                                  |
-| P51       | XeLaTeX and LuaLaTeX: OpenType fonts, mainly needed for non-Latin scripts                                 |
-| P42       | Spelling and grammar marks on the page. The checker itself keeps working in the source and review drawer. |
-| P41       | The Assistant on the page                                                                                 |
-
-P56 is split. Its screen-reader half (P56a) moves to M3. Its input-method half (P56b) is deferred.
+| Tasks                                                                                                                                                                 | Bring back when                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| P35 (paste from Word and the web)                                                                                                                                     | A user pastes rich text and loses formatting they need. Plain-text paste works now.                                                   |
+| P39a, P39b, P40a, P40b, P38                                                                                                                                           | Co-authors ask for comments, suggestions or carets on the page itself. The review drawer has comments and proposals now (#483, #530). |
+| P37, P36a                                                                                                                                                             | A multi-file paper loses an edit or a deletion across files.                                                                          |
+| P33, P34                                                                                                                                                              | A real paper's macros or source comments get in the way of editing.                                                                   |
+| P47, P48a, P48b, P49, P50, P11, P08b                                                                                                                                  | A class other than the checked-in looks draws badly; the "approximate" note already says so honestly.                                 |
+| G1-F13a, G1-F13b                                                                                                                                                      | Live line breaks visibly disagree with the settled page while typing.                                                                 |
+| F27-FIELD, F27-SQUEEZE, CLAIMS-SUBJECT                                                                                                                                | Seen on a real paper.                                                                                                                 |
+| Command-only paragraphs report "line ends could not be read" (the last 4 "Approximate" parts on the ICML template; branch `pages/unmapped-not-changed-2`, unfinished) | The note misleads a user, or the paragraph is drawn wrong.                                                                            |
+| REVIEW-SPECS, UI-SHOTS-OFF, G2-SUITE, P53-SPECS-1, P53-SPECS-2                                                                                                        | A regression gets through that these would have caught.                                                                               |
+| P54 (delete the old visual view)                                                                                                                                      | Its own tests are the last thing that needs it.                                                                                       |
+| P56a, P46, P56b, P51, P42, P41, P57                                                                                                                                   | A user needs screen readers, input methods, XeLaTeX, page spelling, the Assistant on the page, or the docs.                           |
 
 ## What does not change
 
-- **Standing orders.** Gates are decided on the evidence with a note in `gates/`. Sign-offs follow the same rules. Batches stay at about four open PRs. Every random failure on `main` gets a root-cause fix.
-- **The decisions.** D1 to D10 stand. D1 (tex as the default breaker) was confirmed again by the personas, four to one.
-- **Behind the switch.** Everything stays behind `PAGES` until G5.
+- The decisions D1 to D10 stand.
+- Every random failure on `main` gets a root-cause fix, or a row in the deferred-tests log if it
+  does not block a merge.
