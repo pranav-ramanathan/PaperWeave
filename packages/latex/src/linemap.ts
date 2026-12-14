@@ -356,8 +356,8 @@ function mapBlock(
   kind: 'para' | 'item',
 ): BlockLines | null {
   const U = units(text, pieces, start);
-  // Prose: something to read. A block of commands only (\maketitle, \input{...}) is not.
-  if (U.filter((u) => /\p{L}/u.test(u.c)).length < 2) return null;
+  // Nothing printed at all (a paragraph of comments): no block, as the page has none to find.
+  if (!U.length) return null;
   const from = U[0].from;
   const to = U.at(-1)!.to;
   const block: BlockLines = {
@@ -375,6 +375,13 @@ function mapBlock(
     block.lines = [];
     return block;
   };
+
+  // Prose: something to read. A block of commands only (\verb|...| as a paragraph of its own,
+  // \printAffiliationsAndNotice{}, \nocite{...}) has no text to prove a line end by, so it is
+  // given no lines. It is still a block of the map, with its hash: that is how the page knows
+  // the build saw it as it is now (carry.ts `asBuilt`). Left out, every such block read as edited
+  // since the build on a paper no one had touched.
+  if (U.filter((u) => /\p{L}/u.test(u.c)).length < 2) return fail('nothing to read', 'none');
 
   // The lines TeX made of the block's source lines. SyncTeX names a word by the source line TeX
   // was reading when it finished with it, so the block's last words carry the line after its

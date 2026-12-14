@@ -13,7 +13,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
 import { looks } from '../../../../packages/layout/src/fixtures';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
-import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
+import { asBuilt, asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { type FeatureEnv, mountFeatures } from './feature';
 import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
@@ -148,6 +148,37 @@ describe('carry', () => {
       from: MAP.blocks[1].from,
       to: MAP.blocks[1].to,
     });
+  });
+
+  test('a paragraph of commands only, as the build saw it, is built: none of it reads as changed', () => {
+    // An unedited paper said four paragraphs had "changed since the build": each printed fewer
+    // than two letters (a `\verb` alone, a `\nocite`, a command between comments), so the map
+    // had no block for it, and the page knows a paragraph as built only by its hash in the map.
+    const src =
+      'Alpha beta gamma.\n' +
+      '\n' +
+      '\\verb|\\runningtitle{...}|\n' +
+      '\n' +
+      '% A comment first.\n' +
+      '\\nocite{key}\n' +
+      '\n' +
+      'Next para here.\n';
+    const map = built(src, [
+      { y: 100, box: 2, words: [w('Alpha', 1), w('beta', 1), w('gamma.', 1)] },
+      { y: 160, box: 9, words: [w('Next', 8), w('para', 8), w('here.', 8)] },
+    ]);
+    const blocks = here(src);
+    expect(blocks).toHaveLength(4);
+    expect(map.blocks.map((b) => [b.confidence, b.why ?? ''])).toEqual([
+      ['exact', ''],
+      ['none', 'nothing to read'],
+      ['none', 'nothing to read'],
+      ['exact', ''],
+    ]);
+    expect(asBuilt(map.blocks, blocks).size).toBe(4);
+    // Changed since: no longer built.
+    const edited = here(src.replace('{key}', '{other}'));
+    expect([...asBuilt(map.blocks, edited)]).not.toContain(edited[2].node);
   });
 
   test('unchanged text: every exact block is carried, its ends where the lines begin', () => {

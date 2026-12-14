@@ -126,9 +126,10 @@ const before = (a: Anchor, b: Anchor) =>
  * - above the last row it set of the proven blocks before it, or
  * - below the first row of the next text block it proved, or
  * - written as a float (`Block.float`), on a later slice than that last row, with text before the
- *   next proven block that the build did not see as it is (typed in since): where that text's
- *   rows were is not known, and LaTeX went on with the text after a float where the text before
- *   it ended (P15b: a figure at the head of the right column, the paragraph after it typed in).
+ *   next proven block whose rows the build did not prove (typed in since, or as it was but not
+ *   proven): where that text's rows were is not known, and LaTeX went on with the text after a
+ *   float where the text before it ended (P15b: a figure at the head of the right column, the
+ *   paragraph after it typed in).
  *
  * A box set in reading order (a theorem's picture, a table set `[h]` where it is written) is not:
  * it is set among the blocks around it, as any proven block.
@@ -138,16 +139,16 @@ export function floatsOf(blocks: readonly Block[], anchors = blocks.map(anchorsO
   const out: boolean[] = new Array(n).fill(false);
   /** The first row of the next proven text block after each block. */
   const next: (Anchor | null)[] = new Array(n).fill(null);
-  /** Whether a text block that changed comes before it. */
+  /** Whether a text block the build did not prove (changed or not) comes before it. */
   const unknown: boolean[] = new Array(n).fill(false);
   let coming: Anchor | null = null;
-  let changed = false;
+  let unproven = false;
   for (let b = n - 1; b >= 0; b--) {
     next[b] = coming;
-    unknown[b] = changed;
+    unknown[b] = unproven;
     if (isBox(blocks[b])) continue;
-    if (anchors[b]) [coming, changed] = [anchors[b]![0], false];
-    else if (blocks[b].changed && blocks[b].kind === 'text') changed = true;
+    if (anchors[b]) [coming, unproven] = [anchors[b]![0], false];
+    else if (blocks[b].kind === 'text') unproven = true;
   }
   let last: Anchor | null = null;
   for (let b = 0; b < n; b++) {
