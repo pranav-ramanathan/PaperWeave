@@ -1157,6 +1157,26 @@ describe('paginateSettled', () => {
     expect(where(inOrder, fixed).slice(0, 3)).toEqual(['a@0/0', 'fig@1/0', 'h@1/62']);
   });
 
+  test('a figure LaTeX set at the head of the next column stays there when the paragraph written after it is one the build could not prove, though no one typed in it', () => {
+    // As above, but "p" is as the build saw it: its rows are as unknown as a typed paragraph's
+    // (it has none the build proved), and nothing in it changed. Whether a paragraph after the
+    // figure is not proven, or not proven and also typed in, the figure is where LaTeX set it.
+    // (A paragraph of commands only, `\nocite{...}`, used to read as typed in, and only that set
+    // the figures before it apart: as built, they were laid out again in reading order.)
+    const fig: Block = { id: 'fig', kind: 'box', height: 50, float: true, at: rows(1, 0, 1) };
+    const blocks = [
+      text('a', 4, { at: rows(0, 0, 4) }),
+      fig,
+      heading('h'),
+      text('p', 7),
+      text('q', 1, { at: rows(1, 90, 1) }),
+    ];
+    expect(floatsOf(blocks)).toEqual([false, true, false, false, false]);
+    const pag = paginateSettled(blocks, RULES, SHAPE);
+    expect(pag.places[1].apart).toBe(true);
+    expect(where(pag, blocks)).toEqual(['a@0/0', 'fig@1/0', 'h@0/52', 'p@0/62', 'q@1/90']);
+  });
+
   test('a figure LaTeX set at the head of the page stays there while the paragraph written before it is typed in (one column)', () => {
     // The figure is written after "p" but LaTeX set it at the page's head, above "x". "p" is typed
     // in: it flows on under "x", and the figure keeps its place, not laid out again after "p".
