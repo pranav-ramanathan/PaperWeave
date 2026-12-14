@@ -32,6 +32,13 @@
 //
 // The features say how their atoms are named (`MountedFeature.atom`); what none names is named by
 // its LaTeX.
+//
+// Backspace at the start of a paragraph after a heading (Delete at the end of the heading) joins
+// the paragraph's words to the end of the title, as a word processor does (the bridge writes it:
+// translate.ts `headingJoin`). Where a title cannot hold what the paragraph has (a footnote, a
+// comment at its end), nothing is joined: the caret goes to the end of the title, and the page
+// says why. Before, the key did nothing and said nothing.
+import { joinBackward, joinForward } from '@tiptap/pm/commands';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -170,6 +177,39 @@ export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv):
   return true;
 }
 
+/** What the page says where a paragraph is not joined to the heading before it. */
+export const HEADING_JOIN_REFUSED =
+  'The paragraph was not joined to the heading: a heading cannot hold what the paragraph has (a footnote, a comment, a command shown as LaTeX). Nothing was changed. Edit it in Source.';
+
+/**
+ * Backspace at the start of a paragraph after a heading, or Delete at the end of a heading before
+ * a paragraph: the editor's own join, which puts the paragraph's words on the end of the title.
+ * Where the bridge refuses it, the caret goes to the end of the title and the page says why.
+ * False where the caret is not at such a place.
+ */
+export function headingJoinKey(view: EditorView, event: KeyboardEvent, env: EraseEnv): boolean {
+  if (!env.editable()) return false;
+  const { selection, doc } = view.state;
+  if (!(selection instanceof TextSelection) || !selection.empty) return false;
+  const back = event.key === 'Backspace';
+  const $at = selection.$head;
+  if ($at.depth !== 1 || $at.parentOffset !== (back ? 0 : $at.parent.content.size)) return false;
+  const i = $at.index(0) + (back ? -1 : 1);
+  if (i < 0 || i >= doc.childCount) return false;
+  const [head, para] = back ? [doc.child(i), $at.parent] : [$at.parent, doc.child(i)];
+  if (head.type.name !== 'heading' || para.type.name !== 'paragraph' || !para.content.size)
+    return false;
+  event.preventDefault();
+  (back ? joinBackward : joinForward)(view.state, view.dispatch);
+  if (view.state.doc !== doc) return true;
+  const end = back ? $at.before() - 1 : $at.pos;
+  view.dispatch(
+    view.state.tr.setSelection(TextSelection.create(view.state.doc, end)).scrollIntoView(),
+  );
+  env.say?.(HEADING_JOIN_REFUSED);
+  return true;
+}
+
 /**
  * Text typed over a selected atom in the line: it replaces the atom, and that is said, as for
  * Backspace. Over one the page does not show, it goes beside it instead. False where the typing is
@@ -201,7 +241,7 @@ export function erasePlugin(env: EraseEnv): Plugin {
         if (event.key !== 'Backspace' && event.key !== 'Delete') return false;
         // With Shift, Ctrl or Alt too (a word back, a line back): the editor's keys for those end
         // in the same join, and took the atom whole as the bare key did.
-        return eraseKey(view, event, env);
+        return eraseKey(view, event, env) || headingJoinKey(view, event, env);
       },
       handleTextInput: (view, from, to, text) => typeOver(view, from, to, text, env),
     },

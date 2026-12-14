@@ -640,6 +640,69 @@ function acrossBlocks(m: Model, before: PMNode, across: Across): Translation | n
   return { edits: [{ from, to, insert: lead + insert }], phantom: null };
 }
 
+/** What pieces show, one entry per place, with its marks: a character, or an atom whole. */
+function shownOf(text: string, pieces: Piece[]): string[] {
+  const out: string[] = [];
+  for (const p of pieces) {
+    const marks = p.marks.join(',');
+    if (p.k === 'text') for (const ch of text.slice(p.s, p.e)) out.push(`${marks}:${ch}`);
+    else if (p.k === 'ws') out.push(`${marks}: `);
+    else if (p.k === 'esc') out.push(`${marks}:${p.ch}`);
+    else if (p.k === 'atom') out.push(`${marks}:${p.type}:${text.slice(p.s, p.e)}`);
+  }
+  return out;
+}
+
+/**
+ * The paragraph after a heading joined to the end of its title (Backspace at the paragraph's
+ * start, Delete at the title's end). `a` is the end of the title, `b` the start of the paragraph.
+ * The closing brace goes after the paragraph's words, with nothing between the two blocks but
+ * what keeps the last word of the title one. Null (refused) where a title cannot hold what the
+ * paragraph has: a footnote, a command the page shows as LaTeX, a comment at its end, anything
+ * that would not read back as the same title.
+ */
+function headingJoin(m: Model, before: PMNode, a: number, b: number): Translation | null {
+  if (m.phantom) return null;
+  const x = locate(m, before, a);
+  const y = locate(m, before, b);
+  if (!x || !y || x.block < 0 || y.block !== x.block + 1) return null;
+  const post = x.pieces.at(-1);
+  if (post?.k !== 'post') return null;
+  const src = m.parsed.src;
+  if (!/^\s*$/.test(src.slice(x.base + x.text.length, y.base))) return null;
+  if (
+    y.pieces.some(
+      (p) => p.k === 'pre' || p.k === 'post' || p.note || p.type === 'raw' || p.type === 'def',
+    )
+  )
+    return null;
+  const close = x.base + post.s;
+  const lead = guard(src.slice(0, close), src[y.base] ?? '');
+  // What the heading becomes must read back as the title's words, then the paragraph's.
+  const text = x.text.slice(0, post.s) + lead + y.text + '}';
+  const res = parse(text, m.parsed.transparent, { ligatures: m.parsed.ligatures }).blocks;
+  const head = res[0]?.body;
+  const was = m.blocks[x.block].body;
+  if (
+    res.length !== 1 ||
+    head?.kind !== 'heading' ||
+    was.kind !== 'heading' ||
+    head.level !== was.level ||
+    head.text !== text ||
+    shownOf(text, head.pieces).join('\n') !==
+      [...shownOf(x.text, x.pieces), ...shownOf(y.text, y.pieces)].join('\n')
+  )
+    return null;
+  const end = y.base + y.text.length;
+  return {
+    edits: [
+      { from: close, to: y.base, insert: lead },
+      { from: end, to: end, insert: '}' },
+    ],
+    phantom: m.phantom,
+  };
+}
+
 /**
  * Work out the source edits for a change to the visual document, or null if the change is not one
  * the visual editor can express (the caller then refuses it and points the author to source mode).
@@ -870,6 +933,19 @@ function translateInner(
       phantom: m.phantom,
     };
   }
+
+  // Backspace at the start of a paragraph after a heading (or Delete at the heading's end): the
+  // paragraph's words go on the end of the title, as in a word processor. The heading's closing
+  // brace moves to after them; the words' own bytes stay as they are.
+  if (
+    endB === a &&
+    endA === a + 2 &&
+    $a.depth === 1 &&
+    $endA.depth === 1 &&
+    $a.parent.type.name === 'heading' &&
+    para($endA.parent)
+  )
+    return headingJoin(m, before, a, endA);
 
   // Backspace at the start of a paragraph: it joins the one before.
   if (

@@ -1415,16 +1415,55 @@ test('Enter over a selected word replaces it with a paragraph break', () => {
   r.check();
 });
 
-test('Backspace at the start of a paragraph after a heading does nothing and says nothing', () => {
+describe('Backspace at the start of a paragraph after a heading', () => {
+  const backspace = (src: string) => {
+    const r = replica(src);
+    let refused = 0;
+    r.bridge.onReject = () => refused++;
+    r.select(textblocks(r)[1].start);
+    const doc = r.state.doc;
+    expect(joinBackward(r.state, r.dispatch)).toBe(true);
+    return { r, joined: r.state.doc !== doc, refused: () => refused };
+  };
+
+  test.each([
+    [
+      '\\section{Format of the Paper}\n\nAll submissions must follow the specified format.\n',
+      '\\section{Format of the PaperAll submissions must follow the specified format.}\n',
+    ],
+    // The paragraph's own line breaks, marks, formulas and citations go with it, byte for byte.
+    [
+      '\\subsection*{Head}\n\nSee \\emph{this} and $x$\nfrom \\cite{k}.\n\n\\section{Next}\n',
+      '\\subsection*{HeadSee \\emph{this} and $x$\nfrom \\cite{k}.}\n\n\\section{Next}\n',
+    ],
+  ])('joins its words to the end of the title: %j', (src, out) => {
+    const { r, joined, refused } = backspace(src);
+    expect(joined).toBe(true);
+    expect(r.src).toBe(out);
+    expect(refused()).toBe(0);
+    expect(r.state.doc.childCount).toBe(textblocks(replica(out)).length);
+    r.check();
+  });
+
+  test.each([
+    // A footnote stops the build in a heading.
+    '\\section{Head}\n\nBody\\footnote{A note.} text.\n',
+    // The closing brace would be in the comment.
+    '\\section{Head}\n\nBody text. % a comment\n',
+    // A macro definition is never moved into a title.
+    '\\section{Head}\n\nBody \\newcommand{\\x}{1} y.\n',
+  ])('is refused where the title cannot hold the paragraph: %j', (src) => {
+    const { r, joined } = backspace(src);
+    expect(joined).toBe(false);
+    expect(r.src).toBe(src);
+  });
+});
+
+test('A selection from a heading into the paragraph after it, deleted, is refused and said', () => {
   const r = replica('\\section{Head}\n\nBody text.\n');
   let refused = 0;
   r.bridge.onReject = () => refused++;
   const body = textblocks(r)[1];
-  r.select(body.start);
-  // What Backspace tries: delete the two positions between the heading and the paragraph.
-  expect(r.dispatch(r.state.tr.delete(body.start - 2, body.start))).toBe(false);
-  expect(refused).toBe(0);
-  // The same deletion over a selection still says why.
   r.select(body.start - 3, body.start);
   expect(r.dispatch(r.state.tr.delete(body.start - 3, body.start))).toBe(false);
   expect(refused).toBe(1);

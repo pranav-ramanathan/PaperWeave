@@ -16,8 +16,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeZip } from '../../packages/server/src/archive';
-import { person, run, signIn } from './helpers';
+import { readZip, writeZip } from '../../packages/server/src/archive';
+import { atRest, PAGES_SAID, person, run, signIn } from './helpers';
+import { signInWithPaper } from './review-kit';
 import { importZip } from './start';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -562,4 +563,84 @@ test('keys.spec on Pages: words are selected from the top of the text with the a
   await page.keyboard.press('Home');
   for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(selected).toBe('The sentence');
+});
+
+/** Two columns, a heading followed by a paragraph, and one whose paragraph a title cannot hold. */
+const HEADED = [
+  '\\documentclass[twocolumn]{article}',
+  '\\begin{document}',
+  '\\section{Format of the Paper}',
+  '',
+  'All submissions must follow the specified format.',
+  '',
+  '\\section{Notes}',
+  '',
+  'Each note\\footnote{Kept short.} is read once.',
+  '',
+  '\\end{document}',
+  '',
+].join('\n');
+
+/** What the page says where a paragraph is not joined to the heading before it (erase.ts). */
+const HEADING_JOIN_REFUSED =
+  'The paragraph was not joined to the heading: a heading cannot hold what the paragraph has (a footnote, a comment, a command shown as LaTeX). Nothing was changed. Edit it in Source.';
+
+const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
+
+/** The saved text of main.tex, as the paper's export gives it. */
+async function exported(page: Page): Promise<string> {
+  const res = await page.request.get(`/projects/${projectOf(page)}/export`);
+  expect(res.status()).toBe(200);
+  const { entries } = await readZip(new Uint8Array(await res.body()));
+  return Buffer.from(entries.find((e) => e.path === 'main.tex')!.bytes).toString();
+}
+
+/** The file is saved as `want`: the paper's export gives it, and the editor says it is saved. */
+async function savedAs(page: Page, want: string) {
+  await expect.poll(() => exported(page), { timeout: 15_000 }).toBe(want);
+  await expect(page.locator('.editor-bar > [role="status"][data-state]')).toHaveText(
+    'All edits saved.',
+    { timeout: 15_000 },
+  );
+}
+
+test('Backspace at the start of a paragraph after a heading joins its words to the title, or says why not', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-keys-heading-join');
+  await signInWithPaper(page, email, `Pages heading join ${run}`, [
+    { path: 'main.tex', text: HEADED },
+  ]);
+  const galley = page.locator(`${GALLEY}:not(.pg-probe)`);
+  await expect(galley).toContainText('is read once');
+  await atRest(page);
+  expect(await exported(page)).toBe(HEADED);
+
+  // Click in the paragraph, Home, Backspace: its words go on the end of the title.
+  await galley.locator('p', { hasText: 'All submissions' }).click();
+  await press(page, 'Home');
+  await press(page, 'Backspace');
+  const joined = HEADED.replace(
+    'Paper}\n\nAll submissions must follow the specified format.\n',
+    'PaperAll submissions must follow the specified format.}\n',
+  );
+  await savedAs(page, joined);
+  await expect(galley.locator('h2', { hasText: 'PaperAll submissions' })).toHaveCount(1);
+  await expect(galley.locator('p', { hasText: 'All submissions' })).toHaveCount(0);
+  await expect(page.locator(PAGES_SAID)).not.toHaveText(HEADING_JOIN_REFUSED);
+  // One undo puts the paragraph back.
+  await page.keyboard.press('ControlOrMeta+z');
+  await savedAs(page, HEADED);
+  await expect(galley.locator('p', { hasText: 'All submissions' })).toHaveCount(1);
+
+  // A footnote cannot go in a title: nothing is joined, the page says why, and the caret is at
+  // the end of the title (a letter typed goes there).
+  await galley.locator('p', { hasText: 'is read once' }).click();
+  await press(page, 'Home');
+  await press(page, 'Backspace');
+  await expect(page.locator(PAGES_SAID)).toHaveText(HEADING_JOIN_REFUSED);
+  expect(await exported(page)).toBe(HEADED);
+  await page.keyboard.type('s');
+  await savedAs(page, HEADED.replace('\\section{Notes}', '\\section{Notess}'));
 });
