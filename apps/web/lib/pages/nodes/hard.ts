@@ -387,7 +387,11 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   const how = el('span', 'pg-hard-how');
   how.id = `pg-hard-how-${++made}`;
   how.hidden = true;
-  root.append(body, line, how);
+  // What each crop draws past its right (crops.ts CROP_EDGE): beside it, not in it, so the crop
+  // keeps the build's size.
+  const edges = el('div', 'pg-hard-edges');
+  edges.setAttribute('aria-hidden', 'true');
+  root.append(body, line, how, edges);
 
   let props = first;
   let wanted = 0; // a drawing made for an older request is not painted
@@ -413,11 +417,32 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     listFor = '';
   };
 
-  const paintCanvas = (c: HTMLCanvasElement, b: ImageBitmap) => {
-    c.width = b.width;
+  /** Each painted crop's pixels and how many of their columns are its own (the rest its edge). */
+  const pixelsOf = new WeakMap<HTMLCanvasElement, { b: ImageBitmap; own: number }>();
+  const paintCanvas = (c: HTMLCanvasElement, b: ImageBitmap, r: Rect, scale: number) => {
+    // As renderRect sizes the rectangle alone; what is past it is the edge.
+    const own = Math.min(b.width, Math.max(1, Math.ceil(r.w * scale)));
+    c.width = own;
     c.height = b.height;
     c.getContext('2d')?.drawImage(b, 0, 0);
+    pixelsOf.set(c, { b, own });
   };
+  /** The edges of the crops on show, each just right of its crop. */
+  const drawEdges = () =>
+    edges.replaceChildren(
+      ...canvases.flatMap((c) => {
+        const got = pixelsOf.get(c);
+        if (!got || !c.width || got.b.width <= got.own) return [];
+        // Its pixels as an image, not a canvas: a block's drawing is its crops' canvases alone.
+        const ink = document.createElement('canvas');
+        ink.width = got.b.width - got.own;
+        ink.height = got.b.height;
+        ink.getContext('2d')?.drawImage(got.b, -got.own, 0);
+        const e = el('div', 'pg-hard-edge');
+        e.style.cssText = `left:${c.offsetLeft + c.offsetWidth}px;top:${c.offsetTop}px;width:${CROP_EDGE * props.pxPerPt}px;height:${c.offsetHeight}px;background:url(${ink.toDataURL()}) 0 0/100% 100%`;
+        return [e];
+      }),
+    );
 
   const shapeOf = (pieces: readonly Rect[]) =>
     pieces.map((r) => `${r.page}:${r.w}x${r.h}:${props.offset?.(r) ?? 0}`).join(',') +
@@ -454,14 +479,11 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       // No pixels until a picture is painted (a canvas starts at 300 by 150).
       c.width = c.height = 0;
       c.style.display = 'block';
-      // Drawn CROP_EDGE past the rectangle's right, and as wide as the rectangle where it is laid
-      // out: what an overfull line prints past its column shows there.
-      c.style.width = `${(r.w + CROP_EDGE) * p.pxPerPt}px`;
-      c.style.marginRight = `${-CROP_EDGE * p.pxPerPt}px`;
+      c.style.width = `${r.w * p.pxPerPt}px`;
       c.style.height = `${r.h * p.pxPerPt}px`;
       // The rectangle's shape, kept where the column scales it down (max-width in the reading
       // layout): the height follows the width.
-      c.style.aspectRatio = `${r.w + CROP_EDGE} / ${r.h}`;
+      c.style.aspectRatio = `${r.w} / ${r.h}`;
       c.style.background = '#fff';
       const off = p.offset?.(r) ?? 0;
       if (off > 0) c.style.marginLeft = `${off}px`;
@@ -470,6 +492,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
   }
 
   function showSource() {
+    edges.replaceChildren();
     canvases.forEach((c) => c.remove());
     canvases = [];
     dropList();
@@ -560,6 +583,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     if (!p.near) {
       // Far: free the pixels, keep the size.
       canvases.forEach((c) => c.width && (c.width = c.height = 0));
+      edges.replaceChildren();
       return adopt();
     }
     const doc = p.doc;
@@ -568,9 +592,10 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
     pieces.forEach((r, i) => {
       const c = target[i]!;
       const done = (b: ImageBitmap) => {
-        paintCanvas(c, b);
+        paintCanvas(c, b, r, scale);
         if (--waiting === 0) {
           adopt();
+          drawEdges();
           if (paintedBuild !== build) {
             paintedBuild = build;
             p.painted?.();
@@ -629,6 +654,7 @@ export function drawHard(crops: Crops, first: HardProps): Hard {
       if (mine !== wanted) return;
       if (!list) return fallBack();
       const made = drawList(list, pieces, { pxPerPt: p.pxPerPt, offset: p.offset, href: p.entry });
+      edges.replaceChildren();
       canvases.forEach((c) => c.remove());
       canvases = [];
       sourceEl?.remove();

@@ -220,6 +220,9 @@ const key = new PluginKey('pages-hard');
 const CSS = `
 .pg-hard-wrap{position:relative;overflow:hidden;text-indent:0;white-space:normal}
 .pg-hard-wrap .pg-hard{position:relative}
+.pg-hard-edges{position:absolute;inset:0;pointer-events:none}
+.pg-hard-edge{position:absolute;display:block}
+.pg-root[data-reading] .pg-hard-edges{display:none}
 .pg-hard-wrap .pg-hard-body{line-height:0}
 .pg-hard-wrap .pg-hard-source{margin:0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;white-space:pre-wrap;overflow:hidden;color:#2f4f7f;word-spacing:0}
 .pg-hard-wrap .pg-hard-line[role=progressbar]{position:absolute;left:0;right:0;bottom:0}
@@ -238,7 +241,7 @@ const CSS = `
 .pg-foot{position:absolute!important;margin:0;line-height:0}
 .pg-foot .pg-hard-body{line-height:0}
 .pg-foot .pg-hard-line:not([role=progressbar]){font:400 .8em/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#8a1c1c}
-.pg-root[data-reading] .pg-hard-crop{max-width:100%;height:auto!important;margin-left:0!important;margin-right:0!important}
+.pg-root[data-reading] .pg-hard-crop{max-width:100%;height:auto!important;margin-left:0!important}
 /* The reference list is laid out even out of sight: its runs are fitted to the PDF's by measuring
    them (hard.ts fitRuns) when it is drawn, which is when its build lands, wherever the reader is. */
 .pg-b:has(.pg-bib){content-visibility:visible}
