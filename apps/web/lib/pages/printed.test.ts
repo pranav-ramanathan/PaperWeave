@@ -202,6 +202,32 @@ describe('printedAtoms', () => {
     expect(printedAtoms(map, pages, here(src), 'main.tex').has(command)).toBe(false);
   });
 
+  test.each([
+    // TeX hyphenates the name a reference prints: the hyphen is TeX's, not the name's.
+    ['\\cref{alg:a}', 'Algo-', 'rithm 1', 'Algorithm 1'],
+    ['\\autoref{sec:a}', 'Section', '2', 'Section 2'],
+  ])(
+    'a reference %s split across two PDF lines gives the block its line ends',
+    (command, head, tail, text) => {
+      const src = 'The styles are supplied with this package.\n' + command + ' shows an example.\n';
+      const { map, pages } = built(src, [
+        {
+          y: 100,
+          box: 1,
+          words: [w('The styles are supplied with this package.', 1), w(head, 2)],
+        },
+        { y: 112, box: 1, words: [w(tail, 2), w('shows an example.', 2)] },
+      ]);
+      const offset = 'The styles are supplied with this package. '.length;
+      expect(map.blocks[0]).toMatchObject({ confidence: 'partial', lines: [] });
+      expect(map.blocks[0].citationLines?.map((line) => line.how)).toEqual(['inside-cite', 'end']);
+      const block = printedReading(map, pages, here(src), 'main.tex').blocks?.get('The');
+      expect(block?.ends).toEqual([{ to: offset, hyphen: false, citation: true }]);
+      expect(block?.splits.get(offset)).toEqual({ text, head, tail });
+      expect(printedAtoms(map, pages, here(src), 'main.tex').get(command)).toBe(text);
+    },
+  );
+
   test('a split citation before the block’s last text is read where that text also prints in it', () => {
     // The full stop after the citation is also in "et al.": read as early as it can be, it is
     // there; read as late, at the end of the last line. The line map pins it there, at the end.

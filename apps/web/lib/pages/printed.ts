@@ -498,13 +498,15 @@ function printedIn(
     if (a >= b) return;
     const text = raw.slice(a, b);
     if (splitOnly) {
-      if (piece.type !== 'cite' || lineOf[b - 1] !== lineOf[a] + 1 || STRAY.test(text)) return;
+      if (!isCite(piece) || lineOf[b - 1] !== lineOf[a] + 1 || STRAY.test(text)) return;
       const boundary = lineOf.indexOf(-1, a);
-      // A hyphen at the break could belong to the name or have been added by TeX.
       const head = raw.slice(a, boundary).trimEnd();
-      if (/[-\u00ad\u2010\u2011]$/.test(head)) return;
       const tail = raw.slice(boundary + 1, b).trimStart();
-      const label = head + ' ' + tail;
+      // A hyphen at the break could belong to a citation's name or have been added by TeX. A
+      // reference prints a counter's name ("Algorithm", "Section") and its number: TeX's.
+      const hyphen = /[-\u00ad\u2010\u2011]$/.test(head);
+      if (hyphen && piece.type !== 'ref') return;
+      const label = hyphen ? head.slice(0, -1) + tail : head + ' ' + tail;
       out.push([
         src,
         { text: label, mono: false },

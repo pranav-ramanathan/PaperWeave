@@ -258,6 +258,7 @@ type Unit = {
   space: boolean;
   /** An atom that always prints something: a formula, a citation, a reference. */
   prints: boolean;
+  /** A citation or a reference: what it prints may be broken across a line end. */
   cite?: boolean;
 };
 
@@ -276,7 +277,7 @@ function units(text: string, pieces: Piece[], start: number): Unit[] {
       to: start + to,
       space,
       prints: type === 'math' || type === 'cite' || type === 'ref',
-      ...(type === 'cite' ? { cite: true } : {}),
+      ...(type === 'cite' || type === 'ref' ? { cite: true } : {}),
     });
     space = false;
   };

@@ -17,6 +17,7 @@ import { numbers, onNumbers } from '../../numbers';
 import type { PagesFeature } from '../feature';
 import { onFootnotes } from '../footmarks';
 import { createAtoms } from '../nodes/command';
+import { splitsAcrossLines } from '../lines';
 import { footmarkKind } from '../nodes/footmark';
 import { citeKind, citeShown } from '../nodes/cite';
 import { commandKind, isCommandNode } from '../nodes/rawcmd';
@@ -239,7 +240,7 @@ export const cites: PagesFeature = {
           for (const [offset, split] of block.splits) {
             const atom = node.nodeAt(offset);
             if (
-              atom?.type.name !== 'cite' ||
+              !splitsAcrossLines(atom) ||
               atom.marks.length ||
               printed().get(atom.attrs.src) !== split.text
             )

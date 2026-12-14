@@ -76,6 +76,7 @@ import {
   readPara,
   squeezedLine,
   type Setting,
+  splitsAcrossLines,
 } from './lines';
 import {
   type BreakPolicy,
@@ -414,9 +415,10 @@ function sameUpTo(a: Para, b: Para): number {
   return same;
 }
 
+/** A citation or reference split across lines (printed.ts) still shows what the PDF printed. */
 const citationStillDrawn = (node: PMNode, offset: number, text: string) => {
   const atom = node.nodeAt(offset);
-  return atom?.type.name === 'cite' && shownOnPage('cite', atom.attrs.src, atom) === text;
+  return splitsAcrossLines(atom) && shownOnPage(atom.type.name, atom.attrs.src, atom) === text;
 };
 
 const currentCitations = (node: PMNode, lines: readonly Line[]) =>
