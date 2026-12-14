@@ -477,6 +477,13 @@ function printedIn(
     if (s.right < 0) return [];
     bound = s.right;
   }
+  // The block's last text, read late at the very end of its last line, is there (as linemap.ts
+  // pins it): a full stop after a citation is not the one in its "et al.".
+  const tail = segs.at(-1)!;
+  if (tail.hi === U.length && tail.right !== tail.left) {
+    const end = matchAt(U, tail.lo, tail.hi, P, tail.right);
+    if (end === P.length) [tail.left, tail.end] = [tail.right, end];
+  }
   const pinned = (i: number) => segs[i].left === segs[i].right;
   const out: ReturnType<typeof printedIn> = [];
   const say = (between: Unit[], from: number, to: number) => {

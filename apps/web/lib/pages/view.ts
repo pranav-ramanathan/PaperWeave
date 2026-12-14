@@ -181,6 +181,11 @@ type Part = {
   width: number;
   /** Its lines are TeX's, from a build's pin (settle.ts). */
   pinned: boolean;
+  /**
+   * Its lines are TeX's without a pin: on the line ends the build's PDF proves around a citation
+   * it breaks across lines (printed.ts `printedReading`), which the line map cannot pin.
+   */
+  cited?: boolean;
   /** It has a pin, but TeX's lines are too wide for the face drawn (settle.ts `tooWide`). */
   wide?: boolean;
   /**
@@ -339,6 +344,7 @@ type Cached = {
   lines: Line[];
   pin?: Pin;
   pinned: boolean;
+  cited?: boolean;
   wide?: boolean;
   over?: boolean;
   rough?: boolean;
@@ -721,6 +727,7 @@ export function partOf(
       lines: had.lines,
       width,
       pinned: had.pinned,
+      cited: had.cited,
       wide: had.wide,
       over: had.over,
     };
@@ -799,6 +806,7 @@ export function partOf(
       },
     });
   let lines = shown && !tooWide(para, shown, set) ? shown : null;
+  const cited = !!lines;
   if (!lines && kept && currentCitations(node, kept)) lines = kept;
   if (!lines && resumed && currentCitations(node, resumed)) lines = resumed;
   // On TeX's lines, where a build pinned the block (settle.ts); marked if that moved a line end.
@@ -862,8 +870,8 @@ export function partOf(
     if (caret) ctx.frozen = broken.frozen ? node : null;
   } else if (caret && ctx.frozen) ctx.frozen = node;
   const citationRows = lines.some((line) => line.citation);
-  ctx.texts.set(node, { key, para, lines, pin, pinned, wide, over: wraps, citationRows });
-  return { node, pos, key, para, lines, width, pinned, wide, over: wraps };
+  ctx.texts.set(node, { key, para, lines, pin, pinned, cited, wide, over: wraps, citationRows });
+  return { node, pos, key, para, lines, width, pinned, cited, wide, over: wraps };
 }
 
 function citationPrefix(lines: readonly Line[], end: number): CitationBlock | undefined {
@@ -2138,7 +2146,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         return {
           node: laid.node,
           text: laid.kind === 'text',
-          pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned),
+          pinned: laid.parts.length > 0 && laid.parts.every((part) => part.pinned || part.cited),
           wide: laid.parts.some((part) => part.wide),
           squeezed: laid.parts.some(
             (part) => squeezedLine(part.para, part.lines, ctx.measure) >= 0,

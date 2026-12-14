@@ -123,7 +123,7 @@ export type Placed = {
   node: PMNode;
   /** A paragraph or a list: what a build's line map has. */
   text: boolean;
-  /** Its text blocks are all on lines a build pinned. */
+  /** Its text blocks are all on TeX's line ends: a build's pin, or a split citation's proof. */
   pinned: boolean;
   /** A text block of it has a pin whose lines are too wide for the face drawn (G1-F18). */
   wide?: boolean;
