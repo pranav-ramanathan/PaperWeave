@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 7;
+export const LOOK_VERSION = 8;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -641,14 +641,46 @@ export function learnLook(input: LookInput): PaperLook {
     if (c < 0) continue;
     const k = `${l.page}:${c}`;
     (byCol.get(k) ?? byCol.set(k, []).get(k)!).push(l);
-    const dx = l.x0 - pdfCols[c].left;
-    if (dx > 3 && dx < 30) indents.push(dx);
   }
-  for (const [, ls] of byCol) {
+  const joined = (a: { y: number }, b: { y: number }) =>
+    a.y - b.y > 0.5 * bodySize && a.y - b.y < 2.2 * bodySize;
+  for (const [k, ls] of byCol) {
     ls.sort((a, b) => b.y - a.y);
-    for (let i = 1; i < ls.length; i++) {
-      const g = ls[i - 1].y - ls[i].y;
-      if (g > 0.5 * bodySize && g < 2.2 * bodySize) gaps.push(g);
+    for (let i = 1; i < ls.length; i++)
+      if (joined(ls[i - 1], ls[i])) gaps.push(ls[i - 1].y - ls[i].y);
+    // The indent, read where a paragraph starts: a line after one that ended short of the
+    // column's edge, followed by one back at the column's left, with nothing between them (a
+    // display, a heading, a float). An unindented class votes 0. After such a gap the line may
+    // go on a paragraph (after a display) or be flush by rule (after a heading): it counts only
+    // if indented. Lines that are only indented (a list's items, a hanging reference, an
+    // algorithm) are not paragraphs: voted among, they gave a class with no indent (ICML:
+    // \parindent 0pt, \parskip 6pt) its list's 20pt, and the look "a class new to PaperWeave".
+    // A printed line is every piece on its baseline (a sub- or superscript splits it).
+    const col = pdfCols[Number(k.slice(k.indexOf(':') + 1))];
+    const near = lines.filter(
+      (m) => m.page === ls[0].page && m.x1 > col.left - 1 && m.x0 < col.right + 1.5,
+    );
+    const prose = near.filter((m) => m.body).sort((a, b) => b.y - a.y);
+    const rows = prose
+      .filter((l, i) => i === 0 || prose[i - 1].y - l.y > 0.3)
+      .map(({ y }) => {
+        const on = near
+          .filter((m) => Math.abs(m.y - y) <= 0.45 * bodySize)
+          .sort((a, b) => a.x0 - b.x0);
+        return {
+          y,
+          dx: on[0].x0 - col.left,
+          x1: Math.max(...on.map((m) => m.x1)),
+          // A line that opens in another font (a theorem's or a proof's head, a bold run-in
+          // heading, a list's bullet) is not a paragraph of prose.
+          prose: fontKey(on[0].items[0]) === bodyKey,
+        };
+      });
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const [before, row, after] = [rows[i - 1], rows[i], rows[i + 1]];
+      if (!row.prose || !joined(row, after) || after.dx > 1 || row.dx >= 30) continue;
+      if (before && joined(before, row) ? before.x1 < col.right - bodySize : row.dx > 3)
+        indents.push(Math.max(0, row.dx));
     }
   }
   const pdfLeading = mode(gaps, 0.05);

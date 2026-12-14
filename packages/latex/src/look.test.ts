@@ -254,11 +254,13 @@ describe('a long one-column paper', () => {
       rotate: 0,
       items: Array.from({ length: 40 }, (_, k) => {
         const short = k % 7 === 6;
+        // A paragraph starts after each short line, indented as TeX says (17 pt).
+        const indent = k % 7 === 0 ? 17 * BP : 0;
         return {
           str: 'a justified line of body text that is long enough to count',
-          x: 125.8,
+          x: 125.8 + indent,
           y: 700 - 13.6 * k,
-          w: short ? 136.25 : 358.66,
+          w: short ? 136.25 : 358.66 - indent,
           size: 10.91,
           font,
         };
@@ -686,6 +688,73 @@ describe('the traps', () => {
     expect(look.confidence).toBe('high');
   });
 
+  describe('the paragraph indent, read where paragraphs start', () => {
+    /**
+     * A page of a one-column class: paragraphs of five lines whose first is indented `indent`
+     * and whose last ends short, `parskip` apart; itemize lists (a bullet in a symbol font,
+     * items at \leftmargini 20 pt); and a display after which the paragraph goes on flush.
+     */
+    function flow(indent: number, parskip: number): LookPage {
+      const items: LookItem[] = [];
+      let y = 730;
+      const line = (x: number, right: number, str = TEXT, font = 'f') =>
+        items.push({ str, x, y, w: right - x, size: 10, font });
+      const para = () => {
+        for (let i = 0; i < 5; i++, y -= 12) line(72 + (i ? 0 : indent), i < 4 ? 540 : 300);
+        y -= parskip;
+      };
+      const list = () => {
+        for (let k = 0; k < 3; k++) {
+          line(85, 90, '•', 's');
+          line(92, 540);
+          y -= 12;
+          line(92, 400);
+          y -= 12 + parskip;
+        }
+      };
+      const display = () => {
+        y -= 10;
+        line(250, 360, 'x + y = z', 'm');
+        y -= 22;
+      };
+      for (const block of [para, list, para, para, list, para, display, para]) block();
+      // The paragraph after the display goes on: its first line is flush.
+      Object.assign(items.at(-5)!, { x: 72, w: 468 });
+      return { width: 612, height: 792, rotate: 0, items };
+    }
+
+    test('a class with no indent and a parskip (ICML): 0, and TeX agrees', () => {
+      // icml2027.sty: \parindent 0pt, \parskip 6pt. The list's items, at 20 pt, outnumber the
+      // paragraphs; voted among the indented lines, they made the indent 20 pt and the look
+      // "new to PaperWeave".
+      const look = learnLook({
+        pages: [flow(0, 6), flow(0, 6)],
+        fonts: FONTS,
+        prelude: prelude(72, 468, { parindent: 0, parskip: glue(6 / BP) }),
+      });
+      // Three paragraphs a page start after a short line; the page's first line and the one
+      // after the display could go on a paragraph, so they do not count.
+      expect(look.parIndent).toEqual({ value: 0, agree: 1, n: 6 });
+      expect(look.from.parIndent).toBe('both');
+      expect(look.reasons).not.toContain('prelude-disagrees');
+      expect(look.confidence).toBe('high');
+    });
+
+    test('an indented class (article): its indent, from the PDF alone too', () => {
+      const pages = [flow(15, 0), flow(15, 0)];
+      const look = learnLook({
+        pages,
+        fonts: FONTS,
+        prelude: prelude(72, 468, { parindent: 15 / BP }),
+      });
+      expect(look.parIndent.value).toBe(15);
+      expect(look.from.parIndent).toBe('both');
+      expect(look.reasons).not.toContain('prelude-disagrees');
+      expect(look.confidence).toBe('high');
+      expect(learnLook({ pages, fonts: FONTS }).parIndent).toEqual({ value: 15, agree: 1, n: 8 });
+    });
+  });
+
   test('the same input gives the same look, byte for byte', () => {
     const a = learnLook(input('ieee-multifile'));
     const b = learnLook(input('ieee-multifile'));
@@ -736,6 +805,8 @@ describe("the look's version", () => {
     6: 'f5c1659b61e7f779053aff5e18ac240c3e158c64cca2a2ea00df1cdaa9ec2469',
     // The font a caption's head is printed in (`captionHead`): ICML's italic "Figure 1.".
     7: 'c1f7d508b637575b3383dc02241912b8731bfd5589347a0dbed0a2d8b69e0873',
+    // The paragraph indent, read where paragraphs start (a class with no indent votes 0).
+    8: '4d9ec800c468a9c7f7275ddb165d0e3b16aed51567b8b541d1cb7d34cada9f7f',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {

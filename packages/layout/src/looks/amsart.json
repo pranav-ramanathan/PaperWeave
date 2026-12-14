@@ -21,7 +21,7 @@
     "bottomFromLastBaseline": 144.02
   },
   "textBlock": { "width": 358.66, "firstToLastBaseline": 571.86, "linesPerColumn": 48 },
-  "parIndent": { "value": 11.96, "agree": 1, "n": 27 },
+  "parIndent": { "value": 11.96, "agree": 0.93, "n": 28 },
   "folio": { "x": 129, "y": 739.8, "n": 4 },
   "headings": {
     "section": {
@@ -69,7 +69,7 @@
     { "name": "CMTI8", "type": "Type1", "chars": 13, "sizes": [7.97] }
   ],
   "ms": 0,
-  "v": 7,
+  "v": 8,
   "confidence": "high",
   "reasons": [],
   "usable": true,

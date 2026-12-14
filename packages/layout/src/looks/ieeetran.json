@@ -24,7 +24,7 @@
     "bottomFromLastBaseline": 75.56
   },
   "textBlock": { "width": 514.07, "firstToLastBaseline": 657.53, "linesPerColumn": 56 },
-  "parIndent": { "value": 9.96, "agree": 1, "n": 29 },
+  "parIndent": { "value": 9.96, "agree": 1, "n": 27 },
   "folio": null,
   "headings": {
     "section": {
@@ -74,7 +74,7 @@
     { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 7,
+  "v": 8,
   "confidence": "high",
   "reasons": [],
   "usable": true,
