@@ -18,3 +18,5 @@ export const PAUSE_MS = 10_000;
 export const TRY_AGAIN = 'try-again';
 /** Its word for closing a connection whose sign-in has ended. */
 export const SIGNED_OUT = 'signed-out';
+/** Its word for closing a connection that sent an edit its person's role cannot make. Final. */
+export const READ_ONLY = 'read-only';

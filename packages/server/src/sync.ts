@@ -43,7 +43,8 @@ const sign = (secret: string, body: string) =>
 /**
  * A short-lived proof of who is connecting and to which file, handed to the sync server instead
  * of a cookie. It opens nothing else: taken from one file's page, it is no use on another. It
- * names the sign-in it was given under, so that the connection can be closed when that ends.
+ * names the sign-in it was given under, so that the connection can be closed when that ends, and
+ * the role it was given for, so that a role that cannot write is not let write.
  */
 export function syncTicket(
   secret: string,
@@ -51,6 +52,7 @@ export function syncTicket(
   fileId: string,
   seconds = 60,
   sessionId?: string,
+  role?: Role,
 ) {
   const body = Buffer.from(
     JSON.stringify({
@@ -58,20 +60,21 @@ export function syncTicket(
       f: fileId,
       e: Math.floor(Date.now() / 1000) + seconds,
       s: sessionId,
+      r: role,
     }),
   ).toString('base64url');
   return `${body}.${sign(secret, body)}`;
 }
 
 /**
- * The user a ticket was issued to and the sign-in it was issued under, or null if it is forged,
- * malformed, expired or for another file.
+ * The user a ticket was issued to, the sign-in it was issued under and the role it was issued
+ * for (null where it names none), or null if it is forged, malformed, expired or for another file.
  */
 export function verifyTicket(
   secret: string,
   ticket: unknown,
   fileId: string,
-): { userId: string; sessionId: string | null } | null {
+): { userId: string; sessionId: string | null; role: Role | null } | null {
   if (typeof ticket !== 'string') return null;
   const [body, mac] = ticket.split('.');
   if (!body || !mac) return null;
@@ -79,9 +82,13 @@ export function verifyTicket(
   const got = Buffer.from(mac);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   try {
-    const { u, f, e, s } = JSON.parse(Buffer.from(body, 'base64url').toString());
+    const { u, f, e, s, r } = JSON.parse(Buffer.from(body, 'base64url').toString());
     return typeof u === 'string' && f === fileId && typeof e === 'number' && e >= Date.now() / 1000
-      ? { userId: u, sessionId: typeof s === 'string' ? s : null }
+      ? {
+          userId: u,
+          sessionId: typeof s === 'string' ? s : null,
+          role: ROLES.includes(r) ? r : null,
+        }
       : null;
   } catch {
     return null;
