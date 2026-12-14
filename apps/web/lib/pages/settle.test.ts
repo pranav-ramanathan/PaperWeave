@@ -561,6 +561,40 @@ describe('pinnedLines', () => {
     }
   });
 
+  test('a block on the line ends the PDF proves around a hyphenated reference is on TeX’s lines', () => {
+    const label = { text: 'Algorithm 1', head: 'Algo-', tail: 'rithm 1' };
+    const ref = schema.nodes.ref.create({ src: '\\cref{alg:a}' });
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('Supplied with this package. '),
+      ref,
+      schema.text(' shows an example.'),
+    ]);
+    const { ctx } = pinnedPart(node, 1, 0);
+    ctx.pins.delete(node);
+    ctx.parts.inlineWidth.set('ref', () => measure(label.text, 'f'));
+    const offset = 'Supplied with this package. '.length;
+    ctx.parts.citationBlock.push((part) =>
+      part === node
+        ? {
+            ends: [{ to: offset, hyphen: false, citation: true as const }],
+            splits: new Map([[offset, label]]),
+          }
+        : undefined,
+    );
+    const off = pageShows(() => label.text);
+    try {
+      const shown = partOf(node, 1, { ...set, width: 400, justify: false }, ctx, null, null);
+      expect(shown.lines.map((line) => [line.to, line.citation?.head])).toEqual([
+        [offset, 'Algo-'],
+        [node.content.size, undefined],
+      ]);
+      expect(shown.lines[0].natural).toBe(measure('Supplied with this package. Algo-', 'f'));
+      expect(shown).toMatchObject({ pinned: false, cited: true });
+    } finally {
+      off();
+    }
+  });
+
   test('the view keeps a proven citation continuation and the unchanged lines on Enter', () => {
     const label = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
     const cite = schema.nodes.cite.create({ src: '\\cite{work}' });

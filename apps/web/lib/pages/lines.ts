@@ -103,6 +103,10 @@ export type Para = { text: string; runs: Run[] };
 /** What an inline atom is in `Para.text`: one place, as in the document. */
 export const ATOM = '￼';
 
+/** An atom whose print TeX may break across a line end: a citation or a reference (printed.ts). */
+export const splitsAcrossLines = (atom: PMNode | null | undefined): atom is PMNode =>
+  atom?.type.name === 'cite' || atom?.type.name === 'ref';
+
 /**
  * Where the word that goes on at `from` in a text block's text ends: at the first space, or the
  * first atom, from there on; else at the end of the text. A word is what spaces part, so its
@@ -1008,7 +1012,7 @@ export function lineDecorations(
                 if (
                   at === undefined ||
                   event.button !== 0 ||
-                  view.state.doc.nodeAt(at)?.type.name !== 'cite'
+                  !splitsAcrossLines(view.state.doc.nodeAt(at))
                 )
                   return;
                 event.preventDefault();
@@ -1019,7 +1023,7 @@ export function lineDecorations(
               first.ondblclick = (event) => {
                 const at = getPos();
                 const atom = at === undefined ? null : view.state.doc.nodeAt(at);
-                if (event.button !== 0 || at === undefined || atom?.type.name !== 'cite') return;
+                if (event.button !== 0 || at === undefined || !splitsAcrossLines(atom)) return;
                 view.someProp('handleDoubleClickOn', (handle) =>
                   handle(view, at, atom, at, event, true),
                 );
