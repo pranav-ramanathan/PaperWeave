@@ -1594,10 +1594,20 @@ export function createHard(env: HardEnv): Hards {
       if (!this.view.isDestroyed) env.resize();
     }
 
-    /** The box its picture is drawn in, on the screen; null where nothing is drawn. */
+    /**
+     * The box its picture is shown in, on the screen; null where nothing is. Only the part inside
+     * its block is shown (`.pg-hard-wrap` clips, but in the reading layout): a picture the PDF
+     * prints across pages is one page's box in the layout (`role`), and the rest of it, drawn on
+     * below, is under the text after it, which is what a press there is on.
+     */
     drawn(): DOMRect | null {
       if (!this.dom.isConnected) return null;
-      const r = this.drawing.el.getBoundingClientRect();
+      let r = this.drawing.el.getBoundingClientRect();
+      if (!this.dom.closest('.pg-root[data-reading]')) {
+        const w = this.dom.getBoundingClientRect();
+        const top = Math.max(r.top, w.top);
+        r = new DOMRect(r.left, top, r.width, Math.min(r.bottom, w.bottom) - top);
+      }
       return r.width > 0 && r.height > 0 ? r : null;
     }
 
