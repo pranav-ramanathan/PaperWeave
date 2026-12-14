@@ -694,7 +694,7 @@
     "doneTest": "A test reproducing a second tab that misses typed text for over 5 s (recover.spec:37) fails before and passes after; the log line stops.",
     "source": "followups.md 14:45 4 Dec (#434 follow-up: \"Investigate before G3\")",
     "notes": "check: may be resolved by #482's two server fixes; confirm on main first.",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "P36a",

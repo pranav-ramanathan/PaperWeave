@@ -65,7 +65,11 @@ test('edits made offline across a restore are held until their author decides', 
   await joinPaper(editor.page);
   await editor.page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(editor.page);
+  // Shut until it has the file: keys typed before then are not taken, "All edits saved." is
+  // true of nothing, and the other tab waits for text that was never typed.
+  await expect(source(editor.page)).toHaveAttribute('contenteditable', 'true');
   await typeAtStart(editor.page, '% regretted\n');
+  await expect(source(editor.page)).toContainText('% regretted');
   await expect(status(editor.page)).toHaveText('All edits saved.');
   await expect(source(watch)).toContainText('% regretted');
 
@@ -807,6 +811,7 @@ test('a restore made while the editor is connected is not taken for one made whi
   const told = countAnnouncements(editor.page);
   await editor.page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(editor.page);
+  await expect(source(editor.page)).toHaveAttribute('contenteditable', 'true');
   await typeAtStart(editor.page, '% regretted\n');
   await expect(status(editor.page)).toHaveText('All edits saved.');
 
@@ -843,6 +848,7 @@ test('a restore that leaves the open file alone is still known to its editor', a
   await owner.page.goto(paper);
   await owner.page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(owner.page);
+  await expect(source(owner.page)).toHaveAttribute('contenteditable', 'true');
   await typeAtStart(owner.page, '% regretted\n');
   await expect(status(owner.page)).toHaveText('All edits saved.');
   await restore();
@@ -904,6 +910,7 @@ test('a restore is not taken as seen because a ticket was fetched: edits typed b
   await editor.page.goto(paper);
   await editor.page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(editor.page);
+  await expect(source(editor.page)).toHaveAttribute('contenteditable', 'true');
   await typeAtStart(editor.page, '% regretted\n');
   await expect(status(editor.page)).toHaveText('All edits saved.');
 
@@ -1280,6 +1287,7 @@ test('coming back online to a paper that was restored meanwhile, the editor says
   ]);
   await editor.page.getByRole('link', { name: 'main.tex' }).click();
   await showSource(editor.page);
+  await expect(source(editor.page)).toHaveAttribute('contenteditable', 'true');
   await typeAtStart(editor.page, '% regretted\n');
   await expect(status(editor.page)).toHaveText('All edits saved.');
 
@@ -1332,6 +1340,7 @@ test('a file a co-author adds, renames or deletes shows in an open editor at onc
   const { page } = editor;
   await page.getByRole('link', { name: 'body.tex' }).first().click();
   await showSource(page);
+  await expect(source(page)).toHaveAttribute('contenteditable', 'true');
   await typeAtStart(page, '% before the rename\n');
   await expect(status(page)).toHaveText('All edits saved.');
   await expect(fileLinks(page)).toHaveText(['main.tex', 'body.tex']);
