@@ -693,9 +693,7 @@ function rectsOf(
   }
   // What is set in a box of no width, as an item's label is (\llap), sticks out of it: the
   // block's characters and kerns, on the line of the box with an area they are in. A kern's
-  // record is where it ends, so it runs back from there by its width. So does what TeX could not
-  // fit in its line (an overfull box): a character's record is where it ends, and is ink.
-  const ink = new Set<Box>();
+  // record is where it ends, so it runs back from there by its width.
   for (const i of mine) {
     const r = sync.records[i];
     if (r.kind !== 'x' && r.kind !== 'k') continue;
@@ -706,9 +704,7 @@ function rectsOf(
     const l = boxes[line];
     const [x0, x1] =
       r.kind === 'k' ? [Math.min(r.x, r.x - r.w), Math.max(r.x, r.x - r.w)] : [r.x, r.x];
-    const point = { ...l, x: x0, w: x1 - x0 };
-    if (r.kind === 'x') ink.add(point);
-    keep(point, root);
+    keep({ ...l, x: x0, w: x1 - x0 }, root);
   }
   const out: Rect[] = [];
   for (const [page, list] of [...byPage].sort((a, b) => a[0] - b[0])) {
@@ -749,14 +745,9 @@ function rectsOf(
       c < 0 ? whole : (cols[c] ?? whole),
       c < 0 ? 'text' : 'column',
     ]);
-    for (const [group, span, fit] of groups) {
-      // How far right of its span the block's characters may reach: to the next column, or past
-      // the last into a margin as wide as the left one, to the page's edge.
-      const next = cols.find((col) => col.left >= span.right - 1);
-      const edge = next ? next.left : span.right + Math.max(0, cols[0]?.left ?? 0);
+    for (const [group, span, fit] of groups)
       for (const piece of pieces(group, span, others(page)))
-        out.push(rect(page, piece, span, pages, fit, ink, edge));
-    }
+        out.push(rect(page, piece, span, pages, fit));
   }
   return out.filter((r) => r.w > 0 && r.h > 0);
 }
@@ -792,19 +783,9 @@ function pieces(group: Box[], span: Span, others: Box[]): Box[][] {
 /**
  * The union of the boxes, cut to the span and to the part of the page between head and foot. A
  * vertical box may add a rule or a skip to what is set in it, but not more than SLACK: a column
- * that holds nothing but the block (a page of floats) is as large as the page, and white. The
- * block's characters are ink where they are: a line TeX could not fit (an overfull box) prints
- * past the span, and its rectangle goes as far, up to `edge`.
+ * that holds nothing but the block (a page of floats) is as large as the page, and white.
  */
-function rect(
-  page: number,
-  list: Box[],
-  span: Span,
-  pages: Pages,
-  fit: Rect['fit'],
-  ink: Set<Box>,
-  edge: number,
-): Rect {
+function rect(page: number, list: Box[], span: Span, pages: Pages, fit: Rect['fit']): Rect {
   let x0 = Math.max(span.left, Math.min(...list.map((b) => b.x)));
   let x1 = Math.min(span.right, Math.max(...list.map((b) => b.x + b.w)));
   let y0 = Math.max(pages.head, Math.min(...list.map((b) => b.y - b.h)));
@@ -816,7 +797,6 @@ function rect(
     y0 = Math.max(y0, Math.min(...set.map((b) => b.y - b.h)) - SLACK);
     y1 = Math.min(y1, Math.max(...set.map((b) => b.y + b.d)) + SLACK);
   }
-  for (const b of list) if (ink.has(b)) x1 = Math.max(x1, Math.min(b.x, edge));
   return {
     page,
     x: round(x0),

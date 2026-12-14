@@ -283,31 +283,6 @@ describe('two columns', () => {
     expect(r.y + r.h).toBeCloseTo(115.35, 1);
   });
 
-  test('a line TeX could not fit prints past the column, and so does its rectangle', () => {
-    // The ICML kit's verbatim `dvips … paper.dvi`: an overfull line, its box the column's
-    // width, its last character ending 14 pt into the right margin. Its rectangle was cut at the
-    // column and showed `paper.d`.
-    const src = [
-      '\\begin{verbatim}',
-      'dvips -Ppdf -tletter -G0 -o paper.ps paper.dvi',
-      'ps2pdf paper.ps',
-      '\\end{verbatim}',
-      '',
-      'After.',
-    ].join('\n');
-    const page = cols(
-      [filler(6, 110, 3, 72, 220)],
-      [
-        filler(6, 110, 3, 316, 220),
-        H(4, 316, 300, 220, 6, 2, X(4, 340, 300), X(4, 500, 300), X(4, 550, 300)),
-        H(4, 316, 310, 220, 6, 2, X(4, 340, 310), X(4, 380, 310)),
-      ],
-    );
-    const [r, ...more] = rects(src, [page]);
-    expect(more).toEqual([]);
-    expect(r).toMatchObject({ env: 'verbatim', page: 1, x: 316, y: 294, w: 234, fit: 'column' });
-  });
-
   test('a listing that goes on in the next column has a rectangle in each', () => {
     const src = [
       '\\begin{lstlisting}',
