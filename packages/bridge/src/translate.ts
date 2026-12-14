@@ -670,7 +670,11 @@ function headingJoin(m: Model, before: PMNode, a: number, b: number): Translatio
   if (post?.k !== 'post') return null;
   const src = m.parsed.src;
   if (!/^\s*$/.test(src.slice(x.base + x.text.length, y.base))) return null;
-  if (y.pieces.some((p) => p.k === 'pre' || p.k === 'post' || p.note || p.type === 'raw'))
+  if (
+    y.pieces.some(
+      (p) => p.k === 'pre' || p.k === 'post' || p.note || p.type === 'raw' || p.type === 'def',
+    )
+  )
     return null;
   const close = x.base + post.s;
   const lead = guard(src.slice(0, close), src[y.base] ?? '');

@@ -1450,6 +1450,8 @@ describe('Backspace at the start of a paragraph after a heading', () => {
     '\\section{Head}\n\nBody\\footnote{A note.} text.\n',
     // The closing brace would be in the comment.
     '\\section{Head}\n\nBody text. % a comment\n',
+    // A macro definition is never moved into a title.
+    '\\section{Head}\n\nBody \\newcommand{\\x}{1} y.\n',
   ])('is refused where the title cannot hold the paragraph: %j', (src) => {
     const { r, joined } = backspace(src);
     expect(joined).toBe(false);
