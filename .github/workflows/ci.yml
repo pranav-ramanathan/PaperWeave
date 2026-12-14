@@ -25,26 +25,56 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - if: steps.changes.outputs.check != 'format'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
+      - if: steps.changes.outputs.check != 'format'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.check != 'format'
+        run: pnpm lint
+      # Words only (.github/test-areas.yml, `check: format`): eslint reads none of them, and
+      # prettier judges each file by itself, so the changed files are the whole of it. The
+      # lockfile's prettier alone, on the runner's own Node: setting up Node 22 and the install
+      # are 8 of this job's 18 seconds (test_test_areas.py holds .prettierrc to no plugins).
+      - if: steps.changes.outputs.check == 'format'
+        env:
+          BASE: ${{ steps.changes.outputs.base }}
+        run: |
+          set -o pipefail
+          version=$(sed -n 's/^  prettier@\([0-9][0-9.]*\):$/\1/p' pnpm-lock.yaml | head -1)
+          test -n "$version"
+          git diff --name-only --diff-filter=d -z "$(git merge-base "$BASE" HEAD)" HEAD |
+            xargs -0 -r pnpm dlx "prettier@$version" --check --ignore-unknown
 
   check-types:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # What this run tests (.github/actions/changes).
+      - id: changes
+        uses: ./.github/actions/changes
+      # Words only: tsc reads none of them.
+      - if: steps.changes.outputs.check == 'format'
+        run: |
+          echo "skipped: no relevant changes (words only)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: steps.changes.outputs.check != 'format'
+        uses: pnpm/action-setup@v4
+      - if: steps.changes.outputs.check != 'format'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
+      - if: steps.changes.outputs.check != 'format'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changes.outputs.check != 'format'
+        run: pnpm typecheck
 
   # One selector gives every shard the same test set, including when selection falls back to full.
   check-select:
@@ -53,6 +83,7 @@ jobs:
     outputs:
       full: ${{ steps.changes.outputs.full }}
       base: ${{ steps.changes.outputs.base }}
+      check: ${{ steps.changes.outputs.check }}
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -72,22 +103,30 @@ jobs:
     env:
       CHECK_BASE: ${{ needs.check-select.outputs.base }}
     steps:
-      - uses: actions/checkout@v4
-      - if: needs.check-select.outputs.full != 'true'
+      # Words only (.github/test-areas.yml, `check: format`): no unit test reads them.
+      - if: needs.check-select.outputs.check == 'format'
+        run: |
+          echo "skipped: no relevant changes (words only)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: needs.check-select.outputs.check != 'format'
+        uses: actions/checkout@v4
+      - if: needs.check-select.outputs.check != 'format' && needs.check-select.outputs.full != 'true'
         run: |
           test -n "$CHECK_BASE"
           git fetch --no-tags --depth=50 origin "$CHECK_BASE" "+$GITHUB_SHA" || echo "Initial fetch failed"
           git merge-base "$CHECK_BASE" HEAD >/dev/null 2>&1 || git fetch --no-tags --unshallow origin
           git merge-base "$CHECK_BASE" HEAD >/dev/null
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - if: needs.check-select.outputs.check != 'format'
+        uses: pnpm/action-setup@v4
+      - if: needs.check-select.outputs.check != 'format'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - if: needs.check-select.outputs.full == 'true'
+      - if: needs.check-select.outputs.check != 'format'
+        run: pnpm install --frozen-lockfile
+      - if: needs.check-select.outputs.check != 'format' && needs.check-select.outputs.full == 'true'
         run: pnpm test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-      - if: needs.check-select.outputs.full != 'true'
+      - if: needs.check-select.outputs.check != 'format' && needs.check-select.outputs.full != 'true'
         run: pnpm exec vitest run --passWithNoTests --changed "$CHECK_BASE" --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # Keep the required check green only when every part succeeded.

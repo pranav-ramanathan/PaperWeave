@@ -6,10 +6,22 @@
 # Pushes to main, the nightly run, and a PR with the label `ci:full` always run everything.
 #
 # Each rule may say:
-#   e2e:     `all`, `none`, or a list of spec groups (below) that the browser shards run.
-#   sandbox: `all`, `none`, or a list of sandbox areas (below).
-# Unit tests are not mapped here: on a PR they are `vitest --changed` against the base, which
-# follows the import graph.
+#   e2e:     `all`, `none`, a list of spec groups (below) that the browser shards run, or `self`:
+#            the changed spec itself.
+#   sandbox: `all`, `none`, a list of sandbox areas (below), or `self`: the changed test itself.
+#   check:   `format` when lint, types and unit tests read nothing of the file, so that prettier
+#            on the changed files is the whole of the `check` job. Only for words and pictures
+#            (the selector's WORDS): a script under such a rule still gets all three.
+# Unit tests are otherwise not mapped here: on a PR they are `vitest --changed` against the base,
+# which follows the import graph.
+#
+# Why running less is still running every test the change can break:
+#   - A test file is a leaf: nothing imports a *.test.ts or *.spec.ts, so a change to one can
+#     only change what that file does. (Tests do not share state: they run in any order and
+#     side by side, and every one makes its own people and papers.)
+#   - Words: no code or test reads docs/, .claude/, .agents/ or the root's *.md, but for the
+#     docs named in the first rule below.
+# test_test_areas.py (class Sound) reads the repository and fails when either stops being true.
 
 groups:
   pages:
@@ -26,8 +38,34 @@ sandbox:
   web: apps/web/
 
 rules:
-  # Words for people only.
-  - paths: ['docs/**', '**/*.md', 'research/**', 'LICENSE']
+  # Read by tests from disk, whatever the file's kind: the fixtures by everything, and the
+  # research papers by unit tests and by the worker's sandbox tests (linemap, pagesjobs, prelude).
+  - paths: ['fixtures/**']
+    e2e: all
+    sandbox: all
+  - paths: ['research/**']
+    e2e: none
+    sandbox: all
+  # The docs a unit test reads or writes (settings.test.ts, matrix.test.ts, and the benchmarks
+  # and the fidelity report, which their tests write), and the two that code names in a string:
+  # the unit tests run.
+  - paths:
+      - 'docs/pdf-edit-spike.md'
+      - 'docs/pdf-edit-spike2.md'
+      - 'docs/settings.md'
+      - 'docs/import-matrix.md'
+      - 'docs/benchmarks.md'
+      - 'docs/grammar-benchmark.md'
+      - 'docs/pages-fidelity.md'
+    e2e: none
+    sandbox: none
+  # Words for people and for agents only: nothing but prettier reads them.
+  - paths: ['docs/**', '.claude/**', '.agents/**', '*.md', 'LICENSE']
+    e2e: none
+    sandbox: none
+    check: format
+  # Other words, beside code: lint, types and unit tests still run.
+  - paths: ['**/*.md']
     e2e: none
     sandbox: none
   # The CI's own settings: what can break how the tests run, so a pull request that changes them
@@ -36,6 +74,14 @@ rules:
       ['.github/workflows/**', '.github/actions/**', '.github/test-areas.yml', '.github/scripts/**']
     e2e: all
     sandbox: all
+  # A test file is a leaf (see the top): a sandbox test runs itself, and a unit test is run by
+  # `vitest --changed`. Before every rule that would run more for the folder it is in.
+  - paths: ['**/*.sandbox.test.ts']
+    e2e: none
+    sandbox: self
+  - paths: ['**/*.test.ts', '**/*.test.tsx']
+    e2e: none
+    sandbox: none
   # The core: what every editing session runs through, where a change has broken specs far from
   # the files it touched (#419 changed the Pages view and FileEditor; recover.spec.ts then failed
   # on main). Everything. This rule names only the core files a later rule would have run less
@@ -103,5 +149,11 @@ rules:
   - paths: ['infra/tex/**']
     e2e: all
     sandbox: [workers]
+  # A browser spec that is not one of Pages': itself. (The selector answers everything for a spec
+  # with a step of its own in ci.yml, pdf-edit, mail-down and the VERSIONS=0 three, and for one
+  # with @a11y tests, which the dark job runs: those steps only run when everything does.)
+  - paths: ['tests/e2e/**/*.spec.ts']
+    e2e: self
+    sandbox: none
   # Anything else (the playwright config, the test helpers, package.json and the lockfile, the
-  # rest of infra, a spec file): no rule, so everything.
+  # rest of infra): no rule, so everything.

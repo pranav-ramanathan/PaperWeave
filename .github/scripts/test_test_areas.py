@@ -4,6 +4,7 @@
 """
 import importlib.util
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -27,8 +28,7 @@ def picks(*files):
 
 class Decide(unittest.TestCase):
     def test_docs_only_runs_no_browser_or_sandbox_tests(self):
-        e2e, sandbox, _ = picks('docs/status.md', 'README.md')
-        self.assertEqual((e2e, sandbox), ('none', 'none'))
+        self.assertEqual(picks('docs/status.md', 'README.md')[:2], ('none', 'none'))
 
     def test_a_change_to_the_ci_runs_everything(self):
         for f in ('.github/workflows/ci.yml', '.github/actions/changes/action.yml',
@@ -36,7 +36,7 @@ class Decide(unittest.TestCase):
             self.assertEqual(picks(f)[:2], ('all', 'all'), f)
 
     def test_pages_only_runs_the_pages_specs(self):
-        e2e, sandbox, _ = picks('apps/web/lib/pages/far.ts', 'apps/web/app/next/pages.css')
+        e2e, sandbox = picks('apps/web/lib/pages/far.ts', 'apps/web/app/next/pages.css')[:2]
         self.assertEqual(sandbox, 'none')
         specs = e2e.split()
         self.assertIn('tests/e2e/pages.perf.spec.ts', specs)
@@ -75,7 +75,146 @@ class Decide(unittest.TestCase):
         )
 
     def test_a_file_no_rule_names_runs_everything(self):
-        self.assertEqual(picks('playwright.config.ts')[:2], ('all', 'all'))
+        for f in ('playwright.config.ts', 'package.json', 'pnpm-lock.yaml', 'tests/e2e/helpers.ts',
+                  'vitest.config.ts', 'infra/compose.yaml', '.prettierrc'):
+            self.assertEqual(picks(f)[:2] + picks(f)[3:], ('all', 'all', 'all'), f)
+
+    def test_words_only_need_prettier_on_themselves(self):
+        # e2e, sandbox, check: nothing but the format of the changed files.
+        for files in (
+            ['docs/pages/handoff/FEEL-ROUND.md', 'docs/pages/handoff/TEST-LEDGER.md'],
+            ['AGENTS.md', 'README.md', 'LICENSE'],
+            ['.claude/skills/ponytail/SKILL.md', '.agents/skills/be-delusional/SKILL.md'],
+            ['docs/pages/tasks/tasks-remaining.json', 'docs/pages/probe/shot.png'],
+            [],
+        ):
+            e2e, sandbox, _, check = picks(*files)
+            self.assertEqual((e2e, sandbox, check), ('none', 'none', 'format'), files)
+
+    def test_words_beside_code_and_scripts_among_words_keep_lint_types_and_units(self):
+        for f in (
+            'apps/web/README.md',  # beside code
+            'docs/pages/probe/run.mjs',  # eslint reads it
+            '.claude/skills/ui-ux-pro-max/scripts/search.py',
+            'docs/package.json',  # settings for the files beside it
+            'docs/.prettierrc',
+            'docs/settings.md',  # settings.test.ts reads it
+            'docs/import-matrix.md',
+        ):
+            self.assertEqual(picks(f)[:2] + picks(f)[3:], ('none', 'none', 'all'), f)
+        self.assertEqual(picks('docs/status.md', 'apps/web/lib/visual.test.ts')[3], 'all')
+
+    def test_what_tests_read_from_disk_is_not_words(self):
+        self.assertEqual(picks('fixtures/import/paper/README.md')[:2], ('all', 'all'))
+        e2e, sandbox, _, check = picks('research/pdf-edit/corpus2/x/notes.md')
+        self.assertEqual((e2e, sandbox, check), ('none', 'all', 'all'))
+
+    def test_a_unit_test_runs_no_browser_or_sandbox_tests(self):
+        for f in ('packages/layout/src/settled.test.ts', 'apps/web/lib/pages/erase.test.ts',
+                  'apps/web/components/file-sidebar.test.ts', 'apps/sync/src/words.test.ts'):
+            self.assertEqual(picks(f)[:2] + picks(f)[3:], ('none', 'none', 'all'), f)
+        # With what it tests, what that needs.
+        self.assertEqual(
+            picks('packages/layout/src/settled.test.ts', 'packages/layout/src/settled.ts')[:2],
+            ('all', 'all'),
+        )
+
+    def test_a_sandbox_test_runs_itself(self):
+        f = 'apps/workers/src/compile.sandbox.test.ts'
+        self.assertEqual(picks(f)[:2], ('none', f))
+        self.assertEqual(picks(f, 'apps/workers/src/compile.ts')[:2], ('all', 'all'))
+        # Beside an area's tests: both.
+        both = picks('packages/server/src/files.sandbox.test.ts', 'apps/web/app/page.tsx')[1].split()
+        self.assertIn('packages/server/src/files.sandbox.test.ts', both)
+        self.assertIn('apps/web/app/fonts/tex/[hash]/csp.sandbox.test.ts', both)
+        self.assertEqual(picks('apps/workers/src/gone.sandbox.test.ts')[:2], ('none', 'none'))
+
+    def test_a_spec_runs_itself(self):
+        f = 'tests/e2e/recover.spec.ts'
+        self.assertEqual(picks(f, 'docs/pages/HANDOFF.md')[:2], (f, 'none'))
+        self.assertEqual(picks(f, 'tests/e2e/helpers.ts')[:2], ('all', 'all'))
+        both = picks(f, 'apps/web/lib/pages/far.ts')[0].split()
+        self.assertIn(f, both)
+        self.assertIn('tests/e2e/pages.spec.ts', both)
+
+    def test_a_spec_with_a_run_of_its_own_runs_everything(self):
+        # pdf-edit, mail-down and the VERSIONS=0 steps, and the dark job (@a11y), run only then.
+        for f in ('tests/e2e/pdf-edit.spec.ts', 'tests/e2e/mail-down.spec.ts',
+                  'tests/e2e/versions.spec.ts', 'tests/e2e/merge.spec.ts',
+                  'tests/e2e/history-versions.spec.ts'):
+            self.assertEqual(picks(f)[0], 'all', f)
+        self.assertEqual(picks('tests/e2e/a11y.spec.ts')[0], 'all')
+
+    def test_a_pages_spec_runs_the_pages_specs(self):
+        specs = picks('tests/e2e/pages-crops.spec.ts')[0].split()
+        self.assertGreater(len(specs), 10)
+        self.assertIn('tests/e2e/pages.perf.spec.ts', specs)
+
+
+class Sound(unittest.TestCase):
+    """What the map takes for granted when it runs less (test-areas.yml, at the top), read from
+    the repository: a change that makes one false fails here, in check-select."""
+
+    CODE = ('.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs')
+    # What the checks build and run. (scripts/ too: vitest runs its *.test.ts.)
+    TOPS = ('apps/', 'packages/', 'scripts/', 'tests/')
+
+    @classmethod
+    def setUpClass(cls):
+        tracked = subprocess.run(
+            ['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout.split('\0')
+        cls.tracked = {f for f in tracked if f}
+        cls.code = {}
+        for f in cls.tracked:
+            if f.endswith(cls.CODE) and (f.startswith(cls.TOPS) or '/' not in f):
+                try:
+                    with open(os.path.join(ROOT, f), encoding='utf8') as fh:
+                        lines = fh.read().splitlines()
+                except FileNotFoundError:  # deleted in the work tree
+                    continue
+                # Not the lines that are only a comment.
+                cls.code[f] = [l for l in lines if not l.lstrip().startswith(('//', '*', '/*'))]
+        with open(MAP) as fh:
+            cls.spec = areas.yaml.safe_load(fh)
+
+    def test_it_reads_the_code(self):
+        self.assertGreater(len(self.code), 300)
+
+    def test_nothing_imports_a_test_file(self):
+        # So a changed test or spec can change only what it does itself.
+        imp = re.compile(r"""(?:from|import|require\()\s*\(?\s*['"][^'"]*\.(?:test|spec)(?:\.tsx?|\.js)?['"]""")
+        hits = [f'{f}: {l.strip()}' for f, ls in self.code.items() for l in ls if imp.search(l)]
+        self.assertEqual(hits, [])
+
+    def test_code_reads_only_the_docs_the_map_names(self):
+        named = next(r for r in self.spec['rules'] if 'docs/settings.md' in r['paths'])
+        self.assertNotIn('check', named)
+        read = [areas.glob_re(p) for p in named['paths']]
+        path = re.compile(r'docs/[\w./@-]*[\w-]')
+        folder = re.compile(r"""(?:join|resolve|readdir\w*|readFile\w*|glob\w*)\([^)]*['"]docs['"]""")
+        hits = []
+        for f, ls in self.code.items():
+            if f == 'vitest.config.ts':  # forceRerunTriggers names the folder, and reads nothing
+                continue
+            for l in ls:
+                hits += [f'{f}: {m}' for m in path.findall(l)
+                         if m in self.tracked and not any(r.match(m) for r in read)]
+                hits += [f'{f}: {l.strip()}' for _ in folder.findall(l)]
+        self.assertEqual(hits, [])
+
+    def test_code_reads_nothing_of_the_agents_folders_or_the_root_words(self):
+        word = re.compile(r"""\.claude/|\.agents/|['"`/](?:AGENTS\.md|CLAUDE\.md|LICENSE)['"`]|['"`](?:\.\./)*README\.md['"`]""")
+        hits = [f'{f}: {l.strip()}' for f, ls in self.code.items() for l in ls if word.search(l)]
+        self.assertEqual(hits, [])
+
+    def test_prettier_needs_nothing_but_itself(self):
+        # check-lint runs the lockfile's prettier alone on a words-only pull request.
+        with open(os.path.join(ROOT, '.prettierrc')) as fh:
+            self.assertNotIn('plugins', fh.read())
+
+    def test_words_are_no_kind_of_file_that_lint_or_types_read(self):
+        self.assertFalse(areas.WORDS & {*self.CODE, '.css', '.yml', '.yaml'})
 
 
 def plan(*files):
@@ -126,8 +265,8 @@ class Fallback(unittest.TestCase):
 
     def test_a_base_git_does_not_have_runs_everything(self):
         out = self.answer('0' * 40)
-        self.assertEqual(out[:3], ['full=true', 'e2e=all', 'sandbox=all'])
-        self.assertIn('could not tell what changed, so everything', out[4])
+        self.assertEqual(out[:4], ['full=true', 'e2e=all', 'sandbox=all', 'check=all'])
+        self.assertIn('could not tell what changed, so everything', out[5])
 
     def test_no_merge_base_runs_everything(self):
         # A shallow clone of one commit: its parent, the base, is not there.
@@ -148,7 +287,7 @@ class Fallback(unittest.TestCase):
 
     def test_a_good_base_gives_an_answer(self):
         out = self.answer('HEAD')
-        self.assertEqual(out[:3], ['full=false', 'e2e=none', 'sandbox=none'])
+        self.assertEqual(out[:4], ['full=false', 'e2e=none', 'sandbox=none', 'check=format'])
 
     def repeat(self, base, map_path=MAP):
         old = os.getcwd()
