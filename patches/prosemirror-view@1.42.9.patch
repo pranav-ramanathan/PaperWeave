@@ -1,0 +1,98 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 3182a2c995b6ee655dfff2dd77446d37c6c0b396..fb1f7a0e36328c4ea1a5a68057a1821dedacb22c 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -3881,7 +3881,7 @@ var Decoration = function () {
+     key: "eq",
+     value: function eq(other) {
+       var offset = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : 0;
+-      return this.type.eq(other.type) && this.from + offset == other.from && this.to + offset == other.to;
++      return this.from + offset == other.from && this.to + offset == other.to && this.type.eq(other.type);
+     }
+   }, {
+     key: "map",
+@@ -3928,6 +3928,7 @@ var DecorationSet = function () {
+     _classCallCheck(this, DecorationSet);
+     this.local = local.length ? local : none;
+     this.children = children.length ? children : none;
++    this.inlineLocal = null;
+   }
+   _createClass(DecorationSet, [{
+     key: "find",
+@@ -4043,14 +4044,18 @@ var DecorationSet = function () {
+     value: function forChild(offset, node) {
+       if (this == empty) return this;
+       if (node.isLeaf) return DecorationSet.empty;
+-      var child, local;
+-      for (var i = 0; i < this.children.length; i += 3) if (this.children[i] >= offset) {
+-        if (this.children[i] == offset) child = this.children[i + 2];
+-        break;
++      var child, local, children = this.children;
++      var lo = 0,
++        hi = children.length / 3;
++      while (lo < hi) {
++        var mid = lo + hi >> 1;
++        if (children[mid * 3] < offset) lo = mid + 1;else hi = mid;
+       }
++      if (lo * 3 < children.length && children[lo * 3] == offset) child = children[lo * 3 + 2];
++      if (this.inlineLocal == null) this.inlineLocal = this.local.some(InlineType.is);
+       var start = offset + 1,
+         end = start + node.content.size;
+-      for (var _i9 = 0; _i9 < this.local.length; _i9++) {
++      if (this.inlineLocal) for (var _i9 = 0; _i9 < this.local.length; _i9++) {
+         var dec = this.local[_i9];
+         if (dec.from < end && dec.to > start && dec.type instanceof InlineType) {
+           var from = Math.max(start, dec.from) - start,
+diff --git a/dist/index.js b/dist/index.js
+index e7afadb77457943de14e5108aaee7c60f0c590d2..926cba7d32ffd1ad82353e027bb58a36979fad00 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -4130,7 +4130,7 @@ class Decoration {
+     @internal
+     */
+     eq(other, offset = 0) {
+-        return this.type.eq(other.type) && this.from + offset == other.from && this.to + offset == other.to;
++        return this.from + offset == other.from && this.to + offset == other.to && this.type.eq(other.type);
+     }
+     /**
+     @internal
+@@ -4192,6 +4192,8 @@ class DecorationSet {
+     constructor(local, children) {
+         this.local = local.length ? local : none;
+         this.children = children.length ? children : none;
++        // Whether `local` holds an inline decoration: filled in by forChild, sets are immutable.
++        this.inlineLocal = null;
+     }
+     /**
+     Create a set of decorations, using the structure of the given
+@@ -4347,15 +4349,22 @@ class DecorationSet {
+             return this;
+         if (node.isLeaf)
+             return DecorationSet.empty;
+-        let child, local;
+-        for (let i = 0; i < this.children.length; i += 3)
+-            if (this.children[i] >= offset) {
+-                if (this.children[i] == offset)
+-                    child = this.children[i + 2];
+-                break;
+-            }
++        let child, local, children = this.children;
++        // `children` is sorted by start: find the first at or after `offset`.
++        let lo = 0, hi = children.length / 3;
++        while (lo < hi) {
++            let mid = (lo + hi) >> 1;
++            if (children[mid * 3] < offset)
++                lo = mid + 1;
++            else
++                hi = mid;
++        }
++        if (lo * 3 < children.length && children[lo * 3] == offset)
++            child = children[lo * 3 + 2];
++        if (this.inlineLocal == null)
++            this.inlineLocal = this.local.some(InlineType.is);
+         let start = offset + 1, end = start + node.content.size;
+-        for (let i = 0; i < this.local.length; i++) {
++        if (this.inlineLocal) for (let i = 0; i < this.local.length; i++) {
+             let dec = this.local[i];
+             if (dec.from < end && dec.to > start && (dec.type instanceof InlineType)) {
+                 let from = Math.max(start, dec.from) - start, to = Math.min(end, dec.to) - start;
