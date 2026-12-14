@@ -504,8 +504,20 @@ export class Bridge {
     for (const k of this.lastGood.keys()) if (k >= frozen) this.lastGood.delete(k);
 
     const tr = state.tr;
+    // One block whose only change is its attributes (the item Enter opens at the end of an item
+    // comes with the schema's defaults) keeps its content, and the caret in it: replacing the
+    // whole block would put the caret after it, in the item that follows.
+    const was1 = state.doc.nodeAt(d.a);
+    const now1 = next.nodeAt(d.a);
+    const markup =
+      was1?.isBlock &&
+      now1 &&
+      d.endA === d.a + was1.nodeSize &&
+      d.endB === d.a + now1.nodeSize &&
+      was1.type.create(now1.attrs, was1.content, was1.marks).eq(now1);
     try {
-      tr.step(new ReplaceStep(d.a, d.endA, next.slice(d.a, d.endB)));
+      if (markup) tr.setNodeMarkup(d.a, undefined, now1.attrs);
+      else tr.step(new ReplaceStep(d.a, d.endA, next.slice(d.a, d.endB)));
     } catch {
       tr.replaceWith(0, state.doc.content.size, next.content);
     }

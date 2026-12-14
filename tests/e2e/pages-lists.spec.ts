@@ -107,3 +107,36 @@ test('Tab nests a list item and Shift+Tab takes it out, saving only those lines'
   await expect(page.locator(GALLEY)).toBeFocused();
   expect(await exported(page)).toBe(MAIN);
 });
+
+test('Enter at the end of an item puts the caret in the new item, and typing fills it', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-lists-enter');
+  await signInWithPaper(page, email, `Pages list Enter ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  await expect(page.locator(GALLEY)).toContainText('Plover');
+  await atRest(page);
+  const items = page.locator(`${GALLEY} li`);
+  await expect(items).toHaveCount(3);
+
+  // The new item takes what is typed; the item after it is untouched.
+  await clickAfter(page, 'Kestrel');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Qw7');
+  const filled = MAIN.replace(ITEMS[0], `${ITEMS[0]}\n  \\item Qw7`);
+  await savedAs(page, filled);
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(1)).toHaveText('Qw7');
+  await expect(items.nth(2)).toContainText('Heron counts fell');
+
+  // Enter again in an empty item in the middle of the list writes no second \item.
+  await clickAfter(page, 'Heron');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Zq');
+  await savedAs(page, filled.replace(ITEMS[1], `${ITEMS[1]}\n  \\item Zq`));
+  await expect(items).toHaveCount(5);
+  await expect(items.nth(3)).toHaveText('Zq');
+});
