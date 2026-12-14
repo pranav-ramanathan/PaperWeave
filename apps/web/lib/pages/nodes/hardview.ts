@@ -739,12 +739,18 @@ export function createHard(env: HardEnv): Hards {
     if (!hardHere(node) || covers.has(node)) return undefined;
     const pieces = piecesOf(node);
     if (!pieces || stateOf(node) === 'source') return undefined;
-    // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
-    const one = pieces.length === 1 && !(open && open.node === node && open.open?.inPlace === null);
-    const r = pieces[0]!;
-    const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
-    const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     const what = envOfNode(node);
+    const float = isFigure(what) || isTable(what);
+    // Its source open under it: taller than the build's picture.
+    const opened = !!open && open.node === node && open.open?.inPlace === null;
+    // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
+    // Open, a block is set from the one before it, as one that grew is; but a float keeps its
+    // place, so that the layout can leave it where the build set it if LaTeX moved it there
+    // (`open`): a table at the head of a column, opened, was set a page later.
+    const one = pieces.length === 1 && (float || !opened);
+    const r = pieces[0]!;
+    const fullWidth = r.fit === 'text' || what === 'twocolumn';
+    const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     const restored =
       one && open?.node !== node && r.hash === hashOf(node)
         ? env.historyCrop?.(node, r)
@@ -755,8 +761,9 @@ export function createHard(env: HardEnv): Hards {
       height: height(node),
       preserveHeight: true,
       ...(span > 1 ? { span } : {}),
-      ...(isFigure(what) || isTable(what) ? { float: true } : {}),
+      ...(float ? { float: true } : {}),
       ...(one ? { at: { page: at.page, x: at.x, y: at.y } } : {}),
+      ...(one && opened ? { open: true } : {}),
     };
   };
   /** Its name where the PDF's text is not to be had: its caption, or the title, or what it is. */
