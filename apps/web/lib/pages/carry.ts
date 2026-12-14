@@ -26,9 +26,7 @@ const shown = (p: Piece) =>
 /**
  * Where a text block prints, as source offsets: from its first printed unit to the end of its
  * last, as linemap.ts's `units` reads the pieces (`text` is the block's body text, `start` where
- * it begins in the file). Null where the worker would make no block of it: nothing printed. A
- * block with fewer than two letters (`\verb|...|` alone) has a span: the worker records it, with no
- * lines, so that it is known as built.
+ * it begins in the file). Null where the worker would make no block of it: fewer than two letters.
  */
 export function printedSpan(
   text: string,
@@ -37,9 +35,11 @@ export function printedSpan(
 ): { from: number; to: number } | null {
   let from = -1;
   let to = -1;
-  const unit = (_c: string, s: number, e: number) => {
+  let letters = 0;
+  const unit = (c: string, s: number, e: number) => {
     if (from < 0) from = s;
     to = e;
+    if (/\p{L}/u.test(c)) letters++;
   };
   for (const q of pieces) {
     if (q.k === 'atom' || q.k === 'pre') {
@@ -53,7 +53,7 @@ export function printedSpan(
       }
     }
   }
-  if (from < 0) return null;
+  if (letters < 2) return null;
   return { from: start + from, to: start + to };
 }
 

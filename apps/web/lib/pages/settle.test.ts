@@ -13,7 +13,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
 import { looks } from '../../../../packages/layout/src/fixtures';
 import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
-import { asBuilt, asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
+import { asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { type FeatureEnv, mountFeatures } from './feature';
 import { headingProof } from './features/settle';
 import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
@@ -148,20 +148,6 @@ describe('carry', () => {
       from: MAP.blocks[1].from,
       to: MAP.blocks[1].to,
     });
-  });
-
-  test('a paragraph with nothing to read (\\verb|...| alone) is known as built until it is edited', () => {
-    const src = 'Alpha beta gamma.\n\n\\verb|\\x{...}|\n\nNext para here.\n';
-    const map = built(src, [
-      { y: 100, box: 2, words: [w('Alpha', 1), w('beta', 1), w('gamma.', 2)] },
-      { y: 112, box: 4, words: [w('\\x{...}', 4)] },
-      { y: 124, box: 6, words: [w('Next', 5), w('para', 5), w('here.', 6)] },
-    ]);
-    expect(asBuilt(map.blocks, here(src), 'main.tex')).toEqual(
-      new Set(['Alpha', '\\verb|\\x{...}|', 'Next']),
-    );
-    const edited = src.replace('\\x{...}', '\\y{...}');
-    expect(asBuilt(map.blocks, here(edited), 'main.tex')).toEqual(new Set(['Alpha', 'Next']));
   });
 
   test('unchanged text: every exact block is carried, its ends where the lines begin', () => {
