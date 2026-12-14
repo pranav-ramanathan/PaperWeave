@@ -1,6 +1,6 @@
 # Pages restart ledger
 
-Read the round brief, fetch main, and check open PRs first. [Round brief](FEEL-ROUND.md)
+Read the round brief, fetch main, and check open PRs first. [Round brief](FEEL-ROUND.md) · [Deferred test failures](DEFERRED-TESTS.md)
 
 ## 13 December release checkpoint
 
