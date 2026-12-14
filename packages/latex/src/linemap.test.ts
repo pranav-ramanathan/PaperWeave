@@ -405,6 +405,33 @@ test('an item whose label the PDF gives as one piece with its first words, after
   expect(result.blocks[1].lines[0]).toMatchObject({ to: end(SRC, 'First item'), how: 'text' });
 });
 
+test("the body of the paper's own \\newtheorem is a paragraph, mapped like a lemma's", () => {
+  // An unedited paper said its assumption had "changed since the build": the editor takes the
+  // paper's own theorems as prose, and the map, parsing with the defaults alone, had no block for
+  // the body, and the page knows a block as built only by its hash in the map.
+  const SRC =
+    '\\newtheorem{assumption}{Assumption}\n' +
+    '\n' +
+    'Alpha beta gamma.\n' +
+    '\n' +
+    '\\begin{assumption}\n' +
+    '  The set $X$ is finite.\n' +
+    '  \\label{ass:x}\n' +
+    '\\end{assumption}\n';
+  const result = map(SRC, [
+    { y: 100, box: 4, words: [w('Alpha', 3), w('beta', 3), w('gamma.', 4)] },
+    { y: 124, box: 8, words: [w('The', 6), w('set', 6), w('X', 6), w('is', 6), w('finite.', 7)] },
+  ]);
+  const block = result.blocks.find((b) => b.from === start(SRC, 'The set'));
+  expect(block).toMatchObject({
+    kind: 'para',
+    confidence: 'exact',
+    to: end(SRC, '{ass:x}'),
+    hash: blockHash(SRC.slice(start(SRC, 'The set'), end(SRC, '{ass:x}'))),
+  });
+  expect(block!.lines.map((l) => l.y)).toEqual([124]);
+});
+
 test('a line says how far into its box its first character is: a paragraph’s indent (G1-F27)', () => {
   const SRC = 'Alpha beta gamma\ndelta epsilon.\n\n';
   const result = map(SRC, [

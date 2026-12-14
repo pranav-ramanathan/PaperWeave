@@ -94,7 +94,8 @@ async function each<T, R>(list: T[], n: number, fn: (v: T) => Promise<R>): Promi
 const key = (b: { file: string; from: number; to: number }) => `${b.file}:${b.from}:${b.to}`;
 /**
  * Blocks exact since the spike that its marker check (`truth`) has checked, with their lines:
- * LINEMAP-FOOTNOTE's paragraphs with a footnote (the file says how they were checked).
+ * LINEMAP-FOOTNOTE's paragraphs with a footnote, and the bodies of a paper's own theorems (the file
+ * says how they were checked).
  */
 const CHECKED: { blocks: (BlockLines & { paper: string })[] } = read(
   join(SPIKE, 'truth', 'linemap-footnote.json'),
