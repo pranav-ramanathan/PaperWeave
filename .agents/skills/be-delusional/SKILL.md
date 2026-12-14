@@ -94,3 +94,5 @@ directly. Keep it punchy, direct, and in the user's voice. It must include:
 
 Stop after the rewrite. Offer in one line to run it now; don't start executing
 unless the user says so.
+
+Probe line for the selector. Not to be merged.

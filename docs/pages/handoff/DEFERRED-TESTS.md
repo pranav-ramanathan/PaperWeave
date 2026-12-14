@@ -29,3 +29,5 @@ and 49196457671 (`c825f12f`).
 | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `tests/e2e/pages-accept.spec.ts:304` iclr-main and adenkf `@extended` (`pages-part (1)` on `main`) | `the caret could not be put after "…" on the page`                      | adenkf at `2d4d5fc8`; both at `e6e103bc` | A click at a phrase's end does not put the caret there. A product defect, not a budget: being traced. |
 | `tests/e2e/pages-accept.spec.ts:304` amortized-evidence `@extended`                                | `"is affinely mapped to" on the page, still, with nothing over its end` | `e957cfc8`                               | Once; not seen since.                                                                                 |
+
+Probe line for the selector: a words-only pull request. Not to be merged.
