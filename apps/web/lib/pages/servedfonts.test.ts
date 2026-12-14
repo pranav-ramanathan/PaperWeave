@@ -25,6 +25,13 @@ test('the faces of a look: the body and the headings, served ones only, once eac
     { family: 'PW TeX Gyre Termes', weight: 400, style: 'normal' },
     { family: 'PW TeX Gyre Termes', weight: 400, style: 'italic' },
   ]);
+  // The typewriter face too (\texttt), where the paper has one.
+  expect(facesOf({ ...styles('NimbusRomNo9L-Regu', []), mono: faceOf('NimbusMonL-Regu') })).toEqual(
+    [
+      { family: 'PW TeX Gyre Termes', weight: 400, style: 'normal' },
+      { family: 'PW TeX Gyre Cursor', weight: 400, style: 'normal' },
+    ],
+  );
   // A font the service does not have is drawn in the app's serif: nothing to load for it.
   expect(facesOf(styles('SomethingElse-Regular', []))).toEqual([]);
 });

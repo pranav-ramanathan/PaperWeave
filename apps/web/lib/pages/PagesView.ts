@@ -181,7 +181,8 @@ function from(look: ServedLook): Learned {
     frame,
     styles,
     note: approximateNote(look, styles),
-    same: setupOf(look),
+    // The typewriter face is read from the fonts, which the setup leaves out as statistics.
+    same: setupOf(look) + (styles.mono?.family ?? ''),
     look,
   };
 }

@@ -30,6 +30,9 @@ type Family = { css: string; exact: boolean; mono?: boolean };
 
 const SERIF = 'var(--pw-font-serif), serif';
 const stack = (...names: string[]) => `${names.map((n) => `"${n}"`).join(', ')}, ${SERIF}`;
+/** A typewriter face's stack: in the app's monospace, not its serif, where none of it is had. */
+const monoStack = (...names: string[]) =>
+  `${names.map((n) => `"${n}"`).join(', ')}, var(--pw-font-mono), monospace`;
 
 // The families of the fonts spike (docs/pages-spike-fonts.md): Latin Modern for itself and for
 // Computer Modern, TeX Gyre Termes for Times, and so on. The first name is the one the font
@@ -38,7 +41,7 @@ const LM = stack('PW Latin Modern', 'Latin Modern Roman', 'LM Roman 10', 'CMU Se
 const TERMES = stack('PW TeX Gyre Termes', 'TeX Gyre Termes', 'Nimbus Roman', 'Times New Roman');
 const PAGELLA = stack('PW TeX Gyre Pagella', 'TeX Gyre Pagella', 'P052', 'Palatino Linotype');
 const HEROS = stack('PW TeX Gyre Heros', 'TeX Gyre Heros', 'Nimbus Sans', 'Helvetica', 'Arial');
-const CURSOR = stack('PW TeX Gyre Cursor', 'TeX Gyre Cursor', 'Nimbus Mono PS', 'Courier New');
+const CURSOR = monoStack('PW TeX Gyre Cursor', 'TeX Gyre Cursor', 'Nimbus Mono PS', 'Courier New');
 const LIBERTINE = stack('PW Linux Libertine', 'Linux Libertine O', 'Libertinus Serif');
 /**
  * The sans a paper's `\textsf` is set in beside its body (G1-F27): Computer Modern's (KaTeX's copy
@@ -122,7 +125,7 @@ export function faceOf(name: string, bold = false, italic = false): Face {
   const mono = cm ? /TT/i.test(code) : (found?.[1].mono ?? false);
   const family = cm ? { css: LM, exact: true } : found?.[1];
   const ttCss =
-    mono && cm ? stack('PW Latin Modern Mono', 'Latin Modern Mono', 'LM Mono 10') : null;
+    mono && cm ? monoStack('PW Latin Modern Mono', 'Latin Modern Mono', 'LM Mono 10') : null;
   return {
     family: ttCss ?? family?.css ?? SERIF,
     weight: isBold ? 700 : 400,
@@ -207,6 +210,12 @@ export type PageStyles = {
   approximate: boolean;
   /** The face a caption's head ("Figure 1.") is printed in, where the look found captions. */
   captionHead?: Face;
+  /**
+   * The face the paper's `\texttt` and `\verb` are printed in: its typewriter font that sets the
+   * most characters (Courier beside Times, Latin Modern Mono beside Computer Modern). None where
+   * the PDF has no typewriter font; they are then in the app's monospace.
+   */
+  mono?: Face;
 };
 
 /** What of a look the styles are made from, as `frameFromLook` takes it. */
@@ -215,6 +224,7 @@ export type StyleInput = {
     abstract?: PaperLook['abstract'];
     theorems?: ServedTheorems;
     captionHead?: PaperLook['captionHead'];
+    fonts?: PaperLook['fonts'];
   };
   report?: { what: string; tex: number | null }[];
 };
@@ -229,6 +239,12 @@ export function stylesFromLook(file: StyleInput): PageStyles {
   const leading = tex('line spacing (\\baselineskip)') ?? look.leading.value ?? 12;
   const size = tex('body size (\\f@size, nominal)') ?? look.body.size;
   const bodyFace = faceOf(look.body.font);
+  const tt = (look.fonts ?? [])
+    .filter((f) => faceOf(f.name).mono)
+    .sort((a, b) => b.chars - a.chars)[0];
+  const mono = tt
+    ? { ...faceOf(tt.name), weight: 400 as const, style: 'normal' as const }
+    : undefined;
   const [small, foot] = SIZES[nominal(size)] ?? [0.9 * size, 0.8 * size];
   const smaller = (pt: number): SmallType => ({
     size: pt * PX,
@@ -320,6 +336,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     theorems,
     approximate: look.body.type === 'Type3' || faces.some((f) => !f.exact),
     ...(look.captionHead && { captionHead: faceOf(look.captionHead.font) }),
+    ...(mono && { mono }),
   };
 }
 
@@ -365,6 +382,7 @@ export function styleVariables(s: PageStyles): Record<string, string> {
       '--pg-cap-head-style': s.captionHead.style,
       '--pg-cap-head-weight': String(s.captionHead.weight),
     }),
+    ...(s.mono && { '--pg-mono': s.mono.family }),
   };
   // The galley's h2 is level 1 (the title is h1).
   for (const l of [1, 2, 3, 4, 5] as const) {
@@ -437,6 +455,8 @@ export type ServedLook = Pick<
 > & {
   /** The abstract's typography where the PDF proves it, absent in older looks. */
   abstract?: PaperLook['abstract'];
+  /** The PDF's fonts and how many characters each sets. */
+  fonts?: PaperLook['fonts'];
   /** How each theorem-like environment was printed (P32); absent from looks made before it. */
   theorems?: ServedTheorems;
   /** The font a caption's head is printed in; absent from looks made before it. */

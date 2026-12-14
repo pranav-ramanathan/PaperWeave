@@ -207,7 +207,8 @@
   font-weight: 700;
 }
 .pg-galley code {
-  font-family: var(--pw-font-mono), monospace;
+  /* The paper's typewriter face (styles.ts `mono`), else the app's. */
+  font-family: var(--pg-mono, var(--pw-font-mono), monospace);
   font-size: inherit;
 }
 /* What the page cannot draw yet is its LaTeX (P22, P25 draw it): measured in this face, so it
@@ -254,7 +255,7 @@
   .pg-b
   .pw-c:is(.pw-c-build, .pw-c-typeset).pw-c-mono.pw-c-box:not(.pw-open, .pw-c-sup, .pw-c-sub)
   > .pw-c-fit {
-  font-family: var(--pw-font-mono), monospace;
+  font-family: var(--pg-mono, var(--pw-font-mono), monospace);
   font-style: normal;
 }
 /* A fitted line's letters are drawn a little smaller or larger (lines.ts `Line.fit`, an inline
