@@ -324,10 +324,12 @@ test('a caption is set on the lines the PDF printed it on, its words after its h
     rows.set(baseline(i), [...(rows.get(baseline(i)) ?? []), i]);
   }
   const printed: string[] = [];
+  const baselines: number[] = [];
   let last = baseline(head);
   for (const y of [...rows.keys()].sort((a, b) => a - b)) {
     if (y - last > 14) break;
     last = y;
+    baselines.push(y);
     printed.push(
       rows
         .get(y)!
@@ -378,6 +380,18 @@ test('a caption is set on the lines the PDF printed it on, its words after its h
   expect(drawn.rows.map((r) => norm(r.text))).toEqual(
     printed.map((t, i) => (i === 0 ? norm(t).replace(/^figure1/, '') : norm(t))),
   );
+  // Its lines are as far apart as the PDF's, the first as the rest: nothing on the first line
+  // (the head, the space before the words drawn as nothing) makes it taller.
+  drawn.rows.forEach((r, i) => {
+    if (i === 0) return;
+    const pitch = (baselines[i]! - baselines[i - 1]!) * PX;
+    expect(Math.abs(r.top - drawn.rows[i - 1]!.top - pitch), `line ${i + 1}`).toBeLessThan(0.5);
+  });
+  const n = drawn.rows.length - 1;
+  expect(
+    Math.abs(drawn.rows[n]!.top - drawn.rows[0]!.top - (baselines[n]! - baselines[0]!) * PX),
+    'its last line, from its first',
+  ).toBeLessThan(0.5);
   // Its words start where the PDF's do, after the head and the full stop's space.
   expect(Math.abs(drawn.rows[0]!.left - drawn.left - lead)).toBeLessThan(1);
   // No row runs past the column, and what the crop draws past it is under the caption.
