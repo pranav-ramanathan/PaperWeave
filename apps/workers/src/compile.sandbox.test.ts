@@ -441,6 +441,32 @@ test('the sandbox has no network, a read-only root and no way to gain privileges
   );
 });
 
+test('a build reads no absolute path outside the project and no /proc, but reads ../', async () => {
+  const work = tmp();
+  for (const path of ['/etc/passwd', '/proc/self/environ'])
+    expect((await sandbox(work, ['cat', path])).code, path).not.toBe(0);
+  for (const path of ['/etc/passwd', '/proc/self/environ']) {
+    const project = tmp();
+    writeFileSync(
+      join(project, 'main.tex'),
+      `\\documentclass{article}\\usepackage{verbatim}\\begin{document}\\verbatiminput{${path}}\\end{document}\n`,
+    );
+    const out = tmp();
+    const r = await compile(project, 'main.tex', out);
+    expect(r.ok, path).toBe(false);
+    expect(r.log).not.toMatch(/root:x:0|TEXMFVAR=/);
+    if (r.pdf)
+      expect(execFileSync('pdftotext', [join(out, r.pdf), '-'], { encoding: 'utf8' })).not.toMatch(
+        /root:x:0|TEXMFVAR=/,
+      );
+  }
+  // A root file in a folder still reads ../ inside the project, and a normal build is unchanged.
+  const r = await compile(inFolder(), 'paper/main.tex', tmp());
+  expect(r.ok).toBe(true);
+  expect(r.log).toMatch(/\(\.\.\/shared\/macros\.tex\)/);
+  expect((await compile(join(FIXTURES, 'article-basic'), 'main.tex', tmp())).ok).toBe(true);
+});
+
 test('a runaway build is stopped', async () => {
   const project = tmp();
   writeFileSync(
