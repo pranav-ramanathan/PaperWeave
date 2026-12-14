@@ -193,6 +193,9 @@ export function partEditor(o: PartOptions, first: Note): PartEditor {
         role: 'textbox',
         'aria-label': o.label,
         'aria-multiline': 'false',
+        // Reached from the text by the arrows, and left by Tab: not a stop of the page's own Tab
+        // order, which from the text came here and was sent back (a title's field, 2.1.2).
+        tabindex: '-1',
         spellcheck: 'true',
       },
       dispatchTransaction(tr: Transaction) {
