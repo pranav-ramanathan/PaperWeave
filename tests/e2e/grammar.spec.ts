@@ -3,6 +3,8 @@
 // Needs the services (the grammar checker among them) and the sync server.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { type AddressInfo } from 'node:net';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
@@ -304,6 +306,47 @@ test('a check that gets no answer says so and keeps the findings and their marks
   await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible();
   await showVisual(owner.page);
   await expect(owner.page.locator(`${VISUAL} .finding-mark`)).toHaveCount(3);
+});
+
+test('a check whose answer starts and never ends says so, and throws nothing on the page', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  // An answer that begins and stops: the page gives up on it 25 seconds after asking, while it is
+  // reading it, as a slow checker on a busy server did in CI (a long paper, its findings late).
+  const stalled = createServer((_asked, answer) => {
+    answer.writeHead(200, { 'content-type': 'application/json' });
+    answer.write('[');
+  });
+  await new Promise<void>((up) => stalled.listen(0, '127.0.0.1', up));
+  const { port } = stalled.address() as AddressInfo;
+  try {
+    const owner = await person(browser, 'grammar-stalled');
+    const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Stalled ${run}.zip`);
+    writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
+    await owner.page.goto('/sign-in');
+    await signIn(owner.page, owner.email);
+    await importToOverview(owner.page, zip);
+    await openMain(owner.page);
+    await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible({ timeout: 30_000 });
+
+    // The next check is answered from the stalled server. A word typed makes one.
+    await owner.page.route(/\/projects\/[^/]+\/grammar\?file=/, (r) =>
+      r.continue({ url: `http://127.0.0.1:${port}/` }),
+    );
+    await showSource(owner.page);
+    await owner.page.locator('.editor .cm-content').click();
+    await owner.page.keyboard.press('ControlOrMeta+End');
+    await owner.page.keyboard.type('% a note');
+    await expect(panel(owner.page)).toContainText(
+      'The spelling and grammar checker did not answer.',
+      { timeout: 45_000 },
+    );
+    await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible();
+  } finally {
+    stalled.closeAllConnections();
+    stalled.close();
+  }
 });
 
 test("a name with a TeX accent is made one of the paper's own words", async ({ browser }) => {

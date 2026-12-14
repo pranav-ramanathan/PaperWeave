@@ -89,7 +89,10 @@ export default function Language(props: {
       return told.current([]);
     }
     if (!res.ok) return;
-    const found: LanguageFinding[] = await res.json();
+    // The 25 seconds count while the answer is read too: one that began in time and was cut off
+    // on its way (a slow checker, a long paper) is no answer either.
+    const found = (await res.json().catch(() => null)) as LanguageFinding[] | null;
+    if (!found) return setOff('The spelling and grammar checker did not answer.');
     setOff('');
     // A long paper has many findings: drawn a few at a time, between keys, not in one task.
     startTransition(() => setFindings(found));
