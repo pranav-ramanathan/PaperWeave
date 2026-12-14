@@ -230,7 +230,7 @@ const CSS = `
 .pw-c-probe{font:400 var(--pg-size)/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;font-kerning:normal;text-indent:0}
 .pw-c-probe em,.pw-c-probe i{font-style:italic}
 .pw-c-probe strong{font-weight:700}
-.pw-c-probe code{font-family:var(--pw-font-mono),monospace}
+.pw-c-probe code{font-family:var(--pg-mono,var(--pw-font-mono),monospace)}
 .pw-c{position:relative;white-space:nowrap;word-spacing:0!important;letter-spacing:0;text-indent:0}
 .pw-c.pw-c-spaces{white-space:pre;tab-size:1}
 /* What the build printed, in every face, unhinted (BOX-FIT): its advances are the face's own at
@@ -252,7 +252,7 @@ const CSS = `
    height, hinted as the text is, around its letters (pw-c-fit). */
 .pw-c:not(.pw-c-source,.pw-open,.pw-c-box),.pw-c-fit{text-rendering:geometricPrecision;line-height:0}
 .pw-c-key,.pw-c-unknown{color:${MUTED}}
-.pg-galley .pw-c.pw-c-mono{font-family:var(--pw-font-mono),monospace;font-style:normal}
+.pg-galley .pw-c.pw-c-mono{font-family:var(--pg-mono,var(--pw-font-mono),monospace);font-style:normal}
 /* A footnote's mark, raised. No height of its own in the line (LINEMAP-FOOTNOTE): at the line's
    height and a smaller size, its box reached below the line's and made its row 1.5 pt taller. */
 .pw-c.pw-c-sup{font-size:.7em;position:relative;top:-.45em;line-height:0}
@@ -263,7 +263,7 @@ const CSS = `
 /* The face the build set a command in (G1-F27): TeX's sans is Computer Modern's (KaTeX's copy of
    it), or the look's (--pg-sans: Helvetica beside Times). */
 .pw-c.pw-c-sf{font-family:var(--pg-sans,"KaTeX_SansSerif"),sans-serif}
-.pw-c.pw-c-tt{font-family:var(--pw-font-mono),monospace}
+.pw-c.pw-c-tt{font-family:var(--pg-mono,var(--pw-font-mono),monospace)}
 .pw-c.pw-c-sc{font-variant-caps:small-caps}
 /* TeX's small capitals (cmcsc) are capitals cut for a smaller size: wider than the browser's,
    which scales the face's capitals to 70%: lowercase letters are drawn so (lettersOf). */

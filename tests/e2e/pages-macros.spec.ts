@@ -373,9 +373,10 @@ test('a command the PDF set in a typewriter face is drawn in the monospaced one,
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', build, { timeout: 30_000 });
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 30_000 });
 
-  // What the PDF printed, in the face it set it in: `\code` is typewriter and is drawn in the
-  // monospaced face; `\lstinline` is set in the body's face by the package's default style, and
-  // is drawn in the body's. No backslash is drawn, and the paragraph is the PDF's lines word for
+  // What the PDF printed, in the face it set it in: `\code` is typewriter (cmtt here) and is
+  // drawn in the paper's own typewriter face, Latin Modern Mono, not the app's monospace it was
+  // drawn in before the build; `\lstinline` is set in the body's face by the package's default
+  // style, and is drawn in the body's. No backslash is drawn, and the paragraph is the PDF's lines word for
   // word.
   await expect(atom('push(q, x)')).toHaveCount(1);
   const command = atom('q.len');
@@ -383,7 +384,8 @@ test('a command the PDF set in a typewriter face is drawn in the monospaced one,
   // The fitted span paints the command. The enclosing box follows the row's metrics.
   const letters = command.locator(':scope > .pw-c-fit');
   await expect(letters).toHaveText('q.len');
-  await expect(letters).toHaveCSS('font-family', mono);
+  await expect(letters).toHaveCSS('font-family', /^"PW Latin Modern Mono", /);
+  expect(await letters.evaluate((e) => getComputedStyle(e).fontFamily)).not.toBe(mono);
   await expect(atom('push(q, x)')).toHaveCSS('font-family', body);
   await expect(page.locator(RAW).filter({ hasText: '\\' })).toHaveCount(0);
   const pdf = await pdfLines(page, build);
