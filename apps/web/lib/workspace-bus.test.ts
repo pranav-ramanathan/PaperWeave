@@ -214,6 +214,30 @@ describe('outline and word count channels', () => {
     expect(updates).toHaveLength(1);
   });
 
+  test('an equal outline, or the same word count, is not published again', () => {
+    const outlines: WorkspaceOutlineItem[][] = [];
+    const counts: Array<number | null> = [];
+    const offOutline = onOutline((items) => outlines.push(items));
+    const offCount = onWordCount((count) => counts.push(count));
+    const heading = { level: 1, title: 'Introduction', line: 5, from: 42, fileId: 'f1' };
+
+    publishOutline([heading]);
+    publishOutline([{ ...heading }]);
+    publishWordCount(12);
+    publishWordCount(12);
+    expect(outlines).toEqual([[heading]]);
+    expect(counts).toEqual([12]);
+
+    // A heading moved by typing above it is a change.
+    publishOutline([{ ...heading, from: 43 }]);
+    publishWordCount(13);
+    expect(outlines).toEqual([[heading], [{ ...heading, from: 43 }]]);
+    expect(counts).toEqual([12, 13]);
+
+    offOutline();
+    offCount();
+  });
+
   test('publishes numeric and null word counts', () => {
     expect(getWordCount()).toBeNull();
     const counts: Array<number | null> = [];
