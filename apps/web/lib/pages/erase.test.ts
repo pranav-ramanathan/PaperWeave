@@ -12,7 +12,7 @@ import { EditorState, NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { expect, test } from 'vitest';
 import { replica } from '../../../../packages/bridge/src/harness';
-import { type AtomSaid, atomBeside, eraseKey, erasePlugin, namedBySource } from './erase';
+import { type AtomSaid, atomBeside, eraseKey, erasePlugin, namedBySource, typeOver } from './erase';
 import { unprintedOf } from './pageone';
 
 const n = schema.nodes;
@@ -280,4 +280,48 @@ test('with Shift or Ctrl held the rule is the same: the editor binds those keys 
     expect(e.view.state.doc.eq(doc)).toBe(true);
     expect(heard).toEqual(['Table 1 selected; Backspace again to delete it.']);
   }
+});
+
+test('a letter typed over an atom selected in the line replaces it, and says so', () => {
+  for (const [atom, name] of [
+    [footnote(), 'Footnote \\footnote{note}'],
+    [cite(), 'Citation \\cite{knuth1984}'],
+  ] as const) {
+    const line = n.doc.create(null, [p('at Swift', atom, ' kept')]);
+    const at = 1 + 'at Swift'.length;
+    const e = editor(line, at);
+    // Selected as ArrowLeft from just after it selects it.
+    e.view.dispatch(e.view.state.tr.setSelection(NodeSelection.create(line, at)));
+    const env = { editable: () => true, say: (m: string) => void e.heard.push(m), atom: named };
+    expect(typeOver(e.view as unknown as EditorView, at, at + 1, 'x', env)).toBe(true);
+    expect(e.view.state.doc.textContent).toBe('at Swiftx kept');
+    expect(e.heard).toEqual([`${name} deleted. Undo brings it back.`]);
+  }
+});
+
+test('typed over an atom the page does not show, the letter goes beside it and the atom stays', () => {
+  const line = n.doc.create(null, [p('at Swift', footnote(), ' kept')]);
+  const at = 1 + 'at Swift'.length;
+  const e = editor(line, at);
+  e.view.dispatch(e.view.state.tr.setSelection(NodeSelection.create(line, at)));
+  const env = {
+    editable: () => true,
+    say: (m: string) => void e.heard.push(m),
+    atom: () => ({ name: 'x', hidden: true }),
+  };
+  expect(typeOver(e.view as unknown as EditorView, at, at + 1, 'y', env)).toBe(true);
+  expect(e.view.state.doc.firstChild!.child(1).type.name, 'the footnote is kept').toBe(
+    'raw_inline',
+  );
+  expect(e.view.state.doc.textContent).toBe('at Swifty kept');
+});
+
+test("typing in the text, or over a selection of text, is the editor's", () => {
+  const line = n.doc.create(null, [p('at Swift', footnote(), ' kept')]);
+  const e = editor(line, 3);
+  const env = { editable: () => true, say: (m: string) => void e.heard.push(m), atom: named };
+  expect(typeOver(e.view as unknown as EditorView, 3, 3, 'z', env)).toBe(false);
+  e.view.dispatch(e.view.state.tr.setSelection(TextSelection.create(line, 2, 5)));
+  expect(typeOver(e.view as unknown as EditorView, 2, 5, 'z', env)).toBe(false);
+  expect(e.heard).toEqual([]);
 });

@@ -12,7 +12,8 @@
 //   `joinBackward`, `joinForward`: "If the node before is an atom, delete it"). A table went with
 //   one Backspace at the start of the paragraph after it, with nothing said.
 // - With an atom selected (by that press, a click, an arrow), the press deletes it and says
-//   "… deleted. Undo brings it back."
+//   "… deleted. Undo brings it back." So does a letter typed over it in the line: it takes the
+//   atom's place (a footnote's mark selected by an arrow went, note and all, with nothing said).
 // - An atom the page does not show (a `\label` under a heading, the preamble; what a theorem's
 //   picture covers) is not selected, since a selection nobody can see is no warning: the key is
 //   refused, and the page says what it would have deleted.
@@ -169,6 +170,27 @@ export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv):
   return true;
 }
 
+/**
+ * Text typed over a selected atom in the line: it replaces the atom, and that is said, as for
+ * Backspace. Over one the page does not show, it goes beside it instead. False where the typing is
+ * the editor's.
+ */
+export function typeOver(view: EditorView, from: number, to: number, text: string, env: EraseEnv) {
+  const { selection, doc } = view.state;
+  if (!env.editable() || !(selection instanceof NodeSelection)) return false;
+  const { node } = selection;
+  if (!node.isInline || !node.isAtom || from !== selection.from || to !== selection.to)
+    return false;
+  const said = env.atom(node, from);
+  if (said.hidden) {
+    view.dispatch(view.state.tr.insertText(text, to).scrollIntoView());
+    return true;
+  }
+  view.dispatch(view.state.tr.insertText(text, from, to).scrollIntoView());
+  if (view.state.doc !== doc) env.say?.(`${said.name} deleted. Undo brings it back.`);
+  return true;
+}
+
 /** The plugin: the rule above, before the editor's own keys. */
 export function erasePlugin(env: EraseEnv): Plugin {
   return new Plugin({
@@ -181,6 +203,7 @@ export function erasePlugin(env: EraseEnv): Plugin {
         // in the same join, and took the atom whole as the bare key did.
         return eraseKey(view, event, env);
       },
+      handleTextInput: (view, from, to, text) => typeOver(view, from, to, text, env),
     },
   });
 }
