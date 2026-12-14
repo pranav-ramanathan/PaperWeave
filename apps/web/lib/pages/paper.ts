@@ -48,6 +48,7 @@ import {
   OVER_BUDGET,
   PAUSE_MS,
   PRESENCE_TOO_LARGE,
+  READ_ONLY,
   SIGNED_OUT,
   TOO_MANY,
   TRY_AGAIN,
@@ -690,9 +691,12 @@ export function openPaper(
         ...({ maxDelay: 5000 } as object),
         // As the editor's own ticket (FileEditor): see there for why each answer is taken so.
         token: async () => {
+          // No longer served, or an edit in it was refused for the role: not asked again.
+          if (gone) throw new Error('refused');
           const res = await fetch(`/api/sync-ticket?file=${id}`, {
             signal: AbortSignal.timeout(10_000),
           }).catch(() => null);
+          if (res?.status === 404) return '';
           const answer = res?.ok ? await res.json().catch(() => null) : null;
           if (!answer) {
             stumbled = true;
@@ -748,6 +752,12 @@ export function openPaper(
         },
         onClose: ({ event }) => {
           if (event.reason === NO_ACCESS) return refuse();
+          // An edit the person's role cannot make. The server closed the socket, which the
+          // library would open again, to send it again: it is not, and the page is shut.
+          if (event.reason === READ_ONLY) {
+            provider.configuration.websocketProvider.disconnect();
+            return refuse();
+          }
           // Not final (signed out, too many edits or windows lately): tried again after a pause.
           if ([SIGNED_OUT, OVER_BUDGET, PRESENCE_TOO_LARGE, TOO_MANY].includes(event.reason))
             setTimeout(() => {

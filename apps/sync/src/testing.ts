@@ -65,6 +65,8 @@ export function connect(
     onClose: ({ event }) => {
       state.closed++;
       state.reasons.push(`${event.code}:${event.reason}`);
+      // As the editor: an edit refused for the role is not sent again on a socket opened again.
+      if (event.reason === 'read-only') socket.disconnect();
     },
     onStateless: ({ payload }) =>
       void replies.push({ ...JSON.parse(payload), had: doc.getText(TEXT).toString() }),

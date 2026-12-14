@@ -89,6 +89,7 @@ import {
   OVER_BUDGET,
   PAUSE_MS,
   PRESENCE_TOO_LARGE,
+  READ_ONLY,
   SIGNED_OUT,
   TOO_LARGE,
   TOO_MANY,
@@ -990,15 +991,18 @@ export default function FileEditor(props: {
       ...({ maxDelay: 5000 } as object),
       // Asked for on every connection attempt: a ticket only lives for a minute.
       token: async () => {
-        // Their unsaved edits hold one the server will not take: connecting would send it again.
-        // Nothing is asked of the server until they are discarded.
-        if (oversized) throw new Error('held until the person discards them');
+        // Their unsaved edits hold one the server will not take (too large, or not theirs to make):
+        // connecting would send it again. Nothing is asked of the server until they are discarded.
+        if (oversized || writeRefused) throw new Error('held until the person discards them');
         // A ticket that cannot be fetched is the network or the server having a bad moment, not
         // a refusal: the attempt ends here and another is made shortly.
         // Ten seconds at most: a request that never answers would otherwise hold the attempt for good.
         const res = await fetch(`/api/sync-ticket?file=${fileId}`, {
           signal: AbortSignal.timeout(10_000),
         }).catch(() => null);
+        // Not theirs to open (they are off the paper, or it is gone): an empty ticket is refused,
+        // and the editor stops (see refuse).
+        if (res?.status === 404) return '';
         const answer = res?.ok ? await res.json().catch(() => null) : null;
         // Signed out is not a refusal either: their sign-in ran out, or they signed out in
         // another tab. What they have typed stays here, and the page goes on asking, so that it
@@ -1066,7 +1070,7 @@ export default function FileEditor(props: {
         saving.reconnected();
       },
       onAuthenticationFailed: ({ reason }) => {
-        if (restores.held !== null || oversized) return;
+        if (restores.held !== null || oversized || writeRefused) return;
         // Too many windows: not a refusal of the person, which is final. Tried again later.
         if (reason === TOO_MANY) return crowd();
         // "Try again" is the server saying it could not find out yet whether this person may
@@ -1105,6 +1109,17 @@ export default function FileEditor(props: {
       // (code 1009) is too. Sent again it would be refused again, so the editor stops.
       onClose: ({ event }) => {
         if (event.reason === NO_ACCESS) return refuse();
+        // An edit this person's role cannot make: it was lowered while the edit was on its way.
+        // Sent again it would be refused again, so the editor stops and says why. The server
+        // closed the socket, which the library would open again: it is not.
+        if (event.reason === READ_ONLY) {
+          writeRefused = true;
+          wantOpen = false;
+          provider.configuration.websocketProvider.disconnect();
+          update({ role: { now: roleNow, lost: true } });
+          setLocked(true);
+          return;
+        }
         // The sign-in this was opened under has ended, and the server has stopped serving it.
         // Closing the connection is what makes the next attempt (see onStatus), which asks for
         // a ticket and finds out whether this person is still signed in.
@@ -1195,6 +1210,8 @@ export default function FileEditor(props: {
     let stumbled = false;
     /** The server refused an edit for its size. */
     let oversized = false;
+    /** The server refused an edit for this person's role: connecting would send it again. */
+    let writeRefused = false;
     /** The wait, if any, before connecting again after "too many edits". */
     let pausing: ReturnType<typeof setTimeout> | null = null;
     /** Close the socket, which the library leaves open, and connect again after PAUSE_MS. */
@@ -2251,7 +2268,10 @@ export default function FileEditor(props: {
     // typing would go nowhere, so it stops. Anything else that has changed needs the page
     // loaded again, and the status says so.
     let lowered = false;
+    /** Their role as the server last said it. */
+    let roleNow = props.role;
     const roleIs = ({ role, canWrite: may }: Role) => {
+      roleNow = role;
       const lost = canWrite && !may;
       update({ role: role === props.role ? null : { now: role, lost } });
       if (lost) setLocked(true);

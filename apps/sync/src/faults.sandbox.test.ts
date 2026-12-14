@@ -142,8 +142,16 @@ test(`${STEPS} steps of typing through faults lose nothing (seed ${SEED})`, asyn
    */
   const reconnect = async (p: Person) => {
     await until('the old connection to close', () => p.socket.status !== 'connected');
+    const closed = p.state.closed;
     void p.socket.connect();
-    await until(`${p.name} to reconnect`, () => p.socket.status === 'connected');
+    // The editor, while it may not write, with something typed: the server closes the socket
+    // as soon as that arrives, which can be before it is seen to be open.
+    await until(
+      `${p.name} to reconnect`,
+      () =>
+        p.socket.status === 'connected' ||
+        (revoked && p.name === 'editor' && p.state.closed > closed),
+    );
   };
   const type = (p: Person) => {
     const text = p.text.toString();

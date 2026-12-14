@@ -5,6 +5,7 @@ import {
   AppError,
   appendUpdate,
   type BlobStore,
+  can,
   COMPACT_BYTES,
   COMPACT_ENTRIES,
   compactIfDue,
@@ -21,6 +22,7 @@ import {
   MAX_EDIT_BYTES,
   presenceSize,
   restoreNote,
+  type Role,
   runCommand,
   tooLarge,
   verifyTicket,
@@ -36,6 +38,8 @@ type Context = {
   projectId: string;
   sessionId: string | null;
   role: string;
+  /** The role the ticket was given for. Null for a ticket made before tickets named one. */
+  ticketRole: Role | null;
   /** Whether the role may write, as last looked up. Who is charged for edits goes by this. */
   canWrite: boolean;
   /** Which connection this was to its server, in the order they were let past the ticket. */
@@ -45,6 +49,13 @@ type Context = {
   /** The Yjs client IDs this connection has claimed for its presence. Held in memory only. */
   claims: Set<number>;
 };
+
+/**
+ * Whether a connection may write: the paper's role for its person now allows it, and so does the
+ * role its ticket was given for. A ticket made before tickets named a role has only the first.
+ */
+const mayWrite = (file: { canWrite: boolean }, ticketRole: Role | null) =>
+  file.canWrite && (!ticketRole || can(ticketRole, 'file.write'));
 
 /** The most client IDs one connection may claim. An editor uses one. */
 const MAX_CLAIMS = 8;
@@ -88,6 +99,8 @@ export const OVER_BUDGET = 'over-budget';
 export const PRESENCE_TOO_LARGE = 'presence-too-large';
 /** Why it refuses or closes a connection when its person already has too many open. Not final. */
 export const TOO_MANY = 'too-many';
+/** Why it closes, with 4401, a connection that sent an edit for a role that cannot write. Final. */
+export const READ_ONLY = 'read-only';
 
 export async function startSync(opts: {
   pool: pg.Pool;
@@ -252,14 +265,16 @@ export async function startSync(opts: {
           console.error(`could not look up who may open ${documentName}:`, err.message);
           throw Object.assign(new Error('unavailable'), { reason: TRY_AGAIN });
         });
-        connectionConfig.readOnly = !file.canWrite;
+        const canWrite = mayWrite(file, ticket.role);
+        connectionConfig.readOnly = !canWrite;
         counts.connections++;
         return {
           userId,
           projectId: file.projectId,
           sessionId,
           role: file.role,
-          canWrite: file.canWrite,
+          ticketRole: ticket.role,
+          canWrite,
           n,
           name: file.email,
           claims: new Set<number>(),
@@ -471,7 +486,9 @@ export async function startSync(opts: {
       if (connection.readOnly) {
         // Not saved and not applied. Everyone sends what they have deleted when they connect, so
         // only something this file does not already hold counts as an edit that was refused.
-        if (!Y.snapshotContainsUpdate(Y.snapshot(document), payload)) counts.editsRejected++;
+        if (Y.snapshotContainsUpdate(Y.snapshot(document), payload)) return;
+        counts.editsRejected++;
+        if (!shut.has(connection)) refuseWrite(connection);
         return;
       }
       if (tooLarge(document, payload, opts.maxFileText)) {
@@ -495,10 +512,13 @@ export async function startSync(opts: {
       }
       const seq = await appendUpdate(pool, documentName, context.userId, payload);
       // Write access was taken away since connecting. Hocuspocus now answers "not saved" and
-      // does not apply the edit.
+      // does not apply the edit. Why is looked up: someone off the paper, or a file that is gone,
+      // is closed as such; a role that cannot write now, as any write from one is.
       if (seq === null) {
         counts.editsRejected++;
+        const closed = await look(connection, documentName);
         connection.readOnly = true;
+        if (!closed && !connection.context.canWrite) refuseWrite(connection);
         return;
       }
       counts.editsSaved++;
@@ -527,14 +547,25 @@ export async function startSync(opts: {
     return unloadDocument(document);
   };
   /**
+   * Close the socket of a connection that sent an edit its role cannot make, as a message that is
+   * not ours is. The editor of someone who cannot write sends none: this is a role lowered while
+   * an edit was on its way. It is told the role first, by name, for it to say.
+   */
+  const refuseWrite = (connection: Connection<Context>) => {
+    shut.add(connection);
+    tellRole(connection, connection.context.role);
+    connection.webSocket.close(4401, READ_ONLY);
+  };
+  /**
    * Look again at what one connection may do: set whether it may write, tell its editor if its
    * role changed, and close it for good if its person is off the paper. True if it was closed.
    */
   const look = async (connection: Connection<Context>, name: string) => {
     try {
       const file = await openFile(pool, connection.context.userId, name);
-      connection.readOnly = shut.has(connection) || !file.canWrite;
-      connection.context.canWrite = file.canWrite;
+      const canWrite = mayWrite(file, connection.context.ticketRole);
+      connection.readOnly = shut.has(connection) || !canWrite;
+      connection.context.canWrite = canWrite;
       connection.context.name = file.email;
       if (connection.context.role !== file.role) {
         connection.context.role = file.role;

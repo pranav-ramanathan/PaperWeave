@@ -596,6 +596,33 @@ test('someone taken off the paper while a file is open is told, and the page sto
   expect((await page.reload())?.status()).toBe(404);
 });
 
+test('a sync ticket is given only to someone on the paper, and names their role', async ({
+  browser,
+}) => {
+  const owner = await person(browser, 'rec-ticket-owner');
+  const outsider = await person(browser, 'rec-ticket-outsider');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Ticket ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
+  await owner.page.goto('/sign-in');
+  await signIn(owner.page, owner.email);
+  await importPaper(owner.page, zip);
+  const file = /\/files\/([^/?]+)/.exec(owner.page.url())![1];
+  const ask = (page: Page) => page.request.get(`/api/sync-ticket?file=${file}`);
+
+  const mine = await ask(owner.page);
+  expect(mine.status()).toBe(200);
+  const { ticket } = await mine.json();
+  const body = JSON.parse(Buffer.from(ticket.split('.')[0], 'base64url').toString());
+  expect(body).toMatchObject({ f: file, r: 'owner' });
+
+  // Someone signed in but not on the paper is refused, as for a file that does not exist.
+  await outsider.page.goto('/sign-in');
+  await signIn(outsider.page, outsider.email);
+  const theirs = await ask(outsider.page);
+  expect(theirs.status()).toBe(404);
+  expect(await theirs.json()).toEqual({ error: 'No such file.' });
+});
+
 test('someone whose role changes while a file is open is told, and does not type into nothing', async ({
   browser,
 }) => {
@@ -661,6 +688,13 @@ test('someone whose role changes while a file is open is told, and does not type
     'You are now a reviewer on this paper and can no longer edit. What you typed last was not saved. Reload the page to carry on.',
     { timeout: 20_000 },
   );
+  // What was typed offline reached the server as a reviewer's edit, and the server closed the
+  // socket for it (4401). Sent again it would be refused again: the page does not connect again,
+  // nor ask for a ticket to.
+  let tickets = 0;
+  page.on('request', (r) => void (r.url().includes('/api/sync-ticket') && tickets++));
+  await page.waitForTimeout(6_000);
+  expect(tickets).toBe(0);
   // The longest thing the editor's bar ever says, with a button beside it: in a narrow window
   // it wraps, and the page still does not have to be scrolled sideways.
   await page.setViewportSize({ width: 320, height: 800 });

@@ -200,6 +200,43 @@ test('reviewers and viewers can read but nothing they type is saved or shared', 
   expect(await stored(project)).not.toContain('SNEAK');
 });
 
+test('a write over the live socket from a role that cannot write closes it with 4401; an editor writes', async () => {
+  const { project, file } = await paper();
+  const owner = client(users.owner, file);
+  await saved(owner);
+  const before = await headSeq(file);
+  // Tickets as the web app mints them, each naming the role it was given for. The last is an
+  // editor's ticket given as a viewer's: the lower of the two roles is the one that holds.
+  const ticket = (who: 'viewer' | 'editor', role: 'viewer' | 'editor') => () =>
+    syncTicket(SECRET, users[who].id, file, 60, undefined, role);
+  const viewer = client(users.viewer, file, sync.port, ticket('viewer', 'viewer'));
+  const capped = client(users.editor, file, sync.port, ticket('editor', 'viewer'));
+  for (const c of [viewer, capped]) {
+    await until('the file to load', () => c.text.toString().includes('Hello.'));
+    // Their connections are told that they cannot write.
+    await until('the role to be told', () => c.state.replies.some((r) => r.role));
+    expect(c.state.replies.find((r) => r.role)?.canWrite).toBe(false);
+    c.text.insert(0, 'SNEAK ');
+    await until('the socket to be closed', () => c.state.closed > 0);
+    expect(c.state.reasons[0]).toBe('4401:read-only');
+  }
+  // Nothing was saved or shared.
+  await new Promise((r) => setTimeout(r, 400));
+  for (const c of [viewer, capped]) expect(c.state.reasons).toEqual(['4401:read-only']);
+  expect(await headSeq(file)).toBe(before);
+  expect(owner.text.toString()).not.toContain('SNEAK');
+
+  // An editor's ticket, given as an editor's: their write is saved and reaches everyone.
+  const editor = client(users.editor, file, sync.port, ticket('editor', 'editor'));
+  await saved(editor);
+  editor.text.insert(0, 'WRITTEN ');
+  await saved(editor);
+  await until('the owner to see it', () => owner.text.toString().includes('WRITTEN '));
+  expect(editor.state.closed).toBe(0);
+  expect(await stored(project)).toContain('WRITTEN ');
+  expect(await stored(project)).not.toContain('SNEAK');
+});
+
 test('someone not on the paper, or with a bad ticket, cannot connect', async () => {
   const { file } = await paper();
   const stranger = client(users.outsider, file);
@@ -347,17 +384,21 @@ test('taking away write access stops writes at once; removal ends the connection
   expect(await headSeq(file)).toBe(seq);
   expect(owner.text.toString()).not.toContain('AFTER');
   expect(editor.provider.hasUnsyncedChanges).toBe(true);
+  // The write closed the socket, told the role first.
+  expect(editor.state.reasons).toEqual(['4401:read-only']);
+  expect(told(editor)).toEqual(['editor true', 'viewer false', 'viewer false']);
 
   // Removed altogether: the connection is closed and cannot be opened again.
-  const closedBefore = editor.state.closed;
+  const reading = client(users.editor, file);
+  await saved(reading);
   await removeMember(t.pool, users.owner.id, project, users.editor.id);
-  await until('the connection to close', () => editor.state.closed > closedBefore);
+  await until('the connection to close', () => reading.state.closed > 0);
   const again = client(users.editor, file);
   await until('connecting again to be refused', () => again.state.refused);
   owner.text.insert(0, 'SECRET ');
   await saved(owner);
   await new Promise((r) => setTimeout(r, 300));
-  expect(editor.text.toString()).not.toContain('SECRET');
+  for (const c of [editor, reading]) expect(c.text.toString()).not.toContain('SECRET');
 });
 
 /**
