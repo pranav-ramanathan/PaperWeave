@@ -18,6 +18,9 @@ outputs:
   sandbox:
     description: all, none, or the sandbox test files to run.
     value: ${{ steps.what.outputs.sandbox }}
+  check:
+    description: all, or format when prettier on the changed files is all that lint, types and unit tests could say.
+    value: ${{ steps.what.outputs.check }}
 runs:
   using: composite
   steps:
@@ -29,7 +32,7 @@ runs:
         BASE: ${{ github.event.pull_request.base.sha }}
       run: |
         everything() {
-          printf 'full=true\nbase=\ne2e=all\nsandbox=all\n' >> "$GITHUB_OUTPUT"
+          printf 'full=true\nbase=\ne2e=all\nsandbox=all\ncheck=all\n' >> "$GITHUB_OUTPUT"
           echo "### Tests: everything ($1)" >> "$GITHUB_STEP_SUMMARY"
         }
         if [ "$EVENT" != pull_request ]; then everything "$EVENT"; exit 0; fi
@@ -49,7 +52,7 @@ runs:
         { echo "base=$BASE"; echo "$out"; } >> "$GITHUB_OUTPUT"
         {
           echo "### Tests for what this pull request changes"
-          echo "$out" | sed -n 's/^e2e=/- browser: /p; s/^sandbox=/- sandbox: /p'
+          echo "$out" | sed -n 's/^e2e=/- browser: /p; s/^sandbox=/- sandbox: /p; s/^check=/- lint, types and unit tests: /p'
           echo '```'
           echo "$out" | sed -n '/^why<<WHY$/,/^WHY$/p' | sed '1d;$d'
           echo '```'

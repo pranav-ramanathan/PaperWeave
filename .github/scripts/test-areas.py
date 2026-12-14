@@ -8,6 +8,8 @@ $GITHUB_OUTPUT:
   full     true when everything is to run (also when what changed cannot be told)
   e2e      all | none | the spec files to run, space-separated
   sandbox  all | none | the sandbox test files to run, space-separated
+  check    all | format: `format` when lint, types and unit tests have nothing to read in what
+           changed (words and pictures only), and prettier on the changed files is the whole check
   why      (several lines) each changed file and the rule that decided it, or why everything runs
 
 Whatever goes wrong (no merge base in a shallow clone, a git error, a map that cannot be read), the
@@ -59,10 +61,42 @@ def glob_re(glob: str) -> re.Pattern:
     return re.compile(out + r'\Z')
 
 
+# What `check: format` in the map may apply to: files that eslint, tsc and vitest do not read. A
+# file of another kind under a rule that says `format` (a script in docs/, a skill's .js) still
+# gets lint, types and unit tests.
+WORDS = {
+    *'.md .txt .json .csv .png .jpg .jpeg .gif .svg .pdf .tex .bib .bst .bbl .sty .cls .cbx'.split()
+}
+
+
+def only_formatted(f: str) -> bool:
+    """Whether prettier on `f` alone is all that lint, types and unit tests could say of it."""
+    name = os.path.basename(f)
+    # A dotfile, package.json or tsconfig can be settings for the files beside it.
+    if name.startswith(('.', 'tsconfig')) or name == 'package.json':
+        return False
+    return name == 'LICENSE' or os.path.splitext(name)[1].lower() in WORDS
+
+
+def own_spec(f: str) -> str | list:
+    """What a changed browser spec needs (`e2e: self`): itself, when the shards' main step is the
+    only place it runs. A spec with a step of its own, or with tests the dark job runs (@a11y),
+    needs everything, as those steps run only then."""
+    if f in VERSIONS0 | {PDF_EDIT, MAIL_DOWN}:
+        return 'all'
+    try:
+        with open(f, encoding='utf8') as spec:
+            return 'all' if '@a11y' in spec.read() else [f]
+    except FileNotFoundError:  # deleted: nothing left of it to run
+        return []
+
+
 def decide(spec: dict, files: list[str]):
     rules = [(r, [(p, glob_re(p)) for p in r['paths']]) for r in spec['rules']]
     e2e: set | str = set()
     sandbox: set | str = set()
+    own: set = set()  # files that run themselves (`self`)
+    check = 'format'
     why = []
     for f in files:
         rule, path = next(
@@ -70,11 +104,21 @@ def decide(spec: dict, files: list[str]):
         )
         r_e2e = rule['e2e'] if rule else 'all'
         r_sandbox = rule['sandbox'] if rule else 'all'
+        r_check = 'format' if rule and rule.get('check') == 'format' and only_formatted(f) else 'all'
         why.append(
-            f'{f}: {path} -> browser {r_e2e}, sandbox {r_sandbox}'
+            f'{f}: {path} -> browser {r_e2e}, sandbox {r_sandbox}, check {r_check}'
             if rule
             else f'{f}: no rule, so everything'
         )
+        if r_check == 'all':
+            check = 'all'
+        if r_e2e == 'self':
+            r_e2e = own_spec(f)
+            own |= set(r_e2e) if r_e2e != 'all' else set()
+            r_e2e = r_e2e if r_e2e == 'all' else 'none'
+        if r_sandbox == 'self':
+            own |= {f} if os.path.exists(f) else set()
+            r_sandbox = 'none'
         if r_e2e == 'all' or e2e == 'all':
             e2e = 'all'
         elif r_e2e != 'none':
@@ -85,13 +129,15 @@ def decide(spec: dict, files: list[str]):
             sandbox |= set(r_sandbox)
     if e2e != 'all':
         pats = [glob_re(g) for name in e2e for g in spec['groups'][name]]
-        e2e = ' '.join(f for f in repo_files('tests/e2e') if any(p.match(f) for p in pats)) or 'none'
+        grouped = {f for f in repo_files('tests/e2e') if any(p.match(f) for p in pats)}
+        e2e = ' '.join(sorted(grouped | {f for f in own if SPEC.match(f)})) or 'none'
     if sandbox != 'all':
         dirs = [spec['sandbox'][a] for a in sandbox]
-        sandbox = ' '.join(
-            f for d in dirs for f in repo_files(d) if f.endswith('.sandbox.test.ts')
-        ) or 'none'
-    return e2e, sandbox, why
+        area = {f for d in dirs for f in repo_files(d) if f.endswith('.sandbox.test.ts')}
+        sandbox = (
+            ' '.join(sorted(area | {f for f in own if f.endswith('.sandbox.test.ts')})) or 'none'
+        )
+    return e2e, sandbox, why, check
 
 
 def repo_files(top: str) -> list[str]:
@@ -179,13 +225,21 @@ def answer(map_path: str, base: str) -> list[str]:
     try:
         spec = yaml.safe_load(open(map_path))
         files = changed_files(base)
-        e2e, sandbox, why = decide(spec, files)
+        e2e, sandbox, why, check = decide(spec, files)
         full = 'false'
     except Exception as err:  # noqa: BLE001: any failure means test everything
         what = getattr(err, 'stderr', '') or str(err)
-        e2e, sandbox, full = 'all', 'all', 'true'
+        e2e, sandbox, full, check = 'all', 'all', 'true', 'all'
         why = [f'could not tell what changed, so everything: {type(err).__name__}: {what}'.strip()]
-    return [f'full={full}', f'e2e={e2e}', f'sandbox={sandbox}', 'why<<WHY', *why, 'WHY']
+    return [
+        f'full={full}',
+        f'e2e={e2e}',
+        f'sandbox={sandbox}',
+        f'check={check}',
+        'why<<WHY',
+        *why,
+        'WHY',
+    ]
 
 
 if __name__ == '__main__':
