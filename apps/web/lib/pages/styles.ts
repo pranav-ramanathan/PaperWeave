@@ -205,6 +205,8 @@ export type PageStyles = {
   theorems: Record<string, TheoremType>;
   /** True when any face in use is a stand-in: Pages shows "approximate fonts" (D7). */
   approximate: boolean;
+  /** The face a caption's head ("Figure 1.") is printed in, where the look found captions. */
+  captionHead?: Face;
 };
 
 /** What of a look the styles are made from, as `frameFromLook` takes it. */
@@ -212,6 +214,7 @@ export type StyleInput = {
   look: Pick<LookNumbers, 'body' | 'leading' | 'headings'> & {
     abstract?: PaperLook['abstract'];
     theorems?: ServedTheorems;
+    captionHead?: PaperLook['captionHead'];
   };
   report?: { what: string; tex: number | null }[];
 };
@@ -316,6 +319,7 @@ export function stylesFromLook(file: StyleInput): PageStyles {
     },
     theorems,
     approximate: look.body.type === 'Type3' || faces.some((f) => !f.exact),
+    ...(look.captionHead && { captionHead: faceOf(look.captionHead.font) }),
   };
 }
 
@@ -356,6 +360,11 @@ export function styleVariables(s: PageStyles): Record<string, string> {
     ...(s.abstract.title && { '--pg-abstract-title-size': px(s.abstract.title.size) }),
     '--pg-footnote-size': px(s.footnote.size),
     '--pg-footnote-line': px(s.footnote.lineH),
+    // Only its slant and weight: the head is in the caption's own family and size.
+    ...(s.captionHead && {
+      '--pg-cap-head-style': s.captionHead.style,
+      '--pg-cap-head-weight': String(s.captionHead.weight),
+    }),
   };
   // The galley's h2 is level 1 (the title is h1).
   for (const l of [1, 2, 3, 4, 5] as const) {
@@ -430,6 +439,8 @@ export type ServedLook = Pick<
   abstract?: PaperLook['abstract'];
   /** How each theorem-like environment was printed (P32); absent from looks made before it. */
   theorems?: ServedTheorems;
+  /** The font a caption's head is printed in; absent from looks made before it. */
+  captionHead?: PaperLook['captionHead'];
   confidence: 'high' | 'low';
   reasons: string[];
   usable: boolean;

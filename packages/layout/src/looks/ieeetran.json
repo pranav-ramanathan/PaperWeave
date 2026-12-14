@@ -61,6 +61,7 @@
     }
   },
   "theorems": {},
+  "captionHead": null,
   "fonts": [
     {
       "name": "NimbusRomNo9L-Regu",
@@ -73,7 +74,7 @@
     { "name": "NimbusRomNo9L-MediItal", "type": "Type1", "chars": 19, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 6,
+  "v": 7,
   "confidence": "high",
   "reasons": [],
   "usable": true,

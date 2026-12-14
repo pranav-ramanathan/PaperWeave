@@ -699,6 +699,17 @@ describe('the traps', () => {
   });
 });
 
+test("the font a caption's head is printed in, from the lines that start with one", () => {
+  // ACM's "Figure 1." in bold Libertine; plain Times in the JEPA paper; none without captions.
+  expect(learnLook(input('copied-perturbed')).captionHead).toEqual({
+    font: 'LinLibertineTB',
+    agree: 1,
+    n: 34,
+  });
+  expect(learnLook(input('lind-jepa')).captionHead?.font).toBe('NimbusRomNo9L-Regu');
+  expect(learnLook(input('ams-multifile')).captionHead).toBeNull();
+});
+
 describe("the look's version", () => {
   // The worker keeps a paper's look for every later build whose key matches, and the key holds
   // LOOK_VERSION but not the body (apps/workers/src/pagesjobs.ts lookKey): a look stored by older
@@ -723,6 +734,8 @@ describe("the look's version", () => {
     5: '5c43d45a07f60f623b0ee4634d35ea5d3297c28261c105f3ead17311c7e77762',
     // Headings in small capitals take the nominal size and a printed number gap is measured.
     6: 'f5c1659b61e7f779053aff5e18ac240c3e158c64cca2a2ea00df1cdaa9ec2469',
+    // The font a caption's head is printed in (`captionHead`): ICML's italic "Figure 1.".
+    7: 'c1f7d508b637575b3383dc02241912b8731bfd5589347a0dbed0a2d8b69e0873',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {

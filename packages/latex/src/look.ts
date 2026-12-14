@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 6;
+export const LOOK_VERSION = 7;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -204,6 +204,12 @@ export type PaperLook = {
   headings: Partial<Record<HeadingCmd, HeadingStyle>>;
   /** How each theorem-like environment's head and body were printed (P32), by name. */
   theorems: Record<string, TheoremStyle>;
+  /**
+   * The font a caption's head ("Figure 1.", "Table 2:") is printed in, the commonest over the
+   * captions found, and how many agreed: ICML's is italic, others bold or the caption's own.
+   * Null where no caption was found.
+   */
+  captionHead: { font: string; agree: number; n: number } | null;
   fonts: { name: string; type: string; chars: number; sizes: number[] }[];
   /** Milliseconds it took, when the caller timed it; 0 otherwise, so a look is reproducible. */
   ms: number;
@@ -391,6 +397,9 @@ type Line = {
   body: boolean;
   used?: boolean;
 };
+
+/** A caption's head as classes print it at the start of its line: "Figure 1.", "Fig. 2:", "Table 3.1:". */
+const CAPTION_HEAD = /^(?:Figure|Fig\.|Table)\s*[0-9]+(?:\.[0-9]+)*[a-z]?\s*[:.](?:\s|$)/;
 
 const fontKey = (it: LookItem) => `${it.font}@${round(it.size, 0.01).toFixed(2)}`;
 
@@ -598,6 +607,12 @@ export function learnLook(input: LookInput): PaperLook {
 
   // ---- lines, and the body lines long enough to show where a column starts and ends
   const lines = linesOf(pages, bodyKey);
+
+  // ---- the font of a caption's head: a line that starts "Figure 1." or "Table 2:"
+  const heads = lines
+    .filter((l) => CAPTION_HEAD.test(l.text))
+    .map((l) => fonts[l.items[0].font]?.name ?? l.items[0].font);
+  const headVote = heads.length ? vote(heads) : null;
   const twoSided =
     !!tex?.twoside &&
     tex.oddsidemargin !== undefined &&
@@ -880,6 +895,7 @@ export function learnLook(input: LookInput): PaperLook {
     folio: folio && { x: r2(folio.x), y: r2(folio.y), n: folio.n },
     headings,
     theorems,
+    captionHead: headVote && { font: headVote.v, agree: r2(headVote.agree), n: heads.length },
     fonts: [...usage]
       .sort((a, b) => b[1].chars - a[1].chars)
       .map(([id, u]) => ({

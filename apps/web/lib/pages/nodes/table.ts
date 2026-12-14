@@ -139,7 +139,7 @@ export const TABLE_CSS = `
 .pg-root .pg-galley .pg-tab .pg-tab-cap,.pg-root .pg-galley .pg-tab .pg-tab-cap *{text-wrap-mode:wrap!important}
 .pg-tab .pg-tab-text{display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
 .pg-tab .pg-tab-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
-.pg-tab .pg-tab-text p::before{content:var(--pg-tab-label,"")}
+.pg-tab .pg-tab-text p::before{content:var(--pg-tab-label,"");font-style:var(--pg-cap-head-style,normal);font-weight:var(--pg-cap-head-weight,400)}
 .pg-tab .pg-tab-after{font-size:0;line-height:0}
 .pg-tab .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
 .pg-root[data-reading] .pg-hard-wrap .pg-tab{display:none}
