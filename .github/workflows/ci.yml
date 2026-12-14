@@ -29,19 +29,19 @@ jobs:
       - id: changes
         uses: ./.github/actions/changes
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - if: steps.changes.outputs.check != 'format'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-          # Words only: nothing is installed, so there is no store to restore (7 s).
-          cache: ${{ steps.changes.outputs.check != 'format' && 'pnpm' || '' }}
+          cache: pnpm
       - if: steps.changes.outputs.check != 'format'
         run: pnpm install --frozen-lockfile
       - if: steps.changes.outputs.check != 'format'
         run: pnpm lint
       # Words only (.github/test-areas.yml, `check: format`): eslint reads none of them, and
       # prettier judges each file by itself, so the changed files are the whole of it. The
-      # lockfile's prettier alone, not the whole install (test_test_areas.py holds .prettierrc to
-      # no plugins).
+      # lockfile's prettier alone, on the runner's own Node: setting up Node 22 and the install
+      # are 8 of this job's 18 seconds (test_test_areas.py holds .prettierrc to no plugins).
       - if: steps.changes.outputs.check == 'format'
         env:
           BASE: ${{ steps.changes.outputs.base }}
