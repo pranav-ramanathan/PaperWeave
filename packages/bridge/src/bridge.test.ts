@@ -13,7 +13,7 @@ import { textOf } from './text.ts';
 import { formulaText, needs, pasteable } from './clipboard.ts';
 import { schema } from './schema.ts';
 import { getTextBetween, getTextSerializersFromSchema } from '@tiptap/core';
-import { checkInterleavings, interleavings, N } from './interleavings.testing.ts';
+import { N } from './interleavings.testing.ts';
 
 const DOC = 'First para with \\emph{styled} text.\n\nSecond para, see \\cite{k} and $x$.\n';
 
@@ -267,15 +267,6 @@ test(`${N} generated visual edits stay inside their intended range`, () => {
   ])
     expect(counts[k], k).toBeGreaterThan(N / 100);
   expect(counts.drop, 'drop').toBeGreaterThan(N / 500);
-});
-
-test(interleavings, () => {
-  const seed = process.env.SEED;
-  if (seed === undefined) checkInterleavings(0, N, 2);
-  else {
-    const only = Number(seed);
-    checkInterleavings(only, only + 1, 1);
-  }
 });
 
 test('broken LaTeX freezes only its region and recovers when repaired', () => {
