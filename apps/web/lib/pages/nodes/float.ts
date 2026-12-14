@@ -122,7 +122,7 @@ export const FIGURE_CSS = `
 .pg-fig-cap .pg-fig-text{display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
 .pg-fig-cap .pg-fig-text:focus{box-shadow:0 0 0 1.5px #2f6fd0}
 .pg-fig-cap .pg-fig-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
-.pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"")}
+.pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"");font-style:var(--pg-cap-head-style,normal);font-weight:var(--pg-cap-head-weight,400)}
 .pg-fig-cap .pg-fig-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
 .pg-hard-wrap .pg-hard-line{z-index:2}
 .pg-root[data-reading] .pg-fig-cap{position:static}

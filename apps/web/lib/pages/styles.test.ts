@@ -310,3 +310,23 @@ test("a served look's TeX numbers are PDF points, the body size too (G1-F2)", ()
   expect(stylesFromLook(file).body.size).toBeCloseTo((10.95 / 72.27) * 96, 9);
   expect(nominal(r['body size (\\f@size, nominal)']!)).toBe(11);
 });
+
+test("a caption's head is set in the slant and weight the PDF printed it in", () => {
+  const head = (font: string) =>
+    styleVariables(
+      stylesFromLook({ look: { ...article.look, captionHead: { font, agree: 1, n: 3 } } }),
+    );
+  // ICML: "Figure 1." in italic Times; others in bold.
+  expect(head('NimbusRomNo9L-ReguItal')).toMatchObject({
+    '--pg-cap-head-style': 'italic',
+    '--pg-cap-head-weight': '400',
+  });
+  expect(head('NimbusRomNo9L-Medi')).toMatchObject({
+    '--pg-cap-head-style': 'normal',
+    '--pg-cap-head-weight': '700',
+  });
+  // A look made before it found captions says nothing: the head stays as the caption is.
+  expect(
+    styleVariables(stylesFromLook({ look: article.look }))['--pg-cap-head-style'],
+  ).toBeUndefined();
+});
