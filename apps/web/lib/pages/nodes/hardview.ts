@@ -739,12 +739,18 @@ export function createHard(env: HardEnv): Hards {
     if (!hardHere(node) || covers.has(node)) return undefined;
     const pieces = piecesOf(node);
     if (!pieces || stateOf(node) === 'source') return undefined;
-    // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
-    const one = pieces.length === 1 && !(open && open.node === node && open.open?.inPlace === null);
-    const r = pieces[0]!;
-    const fullWidth = r.fit === 'text' || envOfNode(node) === 'twocolumn';
-    const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     const what = envOfNode(node);
+    const float = isFigure(what) || isTable(what);
+    // A picture in pieces (across a page) is set as the layout can: one box goes on one page.
+    // Open, its source under it, a block is set from the one before it, as one that grew is; a
+    // float stays where the build set it (LaTeX moved it there, not where it is written): a table
+    // at the head of a column, opened, was set a page later.
+    const one =
+      pieces.length === 1 &&
+      (float || !(open && open.node === node && open.open?.inPlace === null));
+    const r = pieces[0]!;
+    const fullWidth = r.fit === 'text' || what === 'twocolumn';
+    const span = one && fullWidth && env.frame.cols > 1 ? env.frame.cols : 1;
     const restored =
       one && open?.node !== node && r.hash === hashOf(node)
         ? env.historyCrop?.(node, r)
@@ -755,7 +761,7 @@ export function createHard(env: HardEnv): Hards {
       height: height(node),
       preserveHeight: true,
       ...(span > 1 ? { span } : {}),
-      ...(isFigure(what) || isTable(what) ? { float: true } : {}),
+      ...(float ? { float: true } : {}),
       ...(one ? { at: { page: at.page, x: at.x, y: at.y } } : {}),
     };
   };
