@@ -15,6 +15,7 @@ import { replica } from '../../../../packages/bridge/src/harness';
 import {
   type AtomSaid,
   atomBeside,
+  emptyBox,
   eraseKey,
   erasePlugin,
   HEADING_JOIN_REFUSED,
@@ -394,4 +395,123 @@ test("a key between two paragraphs, or inside a title, is not the heading join's
   expect(press('Delete')).toBe(false);
   paper.select(title.nodeSize + 2);
   expect(press('Backspace')).toBe(false);
+});
+
+// ---- An environment emptied of its words (the owner's report: the abstract, deleted whole, then
+// typed in again, went in before its `\begin`). It stays, and goes only on purpose.
+
+/** A paper whose erase keys go through the bridge, and what the page said. */
+function boxKeys(
+  src: string,
+  atom: (node: PMNode) => AtomSaid = (node) => ({ name: namedBySource(node) }),
+) {
+  const { paper, heard } = paperKeys(src);
+  const view = {
+    get state() {
+      return paper.state;
+    },
+    dom: { ownerDocument: { getSelection: () => null } },
+    dispatch: paper.dispatch,
+  } as unknown as EditorView;
+  // The undo history is told where a step of its own starts and ends: heard here as a mark.
+  const ownStep = () => void heard.push('|');
+  const env = { editable: () => true, say: (m: string) => void heard.push(m), atom, ownStep };
+  const press = (key: 'Backspace' | 'Delete', repeat = false) => {
+    let prevented = false;
+    const event = { key, repeat, preventDefault: () => void (prevented = true) };
+    const taken = eraseKey(view, event as unknown as KeyboardEvent, env);
+    expect(prevented, "a key that is taken is not the browser's too").toBe(taken);
+    return taken;
+  };
+  return { paper, heard, press };
+}
+
+test('an empty environment is found from the empty paragraph inside it, and nowhere else', () => {
+  const raw = (src: string) => n.raw_block.create({ src });
+  const doc = n.doc.create(null, [
+    p('Before.'),
+    raw('\\begin{abstract}'),
+    p(),
+    raw('\\end{abstract}'),
+    p(),
+    raw('\\begin{theorem}[Zorn]'),
+    p('Words.'),
+    raw('\\end{theorem}'),
+    raw('\\begin{quote}'),
+    p(),
+    p(),
+    raw('\\end{quote}'),
+    raw('\\begin{lemma}'),
+    p(),
+    raw('\\end{proof}'),
+  ]);
+  expect(emptyBox(doc, startOf(doc, 2) + 1)).toEqual({
+    env: 'abstract',
+    from: startOf(doc, 1),
+    to: startOf(doc, 4),
+  });
+  // An empty paragraph outside one, a paragraph with words, one of two paragraphs (the second is
+  // one just opened with Enter), and a `\begin` whose `\end` is another's.
+  for (const i of [0, 4, 6, 9, 10, 13])
+    expect(emptyBox(doc, startOf(doc, i) + 1), `${i}`).toBeNull();
+});
+
+test.each(['Backspace', 'Delete'] as const)(
+  '%s in an emptied abstract: the first press warns, the second deletes it whole, and says so',
+  (key) => {
+    const src =
+      'Before it.\n\n\\begin{abstract}\n  Words of it.\n\\end{abstract}\n\n\\section{One}\n';
+    const { paper, heard, press } = boxKeys(src);
+    const words = paper.state.doc.child(2);
+    const at = startOf(paper.state.doc, 2) + 1;
+    paper.select(at, at + words.content.size);
+    // The keys that empty it are the editor's own: the abstract stays, the caret in it.
+    expect(press(key)).toBe(false);
+    expect(paper.dispatch(paper.state.tr.deleteSelection())).toBe(true);
+    const empty = 'Before it.\n\n\\begin{abstract}\n  \n\\end{abstract}\n\n\\section{One}\n';
+    expect(paper.src).toBe(empty);
+    expect(paper.state.selection.head).toBe(at);
+    // The key held down that emptied it goes no further, and says nothing.
+    expect(press(key, true)).toBe(true);
+    expect(press(key, true)).toBe(true);
+    expect(heard).toEqual([]);
+    expect(press(key)).toBe(true);
+    expect(paper.src).toBe(empty);
+    expect(heard).toEqual([`Abstract is empty; ${key} again to delete it.`]);
+    // The caret gone elsewhere and back: warned again, not deleted.
+    paper.select(2);
+    paper.select(at);
+    expect(press(key)).toBe(true);
+    expect(paper.src).toBe(empty);
+    expect(press(key)).toBe(true);
+    expect(paper.src).toBe('Before it.\n\n\\section{One}\n');
+    expect(heard).toEqual([
+      `Abstract is empty; ${key} again to delete it.`,
+      `Abstract is empty; ${key} again to delete it.`,
+      // Deleted as a step of the undo history of its own: one undo brings back it alone.
+      '|',
+      '|',
+      'Abstract deleted. Undo brings it back.',
+    ]);
+    paper.check();
+  },
+);
+
+test('an empty theorem is named by its head, and typing after the warning keeps it', () => {
+  const src = '\\begin{lemma}[Zorn]\n\\end{lemma}\n\nAfter.\n';
+  const { paper, heard, press } = boxKeys(src, (node) =>
+    node.type.name === 'raw_block'
+      ? { name: 'the head of Lemma 2 (Zorn)', hidden: true, whole: 'Lemma 2 (Zorn)' }
+      : { name: namedBySource(node) },
+  );
+  paper.select(2);
+  expect(press('Backspace')).toBe(true);
+  expect(heard).toEqual(['Lemma 2 (Zorn) is empty; Backspace again to delete it.']);
+  expect(paper.dispatch(paper.state.tr.insertText('x'))).toBe(true);
+  expect(paper.src).toBe('\\begin{lemma}[Zorn]\nx\n\\end{lemma}\n\nAfter.\n');
+  // With a word in it, Backspace at its start is the head's again: refused, as before.
+  paper.select(2);
+  expect(press('Backspace')).toBe(true);
+  expect(paper.src).toBe('\\begin{lemma}[Zorn]\nx\n\\end{lemma}\n\nAfter.\n');
+  expect(heard[1]).toContain('goes only with the whole of Lemma 2 (Zorn)');
 });

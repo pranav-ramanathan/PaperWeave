@@ -30,6 +30,13 @@
 // until something is typed in it): the editor's own key removed the paragraph and selected the
 // table, with nothing said, and the next press deleted it.
 //
+// An environment that holds blocks (the abstract, a theorem, a quote) is not an atom, and the keys
+// that empty it leave it: its `\begin` and `\end` lines stay, with an empty paragraph between
+// them to type in (the bridge's model). The owner emptied the abstract, and the next words went in
+// before it. It goes only on purpose: in the empty paragraph, the first press says "… is empty;
+// Backspace again to delete it." and the second deletes the whole of it and says so. A key held
+// down (the one that deleted its last words) does neither.
+//
 // The features say how their atoms are named (`MountedFeature.atom`); what none names is named by
 // its LaTeX.
 //
@@ -40,7 +47,7 @@
 // says why. Before, the key did nothing and said nothing.
 import { joinBackward, joinForward } from '@tiptap/pm/commands';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, type Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
 /** What a feature says of an atom it draws, for the keys that would delete it. */
@@ -64,6 +71,8 @@ export type EraseEnv = {
   say?(message: string): void;
   /** How the atom at `pos` is named, and whether a key may select or delete it. */
   atom(node: PMNode, pos: number): AtomSaid;
+  /** What is done next is a step of the undo history of its own, whenever it is done. */
+  ownStep?(): void;
 };
 
 /** At most `n` characters of an atom's LaTeX, on one line. */
@@ -111,6 +120,36 @@ export function atomBeside(doc: PMNode, at: number, back: boolean): number | nul
   return null;
 }
 
+/** An environment with nothing in it, around the empty paragraph it has for its words. */
+export type EmptyBox = { env: string; from: number; to: number };
+
+/**
+ * The empty environment whose empty paragraph `at` is in: from its `\begin` line to the end of
+ * its `\end` line. Null anywhere else.
+ */
+export function emptyBox(doc: PMNode, at: number): EmptyBox | null {
+  const $at = doc.resolve(at);
+  const para = $at.parent;
+  if ($at.depth !== 1 || para.type.name !== 'paragraph' || para.content.size) return null;
+  const i = $at.index(0);
+  if (!i || i + 1 >= doc.childCount) return null;
+  const [open, close] = [doc.child(i - 1), doc.child(i + 1)];
+  if (open.type.name !== 'raw_block' || close.type.name !== 'raw_block') return null;
+  const env = /^\\begin\{([^{}]+)\}/.exec(String(open.attrs.src))?.[1];
+  if (!env || close.attrs.src !== `\\end{${env}}`) return null;
+  return { env, from: $at.before() - open.nodeSize, to: $at.after() + close.nodeSize };
+}
+
+/** An empty environment's name as the page says it: its theorem's ("Lemma 2"), else its own. */
+export const boxName = (doc: PMNode, box: EmptyBox, env: Pick<EraseEnv, 'atom'>) =>
+  env.atom(doc.nodeAt(box.from)!, box.from).whole ?? box.env[0]!.toUpperCase() + box.env.slice(1);
+
+/**
+ * The caret a key in an empty environment said the next one deletes it at. A change to the text
+ * or a caret put anywhere, there again too, makes another selection, and the warning is said again.
+ */
+const warned = new WeakMap<EditorView, Selection>();
+
 /** The caret as the screen has it: a key hard on the heels of another finds the editor behind. */
 function caretOf(view: EditorView): number | null {
   const sel = view.dom.ownerDocument.getSelection();
@@ -157,6 +196,23 @@ export function eraseKey(view: EditorView, event: KeyboardEvent, env: EraseEnv):
     return true;
   }
   if (!selection.empty) return false;
+  const box = emptyBox(doc, selection.head);
+  if (box) {
+    event.preventDefault();
+    if (event.repeat) return true;
+    const name = boxName(doc, box, env);
+    if (warned.get(view) !== selection) {
+      warned.set(view, selection);
+      env.say?.(`${name} is empty; ${key} again to delete it.`);
+      return true;
+    }
+    // A step of its own: one undo brings back the environment, and only it.
+    env.ownStep?.();
+    view.dispatch(view.state.tr.delete(box.from, box.to).scrollIntoView());
+    env.ownStep?.();
+    if (view.state.doc !== doc) env.say?.(`${name} deleted. Undo brings it back.`);
+    return true;
+  }
   const pos = atomBeside(doc, caretOf(view) ?? selection.head, key === 'Backspace');
   if (pos === null) return false;
   const node = doc.nodeAt(pos)!;
