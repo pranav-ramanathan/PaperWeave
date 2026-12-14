@@ -68,6 +68,8 @@ export type PrintedCaption = {
    * are one run of the PDF's text: then a word space is put after it.
    */
   lead?: number;
+  /** From one of its baselines to the next, in points, where it has more than one line. */
+  pitch?: number;
 };
 
 /**
@@ -98,7 +100,17 @@ export function printedCaption(
       if (head === label && /^\S/.test(next.s)) lead = next.x - line.runs[0]!.x;
     }
     const rows = [first.slice(m[0].length), ...lines.slice(i + 1).map(lineText)];
-    return { label, baseline: y, size, lines: rows.length, rows, ...(lead ? { lead } : {}) };
+    const after = lines.slice(i + 1);
+    const pitch = after.length ? (after[after.length - 1]!.y - y) / after.length : 0;
+    return {
+      label,
+      baseline: y,
+      size,
+      lines: rows.length,
+      rows,
+      ...(lead ? { lead } : {}),
+      ...(pitch ? { pitch } : {}),
+    };
   }
   return null;
 }
@@ -202,6 +214,9 @@ const EDGE_PX = Math.ceil((CROP_EDGE * 96) / 72);
 // are on again, as on the page (pages-view.css), where its lines are measured with them.
 // The caption covers the crop's edge too (hard.ts draws it beside the crop): the PDF's own caption
 // under it reaches into that edge, and showed there beside the words set over it.
+// The space the source has before a caption's words (`pg-fig-lead`, `setLines`) is drawn as
+// nothing, and takes no height either: at no size but the caption's line height, its line box
+// stood that high around the baseline, half of it below, and made the first line a third taller.
 export const FIGURE_CSS = `
 .pg-hard-wrap .pg-fig-cap{position:absolute;left:0;right:-${EDGE_PX}px;padding-right:${EDGE_PX}px;z-index:1;box-sizing:border-box;text-align:center;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font:400 var(--pg-caption-size,var(--pg-size))/var(--pg-caption-line,var(--pg-line)) var(--pages-font-body,var(--pw-font-serif)),serif}
 .pg-root .pg-galley .pg-fig-cap,.pg-root .pg-galley .pg-fig-cap *{text-wrap-mode:wrap!important}
@@ -213,7 +228,7 @@ export const FIGURE_CSS = `
 .pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"");margin-right:var(--pg-fig-gap,.25em);font-style:var(--pg-cap-head-style,normal);font-weight:var(--pg-cap-head-weight,400)}
 .pg-fig-cap .pg-fig-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
 .pg-hard-wrap .pg-hard-line{z-index:2}
-.pg-fig-cap .pg-fig-text .pg-fig-lead{font-size:0!important;word-spacing:0!important}
+.pg-fig-cap .pg-fig-text .pg-fig-lead{font-size:0!important;line-height:0!important;word-spacing:0!important}
 .pg-root[data-reading] .pg-fig-cap{position:static;padding-right:0}
 .pg-hard-wrap .pg-fig-bar{display:none;position:absolute;bottom:100%;right:0;margin-bottom:2px;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:flex-end;z-index:3;gap:2px;align-items:center;padding:2px;background:#fff;border-radius:3px;box-shadow:0 0 0 1px #9db4d6,0 2px 6px rgb(0 0 0 / 15%);font:400 12px/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#1d2a3a;text-indent:0;white-space:nowrap;word-spacing:normal}
 .pg-hard-wrap.ProseMirror-selectednode .pg-fig-bar,.pg-hard-wrap .pg-fig-bar:focus-within{display:flex}
@@ -555,9 +570,10 @@ export class Figure {
     const p = this.place;
     let extra = 0;
     if (p && !this.cap.hidden) {
-      // In the size the PDF printed it in, on TeX's usual baselines for that size.
+      // In the size the PDF printed it in, on its baselines (TeX's usual ones for that size, where
+      // it has one line).
       const size = p.printed.size * p.px;
-      const lineH = 1.2 * size;
+      const lineH = (p.printed.pitch ?? 1.2 * p.printed.size) * p.px;
       this.cap.style.fontSize = `${size}px`;
       this.cap.style.lineHeight = `${lineH}px`;
       // Its first line's baseline where the PDF has it: the probe is a line of the same type,

@@ -38,6 +38,8 @@ test('the caption the build printed: its head, its first baseline and its lines'
     rows: ['Mean wait against the arrival rate, over every', 'morning of the survey.'],
     // The head is a run of its own: its words start 50 points on, where the next run does.
     lead: 50,
+    // Its baselines are 12 points apart.
+    pitch: 12,
   });
   // IEEEtran's "Fig. 2." and a sub-number.
   expect(printedCaption([run('x', 10, 130), run('Fig. 2. Counts.', 10, 180)], rect)?.label).toBe(
