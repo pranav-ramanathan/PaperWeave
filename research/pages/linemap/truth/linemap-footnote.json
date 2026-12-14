@@ -1,5 +1,5 @@
 {
-  "about": "LINEMAP-FOOTNOTE (7 Dec 2026): blocks the line map of packages/latex proves that the spike did not, each a paragraph with a footnote. Checked by the spike's marker check (scripts/pages/linemap-spike.ts truth, run with the package's lineMap() in place of the spike's own, on all six papers with --heldout): every exact block of every paper checked, no line end and no last line wrong. With LINEMAP_SABOTAGE=1 on adenkf, 279 of 279 moved line ends were caught. linemap.sandbox.test.ts holds these blocks to these lines. P15b (8 Dec 2026): three list items of dawn-thermal, each bullet printed as one piece with its first words (Times), checked the same way on dawn-thermal (--heldout): 54 of 54 exact blocks checked, no line end and no last line wrong; with LINEMAP_SABOTAGE=1, 449 of 449 moved line ends caught.",
+  "about": "LINEMAP-FOOTNOTE (7 Dec 2026): blocks the line map of packages/latex proves that the spike did not, each a paragraph with a footnote. Checked by the spike's marker check (scripts/pages/linemap-spike.ts truth, run with the package's lineMap() in place of the spike's own, on all six papers with --heldout): every exact block of every paper checked, no line end and no last line wrong. With LINEMAP_SABOTAGE=1 on adenkf, 279 of 279 moved line ends were caught. linemap.sandbox.test.ts holds these blocks to these lines. P15b (8 Dec 2026): three list items of dawn-thermal, each bullet printed as one piece with its first words (Times), checked the same way on dawn-thermal (--heldout): 54 of 54 exact blocks checked, no line end and no last line wrong; with LINEMAP_SABOTAGE=1, 449 of 449 moved line ends caught. UNMAPPED-THEOREMS (14 Dec 2026): the map parses a paper's own \\newtheorem names as prose, as the editor does, so their bodies are blocks: nine more exact blocks (five of amortized-evidence, four of adenkf: the bodies of their assumptions and the lists in them). Checked the same way, with the marker build marking those bodies too, on amortized-evidence, adenkf and dawn-thermal (--heldout): every exact block checked (339, 153 and 54), no line end and no last line wrong; with LINEMAP_SABOTAGE=1, 734 of 737 moved line ends caught on amortized-evidence (the other three could not be checked) and 282 of 282 on adenkf.",
   "truth": {
     "iclr-main": {
       "exactBlocks": 359,
@@ -10,11 +10,11 @@
       "lastLinesWrong": 0
     },
     "amortized-evidence": {
-      "exactBlocks": 334,
-      "exactBlocksChecked": 334,
-      "lineEndsChecked": 1014,
+      "exactBlocks": 339,
+      "exactBlocksChecked": 339,
+      "lineEndsChecked": 1021,
       "lineEndsWrong": 0,
-      "lastLinesChecked": 334,
+      "lastLinesChecked": 339,
       "lastLinesWrong": 0
     },
     "copied-perturbed": {
@@ -42,11 +42,11 @@
       "lastLinesWrong": 0
     },
     "adenkf": {
-      "exactBlocks": 149,
-      "exactBlocksChecked": 149,
-      "lineEndsChecked": 428,
+      "exactBlocks": 153,
+      "exactBlocksChecked": 153,
+      "lineEndsChecked": 432,
       "lineEndsWrong": 0,
-      "lastLinesChecked": 149,
+      "lastLinesChecked": 153,
       "lastLinesWrong": 0
     }
   },
@@ -292,6 +292,238 @@
           "width": 227.78,
           "lead": 0,
           "to": 9148,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "amortized-evidence",
+      "file": "manuscript.tex",
+      "from": 54558,
+      "to": 54714,
+      "lines": [
+        {
+          "page": 15,
+          "y": 532.35,
+          "to": 54688,
+          "next": 54689,
+          "hyphen": false,
+          "how": "before-atom"
+        },
+        {
+          "page": 15,
+          "y": 549.09,
+          "to": 54714,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "amortized-evidence",
+      "file": "manuscript.tex",
+      "from": 54980,
+      "to": 55078,
+      "lines": [
+        {
+          "page": 15,
+          "y": 616.04,
+          "to": 55078,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "amortized-evidence",
+      "file": "manuscript.tex",
+      "from": 55079,
+      "to": 55211,
+      "lines": [
+        {
+          "page": 15,
+          "y": 632.77,
+          "to": 55187,
+          "next": 55188,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 15,
+          "y": 649.51,
+          "to": 55211,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "amortized-evidence",
+      "file": "manuscript.tex",
+      "from": 175361,
+      "to": 175467,
+      "lines": [
+        {
+          "page": 51,
+          "y": 244.28,
+          "to": 175404,
+          "next": 175405,
+          "hyphen": false,
+          "how": "before-atom"
+        },
+        {
+          "page": 51,
+          "y": 261.02,
+          "to": 175467,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "amortized-evidence",
+      "file": "manuscript.tex",
+      "from": 175645,
+      "to": 176131,
+      "lines": [
+        {
+          "page": 51,
+          "y": 308.55,
+          "to": 175777,
+          "next": 175778,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 51,
+          "y": 325.29,
+          "to": 175879,
+          "next": 175880,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 51,
+          "y": 342.02,
+          "to": 175978,
+          "next": 175979,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 51,
+          "y": 358.76,
+          "to": 176077,
+          "next": 176078,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 51,
+          "y": 375.5,
+          "to": 176131,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "adenkf",
+      "file": "main.tex",
+      "from": 34647,
+      "to": 34773,
+      "lines": [
+        {
+          "page": 9,
+          "y": 106.33,
+          "to": 34746,
+          "next": 34747,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 9,
+          "y": 119.87,
+          "to": 34773,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "adenkf",
+      "file": "main.tex",
+      "from": 34774,
+      "to": 35130,
+      "lines": [
+        {
+          "page": 9,
+          "y": 133.42,
+          "to": 34928,
+          "next": 34929,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 9,
+          "y": 146.97,
+          "to": 35048,
+          "next": 35049,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 9,
+          "y": 160.52,
+          "to": 35130,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "adenkf",
+      "file": "main.tex",
+      "from": 42849,
+      "to": 42949,
+      "lines": [
+        {
+          "page": 11,
+          "y": 106.33,
+          "to": 42944,
+          "next": 42945,
+          "hyphen": false,
+          "how": "text"
+        },
+        {
+          "page": 11,
+          "y": 119.87,
+          "to": 42949,
+          "next": null,
+          "hyphen": false,
+          "how": "end"
+        }
+      ]
+    },
+    {
+      "paper": "adenkf",
+      "file": "main.tex",
+      "from": 43058,
+      "to": 43273,
+      "lines": [
+        {
+          "page": 11,
+          "y": 151.9,
+          "to": 43273,
           "next": null,
           "hyphen": false,
           "how": "end"

@@ -405,6 +405,51 @@ test('an item whose label the PDF gives as one piece with its first words, after
   expect(result.blocks[1].lines[0]).toMatchObject({ to: end(SRC, 'First item'), how: 'text' });
 });
 
+describe('every paragraph the build saw is a block of the map, even with nothing to read', () => {
+  // An unedited paper said five of its parts had "changed since the build": the map had no
+  // block for them, and the page knows a block as built only by its hash in the map.
+  const SRC =
+    '\\newtheorem{assumption}{Assumption}\n' +
+    '\n' +
+    'Alpha beta gamma.\n' +
+    '\n' +
+    '\\verb|\\x{...}|\n' +
+    '\n' +
+    '\\begin{assumption}\n' +
+    '  The set $X$ is finite.\n' +
+    '  \\label{ass:x}\n' +
+    '\\end{assumption}\n';
+  const LINES: Line[] = [
+    { y: 100, box: 4, words: [w('Alpha', 3), w('beta', 3), w('gamma.', 4)] },
+    { y: 112, box: 6, words: [w('\\x{...}', 6)] },
+    { y: 124, box: 10, words: [w('The', 8), w('set', 8), w('X', 8), w('is', 8), w('finite.', 9)] },
+  ];
+  const result = map(SRC, LINES);
+
+  test('a paragraph of commands alone (\\verb|...|) is `none`, with its hash and no lines', () => {
+    const at = start(SRC, '\\verb');
+    const block = result.blocks.find((b) => b.from === at);
+    expect(block).toMatchObject({
+      confidence: 'none',
+      why: 'nothing to read',
+      lines: [],
+      to: end(SRC, '...}|'),
+      hash: blockHash('\\verb|\\x{...}|'),
+    });
+  });
+
+  test("the body of the paper's own \\newtheorem is a paragraph, mapped like a lemma's", () => {
+    const block = result.blocks.find((b) => b.from === start(SRC, 'The set'));
+    expect(block).toMatchObject({ kind: 'para', confidence: 'exact', to: end(SRC, '{ass:x}') });
+    expect(block!.lines.map((l) => l.y)).toEqual([124]);
+  });
+
+  test('a paragraph of comments alone prints nothing, and is no block', () => {
+    const only = map('% a comment\n% and another\n\n', []);
+    expect(only.blocks).toEqual([]);
+  });
+});
+
 test('a line says how far into its box its first character is: a paragraph’s indent (G1-F27)', () => {
   const SRC = 'Alpha beta gamma\ndelta epsilon.\n\n';
   const result = map(SRC, [

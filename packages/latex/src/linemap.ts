@@ -10,7 +10,8 @@
 // parseSyncTeX(); the text of its pages as pdf.js reads it; the revision's source files). Made in
 // the spike P02 (docs/pages-spike-linemap.md), which measured it on six papers: 84% of blocks
 // exact, and 0 wrong among 480 lines checked by hand and 6,594 checked against TeX's own marks.
-import { parse, textblocks, type Piece } from './parse.ts';
+import { declaredTheorems } from './envs.ts';
+import { DEFAULT_TRANSPARENT, parse, textblocks, type Piece } from './parse.ts';
 import { QUIET_LINE } from './quiet.ts';
 import type { SyncBox, SyncTeX } from './synctex.ts';
 
@@ -354,8 +355,8 @@ function mapBlock(
   kind: 'para' | 'item',
 ): BlockLines | null {
   const U = units(text, pieces, start);
-  // Prose: something to read. A block of commands only (\maketitle, \input{...}) is not.
-  if (U.filter((u) => /\p{L}/u.test(u.c)).length < 2) return null;
+  // Nothing printed at all (a paragraph of comments): no block, as the page has none to find.
+  if (!U.length) return null;
   const from = U[0].from;
   const to = U.at(-1)!.to;
   const block: BlockLines = {
@@ -373,6 +374,13 @@ function mapBlock(
     block.lines = [];
     return block;
   };
+
+  // Prose: something to read. A block of commands only (\verb|...| as a paragraph of its own,
+  // \printAffiliationsAndNotice{}, \nocite{...}) has no text to prove a line end by, so it is
+  // given no lines. It is still a block of the map, with its hash: that is how the page knows
+  // the build saw it as it is now (carry.ts `asBuilt`). Left out, every such block read as edited
+  // since the build on a paper no one had touched.
+  if (U.filter((u) => /\p{L}/u.test(u.c)).length < 2) return fail('nothing to read', 'none');
 
   // The lines TeX made of the block's source lines. SyncTeX names a word by the source line TeX
   // was reading when it finished with it, so the block's last words carry the line after its
@@ -816,6 +824,13 @@ export function lineMap(input: {
 }): LineMap {
   const { sync, pages, texts } = input;
   const bySource = pdfLines(sync, pages);
+  // The paper's own theorems (\newtheorem{assumption}) are prose, as they are in the editor
+  // (server import.ts and labels.ts `proseEnvs`): their bodies are paragraphs, which the page asks
+  // the map for. Parsed with the defaults alone, such a body was inside one raw block and had no
+  // block here, so the page called it edited. Declared anywhere in the files rather than only in
+  // the root's preamble (the worker is not told the root, as blockrects.ts is not): a name the
+  // editor does not take as prose only adds a block the page never asks for.
+  const prose = new Set([...DEFAULT_TRANSPARENT, ...declaredTheorems(texts)]);
   const blocks: BlockLines[] = [];
   const headings: NonNullable<LineMap['headings']> = [];
   sync.inputs.forEach((path, index) => {
@@ -834,7 +849,7 @@ export function lineMap(input: {
       return lo + 1;
     };
     const file: File = { path, src, index, lineOf };
-    for (const b of parse(src).blocks) {
+    for (const b of parse(src, prose).blocks) {
       if (b.body.kind === 'heading') {
         headings.push({ file: path, from: b.start, hash: blockHash(b.body.text) });
         continue;
