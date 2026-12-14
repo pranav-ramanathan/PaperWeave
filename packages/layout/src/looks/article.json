@@ -21,7 +21,7 @@
     "bottomFromLastBaseline": 169.14
   },
   "textBlock": { "width": 343.71, "firstToLastBaseline": 537.98, "linesPerColumn": 46 },
-  "parIndent": { "value": 14.94, "agree": 1, "n": 22 },
+  "parIndent": { "value": 14.94, "agree": 1, "n": 21 },
   "folio": { "x": 306, "y": 139.3, "n": 5 },
   "headings": {
     "section": {
@@ -67,7 +67,7 @@
     { "name": "CMBX9", "type": "Type1", "chars": 8, "sizes": [8.97] }
   ],
   "ms": 0,
-  "v": 7,
+  "v": 8,
   "confidence": "high",
   "reasons": [],
   "usable": true,
