@@ -1,8 +1,9 @@
 // Pages, the sheets (sheets.ts): the text block on a sheet, and what of a sheet is the page's
 // furniture, drawn as the PDF prints it (the running head and its rule, a margin's line numbers,
 // the foot), while the text block is the page's own.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { classLook } from './classlooks';
+import { CROP_EDGE } from './crops';
 import { ARTICLE, bodyOf, frameFromLook, furnitureHole, PX } from './sheets';
 import { reportOf } from './styles';
 
@@ -47,4 +48,13 @@ describe('the furniture', () => {
       if (f.folio !== null) expect(f.folio < hole.y || f.folio > hole.y + hole.h).toBe(true);
     },
   );
+});
+
+test('the furniture starts where a crop stops drawing, CROP_EDGE past the text block', async () => {
+  // Nothing may be left between them: an overfull line's ink past the column is in one or the other.
+  const look = (await classLook('article'))!;
+  const f = frameFromLook({ look, report: reportOf(look) });
+  const b = bodyOf(f);
+  const hole = furnitureHole(f);
+  expect(hole.x + hole.w - b.right).toBeCloseTo(CROP_EDGE * PX, 6);
 });

@@ -84,7 +84,7 @@ import { showInEditor } from '../../pdfsync';
 import { lineText, linesOf, type PdfRun, type PrintedList, printedList, runsIn } from '../biblist';
 import { sliceOf } from '../anchors';
 import { type AtomSaid, cut } from '../erase';
-import { Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
+import { CROP_EDGE, Crops, cropState, type HardBlock, matchRects, type Rect } from '../crops';
 import { setFootnotes } from '../footmarks';
 import {
   drawnNotes,
@@ -145,6 +145,8 @@ import {
 
 /** CSS pixels to a PDF point: the sheet is drawn at 96 dpi (sheets.ts). */
 const PX = 96 / 72;
+/** How far a crop is drawn past its right edge, in CSS pixels (crops.ts `CROP_EDGE`), up. */
+const EDGE_PX = Math.ceil(CROP_EDGE * PX);
 
 export type HardEnv = {
   /** The galley's root. */
@@ -218,6 +220,9 @@ const key = new PluginKey('pages-hard');
 const CSS = `
 .pg-hard-wrap{position:relative;overflow:hidden;text-indent:0;white-space:normal}
 .pg-hard-wrap .pg-hard{position:relative}
+.pg-hard-edges{position:absolute;inset:0;pointer-events:none}
+.pg-hard-edge{position:absolute;display:block}
+.pg-root[data-reading] .pg-hard-edges{display:none}
 .pg-hard-wrap .pg-hard-body{line-height:0}
 .pg-hard-wrap .pg-hard-source{margin:0;font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;white-space:pre-wrap;overflow:hidden;color:#2f4f7f;word-spacing:0}
 .pg-hard-wrap .pg-hard-line[role=progressbar]{position:absolute;left:0;right:0;bottom:0}
@@ -255,8 +260,11 @@ const CSS = `
 .pg-root[data-reading] .pg-foot{position:static!important;margin:.5em 0}
 /* The rules the PDF draws just outside a block's rectangle (pdf-rules.ts edgeRules): the block
    paints that far above and below itself, and no further to its sides. */
-.pg-hard-wrap[data-ruled]{content-visibility:visible;overflow:visible;display:flow-root;clip-path:inset(var(--pg-rules-above,0) 0 var(--pg-rules-below,0) 0)}
+.pg-hard-wrap[data-ruled]{content-visibility:visible;overflow:visible;display:flow-root;clip-path:inset(var(--pg-rules-above,0) ${-EDGE_PX}px var(--pg-rules-below,0) 0)}
 .pg-root:not([data-reading]) .pg-hard-wrap.pg-b[data-ruled]:not(.pg-x):has(> .pg-hard > .pg-hard-body > .pg-hard-crop){contain:size layout style}
+/* A crop is drawn CROP_EDGE past its right (crops.ts): its block shows that much more there, and is
+   cut as before above, below and to its left. */
+.pg-root:not([data-reading]) .pg-hard-wrap.pg-b:not([data-ruled]):not(.pg-x):has(> .pg-hard > .pg-hard-body > .pg-hard-crop){contain:size layout style;overflow:visible;clip-path:inset(0 ${-EDGE_PX}px 0 0)}
 .pg-hard-rules{position:absolute;inset:0;pointer-events:none}
 .pg-hard-rules>div{position:absolute}
 .pg-root[data-reading] .pg-hard-rules{display:none}

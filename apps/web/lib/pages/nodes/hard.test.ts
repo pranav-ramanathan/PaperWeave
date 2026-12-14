@@ -2,7 +2,7 @@
 // scrolls inside the editor's pane, not the window, so "near" has to reach past the pane's own
 // edges too, or a block just under the pane's bottom is never painted until it is scrolled to.
 import { afterEach, expect, test, vi } from 'vitest';
-import type { Crops } from '../crops';
+import { CROP_EDGE, type Crops } from '../crops';
 import { drawHard, fitRuns, fitWhenShown, type HardProps, NEAR_MARGIN, watchNear } from './hard';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -204,5 +204,88 @@ test('a shorter crop keeps the previous drawing until its pixels are ready', asy
   expect(body.children.map((canvas) => [canvas.style.height, canvas.height])).toEqual([
     ['10px', 10],
   ]);
+  figure.destroy();
+});
+
+test('a crop draws CROP_EDGE past its right beside it, and keeps the size the build gave it', async () => {
+  // ICML page 1: `dvips ... paper.dvi` runs past the column. The crop stops at the column and the
+  // sheet's furniture starts CROP_EDGE past it (sheets.ts furnitureHole): the edge fills between.
+  class Element {
+    children: Element[] = [];
+    style: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    width = 0;
+    height = 0;
+    drawn: number[] = [];
+    setAttribute() {}
+    removeAttribute() {}
+    replaceChildren(...children: Element[]) {
+      this.children = children;
+    }
+    append(...children: Element[]) {
+      this.children.push(...children);
+    }
+    remove() {}
+    getContext() {
+      return { drawImage: (_b: unknown, x: number) => this.drawn.push(x) };
+    }
+    toDataURL() {
+      return `data:${this.width}x${this.height}@${this.drawn.join()}`;
+    }
+  }
+  vi.stubGlobal('document', { createElement: () => new Element() });
+  vi.stubGlobal('window', { devicePixelRatio: 1 });
+  const asked: { w: number; h: number }[] = [];
+  let paint = (_pixels: { width: number; height: number }) => {};
+  const crops = {
+    peek: () => undefined,
+    draw: (_b: string, _d: unknown, r: { w: number; h: number }) => {
+      asked.push({ w: r.w, h: r.h });
+      return new Promise((resolve) => (paint = resolve));
+    },
+  } as unknown as Crops;
+  const rect = {
+    file: 'main.tex',
+    from: 0,
+    to: 10,
+    hash: 'h',
+    page: 1,
+    x: 0,
+    y: 0,
+    w: 234,
+    h: 17,
+    env: 'verbatim',
+    n: 1,
+  };
+  const figure = drawHard(crops, {
+    build: 'b',
+    doc: Promise.resolve({}) as HardProps['doc'],
+    pieces: [rect],
+    hash: rect.hash,
+    source: '\\begin{verbatim}dvips -o paper.ps paper.dvi\\end{verbatim}',
+    build_now: 'done',
+    logUrl: null,
+    pxPerPt: 2,
+    near: true,
+    env: rect.env,
+  });
+  // The PDF is drawn CROP_EDGE wider than the rectangle...
+  expect(asked).toEqual([{ w: 234 + CROP_EDGE, h: 17 }]);
+  const root = figure.el as unknown as Element;
+  const canvas = root.children[0]!.children[0]!;
+  // ...and the crop is laid out and painted at the rectangle's size, as the build gave it.
+  expect([canvas.style.width, canvas.style.height, canvas.style.marginRight]).toEqual([
+    '468px',
+    '34px',
+    undefined,
+  ]);
+  paint({ width: Math.ceil((234 + CROP_EDGE) * 2), height: 34 });
+  await Promise.resolve();
+  expect([canvas.width, canvas.height]).toEqual([468, 34]);
+  // The rest is its edge, beside it and not a canvas of its own: the pixels past the right.
+  const edge = root.children.at(-1)!.children;
+  expect(edge).toHaveLength(1);
+  expect(edge[0]!.style.cssText).toContain(`width:${CROP_EDGE * 2}px`);
+  expect(edge[0]!.style.cssText).toContain(`url(data:${CROP_EDGE * 2}x34@-468)`);
   figure.destroy();
 });
