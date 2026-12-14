@@ -65,6 +65,12 @@ export type Block = {
   /** A box written as a LaTeX float (a figure or a table): a build may set it out of reading
    * order (settled.ts `floatsOf`). */
   float?: boolean;
+  /**
+   * A box open for editing, taller than the build set it (a picture with its LaTeX under it). It
+   * keeps the build's place only where the build set it apart, as a float (settled.ts); set in
+   * reading order, it is laid out from the block before it, as a block the build did not prove.
+   */
+  open?: boolean;
   /** The glue above the block. It is in the galley, but dropped at the top of a page. */
   space?: number;
   /** Where a heading's row starts if it flows to an empty column in a settled paper. */

@@ -181,6 +181,14 @@ export function paginateSettled(
   prev?: Pagination,
 ): Pagination {
   const anchors = blocks.map(anchorsOf);
+  // A box open for editing is where the build set it only if that is apart from the text (LaTeX
+  // moved it there, and does not move it for its LaTeX being open); in reading order, it flows.
+  if (blocks.some((b) => b.open)) {
+    const apart = floatsOf(blocks, anchors);
+    blocks.forEach((b, i) => {
+      if (b.open && !apart[i]) anchors[i] = null;
+    });
+  }
   // A changed block's prefix can extend an in-step walk, but cannot start one on its own.
   if (!anchors.some(Boolean))
     return paginate(blocks, rules, shape, prev?.settled ? undefined : prev);

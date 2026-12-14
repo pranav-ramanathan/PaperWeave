@@ -930,6 +930,7 @@ function unitOf(node: PMNode, want: Omit<Block, 'id'>, ctx: Ctx): Block {
     had.blank === want.blank &&
     had.span === want.span &&
     had.float === want.float &&
+    had.open === want.open &&
     had.space === want.space &&
     had.columnStart === want.columnStart &&
     had.penalty === want.penalty &&
@@ -1296,6 +1297,7 @@ export function lay(
                 // Across the whole text, a picture as wide as it is in its one column.
                 span: role?.kind === 'box' && !whole ? role.span : undefined,
                 float: role?.kind === 'box' ? role.float : undefined,
+                open: role?.kind === 'box' ? role.open : undefined,
                 whole,
               }
             : {

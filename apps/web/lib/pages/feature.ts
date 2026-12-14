@@ -199,6 +199,8 @@ export type BlockRole =
        * it there, as a pinned line is set at its baseline, so it takes the room the PDF gave it.
        */
       at?: { page: number; x: number; y: number };
+      /** Open for editing, taller than the build's picture (layout `Block.open`). */
+      open?: boolean;
     }
   | { kind: 'text'; style: TextStyle };
 

@@ -3505,3 +3505,50 @@ describe('a paragraph moved by whole lines still fits its column', () => {
     expect(page.places[3]).toMatchObject({ slice: 1, apart: true, set: 60 });
   });
 });
+
+describe('a box open for editing (Block.open)', () => {
+  const table = (more: Partial<Block>): Block => ({
+    id: 'table',
+    kind: 'box',
+    float: true,
+    open: true,
+    ...more,
+  });
+
+  test('a float LaTeX set apart stays where the build set it, not where it is written', () => {
+    // Written after `after`'s first rows, set by the build at the head of the page after next.
+    const blocks: Block[] = [
+      text('before', 8, { at: rows(0, 0, 8) }),
+      table({ height: 60, at: rows(2, 0, 1) }),
+      text('after', 2, { at: rows(0, 80, 2) }),
+    ];
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    expect(where(page, blocks)).toEqual(['before@0/0', 'table@2/0', 'after@0/80']);
+    expect(page.places[1]?.apart).toBe(true);
+  });
+
+  test('one set in reading order is laid out from the block before it, as one the build did not prove', () => {
+    const blocks: Block[] = [
+      text('before', 3, { at: rows(0, 0, 3) }),
+      table({ height: 50, at: rows(0, 30, 1) }),
+      text('after', 2, { at: rows(0, 50, 2) }),
+    ];
+    const unproven = blocks.map((b) => (b.id === 'table' ? { ...b, at: undefined } : b));
+    const page = paginateSettled(blocks, RULES, SHAPE);
+    const flowed = paginateSettled(unproven, RULES, SHAPE);
+    expect([page.places, page.tops, page.slices]).toEqual([
+      flowed.places,
+      flowed.tops,
+      flowed.slices,
+    ]);
+    expect(where(page, blocks)).toEqual(['before@0/0', 'table@0/30', 'after@0/80']);
+    expect(page.places[1]?.apart).toBeUndefined();
+    // Closed, it is where the build set it.
+    const closed = paginateSettled(
+      blocks.map((b) => (b.id === 'table' ? { ...b, open: undefined, height: 20 } : b)),
+      RULES,
+      SHAPE,
+    );
+    expect(closed.places[1]?.fixed).toBe(0);
+  });
+});
