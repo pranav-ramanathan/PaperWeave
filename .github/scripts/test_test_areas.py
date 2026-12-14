@@ -208,6 +208,11 @@ class Sound(unittest.TestCase):
         hits = [f'{f}: {l.strip()}' for f, ls in self.code.items() for l in ls if word.search(l)]
         self.assertEqual(hits, [])
 
+    def test_prettier_needs_nothing_but_itself(self):
+        # check-lint runs the lockfile's prettier alone on a words-only pull request.
+        with open(os.path.join(ROOT, '.prettierrc')) as fh:
+            self.assertNotIn('plugins', fh.read())
+
     def test_words_are_no_kind_of_file_that_lint_or_types_read(self):
         self.assertFalse(areas.WORDS & {*self.CODE, '.css', '.yml', '.yaml'})
 
