@@ -202,6 +202,26 @@ describe('printedAtoms', () => {
     expect(printedAtoms(map, pages, here(src), 'main.tex').has(command)).toBe(false);
   });
 
+  test('a split citation before the block’s last text is read where that text also prints in it', () => {
+    // The full stop after the citation is also in "et al.": read as early as it can be, it is
+    // there; read as late, at the end of the last line. The line map pins it there, at the end.
+    const command = '\\citep{smith}';
+    const src = 'Earlier work agrees ' + command + '.\n';
+    const { map, pages } = built(src, [
+      { y: 100, box: 1, words: [w('Earlier', 1), w('work', 1), w('agrees', 1), w('(Smith', 1)] },
+      { y: 112, box: 1, words: [w('et al., 2019).', 1)] },
+    ]);
+    expect(map.blocks[0]).toMatchObject({ confidence: 'partial', lines: [] });
+    const block = printedReading(map, pages, here(src), 'main.tex').blocks?.get('Earlier');
+    const offset = 'Earlier work agrees '.length;
+    expect(block?.ends).toEqual([{ to: offset, hyphen: false, citation: true }]);
+    expect(block?.splits.get(offset)).toEqual({
+      text: '(Smith et al., 2019)',
+      head: '(Smith',
+      tail: 'et al., 2019)',
+    });
+  });
+
   test('an intact PDF reading takes precedence over a split reading of the same citation', () => {
     const command = '\\citep{smith}';
     const src =

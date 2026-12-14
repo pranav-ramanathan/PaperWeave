@@ -518,6 +518,49 @@ describe('pinnedLines', () => {
     ]);
   });
 
+  test('a block on the line ends the PDF proves around a split citation is on TeX’s lines', () => {
+    // No pin (the line map cannot pin a line end inside a citation), but the build's PDF proves
+    // its ends: the status must not say they could not be read.
+    const label = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
+    const cite = schema.nodes.cite.create({ src: '\\cite{work}' });
+    const node = schema.nodes.paragraph.create(null, [
+      schema.text('Earlier work '),
+      cite,
+      schema.text(', done. Here is more.'),
+    ]);
+    const { ctx } = pinnedPart(node, 1, 0);
+    ctx.pins.delete(node);
+    ctx.parts.inlineWidth.set('cite', () => measure(label.text, 'f'));
+    const offset = 'Earlier work '.length;
+    const proof = {
+      ends: [
+        { to: offset, hyphen: false, citation: true as const },
+        { to: 'Earlier work ￼, done. '.length, hyphen: false },
+      ],
+      splits: new Map([[offset, label]]),
+    };
+    let proven = true;
+    ctx.parts.citationBlock.push((part) => (proven && part === node ? proof : undefined));
+    const settings = { ...set, width: 140, justify: false };
+    const off = pageShows(() => label.text);
+    try {
+      const shown = partOf(node, 1, settings, ctx, null, null);
+      expect(shown.lines.map((line) => line.to)).toEqual([
+        ...proof.ends.map((end) => end.to),
+        node.content.size,
+      ]);
+      expect(shown).toMatchObject({ pinned: false, cited: true });
+      // Cached for the same setting: still said.
+      expect(partOf(node, 1, settings, ctx, null, null)).toMatchObject({ cited: true });
+      // Not proven (another build, or the citation drawn otherwise): the page's own lines.
+      proven = false;
+      ctx.texts.delete(node);
+      expect(partOf(node, 1, settings, ctx, null, null).cited).toBeFalsy();
+    } finally {
+      off();
+    }
+  });
+
   test('the view keeps a proven citation continuation and the unchanged lines on Enter', () => {
     const label = { text: '(Smith and Brown)', head: '(Smith', tail: 'and Brown)' };
     const cite = schema.nodes.cite.create({ src: '\\cite{work}' });
