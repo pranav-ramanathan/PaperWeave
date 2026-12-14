@@ -18,10 +18,11 @@ and 49196457671 (`c825f12f`).
 
 ## Flaky or environment
 
-| Test                                                                                   | Fails with                        | Since      | Known                                                                              |
-| -------------------------------------------------------------------------------------- | --------------------------------- | ---------- | ---------------------------------------------------------------------------------- |
-| `apps/workers/src/charts.sandbox.test.ts` (7 tests)                                    | `blob store refused a write: 403` | `da3e4535` | The sandbox's blob store refused writes; not a code failure. Passed on later runs. |
-| `tests/e2e/pages-keys.spec.ts:273` "Shift+Down selects across the gap between columns" | —                                 | #609       | Failed once and passed on re-run.                                                  |
+| Test                                                                                   | Fails with                                                                                                                                    | Since                 | Known                                                                              |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `apps/workers/src/charts.sandbox.test.ts` (7 tests)                                    | `blob store refused a write: 403`                                                                                                             | `da3e4535`            | The sandbox's blob store refused writes; not a code failure. Passed on later runs. |
+| `tests/e2e/pages-keys.spec.ts:273` "Shift+Down selects across the gap between columns" | —                                                                                                                                             | #609                  | Failed once and passed on re-run.                                                  |
+| `pages-part` setup (`.github/actions/tex-image`, the browser's system packages)        | the job took 22 minutes: `apt` waited 2 to 6 minutes between packages from `azure.archive.ubuntu.com`; the tests then ran in 235 s and passed | #637, run 49339124589 | The runner's package mirror, not a test. Once.                                     |
 
 ## Being fixed
 
