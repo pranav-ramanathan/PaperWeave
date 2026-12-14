@@ -1951,6 +1951,47 @@ test('text typed in the item Enter opened goes after \\item, and Backspace undoe
   }
 });
 
+test('Enter at the end of an item leaves the caret in the new item, so typing fills it', () => {
+  // The editor's own Enter (splitBlock) makes the new item with the schema's default attributes;
+  // the projection's differ, and redrawing the item put the caret in the one after it.
+  const enter = (r: Replica) => splitBlock(r.state, (tr) => r.dispatch(tr));
+  for (const k of [0, 1]) {
+    const word = k ? 'item dos\n' : 'item uno\n';
+    const opened = LIST.replace(word, `${word}  \\item \n`);
+    const open = () => {
+      const r = replica(LIST);
+      const a = items(r)[k];
+      r.select(a.start + a.size);
+      expect(enter(r)).toBe(true);
+      expect(r.src).toBe(opened);
+      r.check();
+      return r;
+    };
+    // The caret is in the new item, and what is typed goes there.
+    let r = open();
+    expect(r.state.selection.from).toBe(items(r)[k + 1].start);
+    expect(r.dispatch(r.state.tr.insertText('Qw7'))).toBe(true);
+    expect(r.src).toBe(LIST.replace(word, `${word}  \\item Qw7\n`));
+    r.check();
+    // Enter again in the new empty item writes no second \item: in the middle of the list it does
+    // nothing, and at its end it leaves the list.
+    r = open();
+    enter(r);
+    expect(r.src).toBe(k ? LIST : opened);
+    r.check();
+    // One undo step takes the Enter back.
+    r = replica(LIST);
+    const um = new Y.UndoManager(r.ytext, { trackedOrigins: new Set([r.bridge]) });
+    const a = items(r)[k];
+    r.select(a.start + a.size);
+    enter(r);
+    expect(r.src).toBe(opened);
+    um.undo();
+    expect(r.src).toBe(LIST);
+    r.check();
+  }
+});
+
 test("Enter at the start of a list's first item opens an empty \\item above it", () => {
   const B = '\\begin{itemize}\n';
   const E = '\\end{itemize}\n';
