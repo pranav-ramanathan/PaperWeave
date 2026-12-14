@@ -188,6 +188,25 @@ Where this stands, what holds it there, and what nobody has checked yet.
   Left and Right now bring it up to date first, as Enter, Backspace and Delete already did. 11 of
   12 runs failed without that and 12 of 12 passed with it. Straight after Apply, five presses of Down did not reach the display formula; one press of Right first did.
 
+- **Pages** (`pages-a11y.spec`, P44). axe finds nothing on a file's page with Pages showing,
+  settled on its build, in light and in dark, on four synthetic fixtures (`pages-feel/article`,
+  `pages-feel/twocol`, `pages-spacing`, `pages-theorem`). With the keyboard alone and motion
+  reduced: the paper opened from the list of papers, "Skip to the text", the caret moved, a word
+  typed (the saved file has exactly its bytes), selected with Shift and the arrows, Down into a
+  display formula (it opens on its LaTeX, "Editing LaTeX of equation."), Escape back to the text,
+  and Tab out of it; nothing animates or transitions on the way, the settle on the next build
+  included. Two defects found and fixed:
+  - Tab from the text stopped on a display formula's box, with no name and no use for the keys
+    (2.4.3, 4.1.2): the app's `.katex-display` scrolls sideways, and Chromium makes a scroller a
+    Tab stop. In Pages it no longer scrolls; the formula's block clips it, as before.
+  - On a paper with a title block, Tab from the text went into the title's field, and Tab there
+    put the caret back in the text, so Tab never left the page's text (2.1.2, 2.4.3). The fields
+    Pages puts in the text (a title, a caption, a table's cell, a footnote) are no longer Tab
+    stops; they are reached as before, by the arrows and Enter ("Paper title. Enter to edit it."),
+    and left by Tab.
+  - Tab from the text still stops on the margin mark of a `\label` or a comment, which is named
+    and shown while it has the keyboard, as designed.
+
 Other browser tests hold narrower things: composing text with an input method while someone
 else edits the same paragraph (`spike.spec`), switching views with the selection kept
 (`visual.spec`), and the equation, reference, citation, figure and table windows opened from

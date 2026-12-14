@@ -191,7 +191,9 @@ const CSS = `
 /* Reading layout: the text's own lines, of the window's width; a formula sits on their baseline. */
 .pg-root[data-reading] .pw-m-i{height:auto;line-height:inherit;vertical-align:baseline}
 .pw-m-d{display:flex;align-items:center;justify-content:center;overflow:clip;text-align:center;text-indent:0;white-space:normal}
-.pw-m-d .katex-display{margin:0;width:100%}
+/* Not the app's scrolling display (text.css): Chromium makes a scroller a Tab stop, and Tab from
+   the text stopped on this box, which has no name and takes no keys. The block clips it. */
+.pw-m-d .katex-display{margin:0;width:100%;overflow:visible}
 .pw-m .katex-mathml{top:50%;left:50%}
 .pw-m.pw-raw{font:400 var(--pg-size)/var(--pg-line) var(--pw-font-mono),monospace;color:#555;white-space:pre}
 .pw-m.pw-stale .katex .katex-tag{color:#555;font-style:italic}
