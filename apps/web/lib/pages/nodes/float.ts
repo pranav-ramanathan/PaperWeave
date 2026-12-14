@@ -22,11 +22,26 @@
 //   and described by its picture's description, or told that it has none yet.
 import type { Bridge, Command, CommandResult } from '@paperweave/bridge';
 import { altEdit, floatParts, type Graphic } from '@paperweave/latex';
-import { NodeSelection } from '@tiptap/pm/state';
-import type { EditorView } from '@tiptap/pm/view';
+import { type EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { lineText, linesOf, type PrintedRun } from '../biblist';
+import type { End } from '../carry';
+import { CROP_EDGE } from '../crops';
+import {
+  ATOM,
+  canvasMeasure,
+  type FontKey,
+  type Line,
+  lineDecorations,
+  type Measure,
+  type Para,
+  readPara,
+  wordEnd,
+} from '../lines';
+import { pinnedLines } from '../settle';
 import type { MiniExit } from '../mini-editor';
 import { type PartEditor, partEditor } from './footnote';
+import { lettersOf } from './title';
 
 /** The environments drawn as figures. */
 export const isFigure = (env: string) => /^figure\*?$/.test(env);
@@ -44,6 +59,15 @@ export type PrintedCaption = {
   size: number;
   /** The lines it takes in the PDF. */
   lines: number;
+  /** The words of each of those lines, the head left out of the first (`captionEnds`). */
+  rows: string[];
+  /**
+   * From where its head starts to where its words do, in points: the head and what the class
+   * puts after it (ICML's `labelsep=period` is a full stop and a space after one, which TeX sets
+   * wider than a word space, and stretches with the line). Absent where the head and its words
+   * are one run of the PDF's text: then a word space is put after it.
+   */
+  lead?: number;
 };
 
 /**
@@ -58,13 +82,70 @@ export function printedCaption(
 ): PrintedCaption | null {
   const lines = linesOf(runs);
   for (let i = lines.length - 1; i >= 0; i--) {
-    const m = HEAD.exec(lineText(lines[i]!));
+    const line = lines[i]!;
+    const first = lineText(line);
+    const m = HEAD.exec(first);
     if (!m) continue;
-    const { y, size } = lines[i]!;
+    const { y, size } = line;
     if (y - size < rect.y + 2) return null;
-    return { label: m[1]!.replace(/\s+/g, ' '), baseline: y, size, lines: lines.length - i };
+    const label = m[1]!.replace(/\s+/g, ' ');
+    // The run the head ends in, by the words of the runs up to it; the next one starts its words.
+    let lead: number | undefined;
+    for (let k = 0; k < line.runs.length - 1; k++) {
+      const head = lineText({ ...line, runs: line.runs.slice(0, k + 1) });
+      if (head.length > label.length) break;
+      const next = line.runs[k + 1]!;
+      if (head === label && /^\S/.test(next.s)) lead = next.x - line.runs[0]!.x;
+    }
+    const rows = [first.slice(m[0].length), ...lines.slice(i + 1).map(lineText)];
+    return { label, baseline: y, size, lines: rows.length, rows, ...(lead ? { lead } : {}) };
   }
   return null;
+}
+
+/**
+ * Where the PDF's lines of a caption (`rows`) end in its words as the page has them (`text`, the
+ * caption's paragraph read as lines.ts `readPara` reads it): each line's end, after the spaces it
+ * ends in, or inside a word TeX broke with a hyphen. Lines are matched by their letters and
+ * digits (title.ts `lettersOf`): the PDF prints ligatures, dashes and quotes the text spells
+ * otherwise. Null where they are not the same words (the caption was typed in since the build, or
+ * has a part the PDF prints as other letters): it is then broken as the browser breaks it.
+ */
+export function captionEnds(text: string, rows: readonly string[]): End[] | null {
+  if (rows.map(lettersOf).join('') !== lettersOf(text)) return null;
+  const ends: End[] = [];
+  let at = 0;
+  const space = (c: string | undefined) => c !== undefined && /\s/.test(c);
+  for (const row of rows.slice(0, -1)) {
+    let left = lettersOf(row).length;
+    while (left > 0) left -= lettersOf(text[at++]!).length;
+    // What ends its last word and has no letters: a stop, a comma, a closing bracket.
+    while (at < text.length && !space(text[at]) && !lettersOf(text[at]!)) at++;
+    // Words of no letters the line ends in ("1993 –").
+    const words = row.trim().split(/\s+/);
+    for (let k = words.length - 1; k > 0 && !lettersOf(words[k]!); k--) {
+      while (space(text[at])) at++;
+      while (at < text.length && !space(text[at])) at++;
+    }
+    if (at >= text.length) return null;
+    if (space(text[at])) {
+      while (space(text[at])) at++;
+      ends.push({ to: at, hyphen: false });
+    } else ends.push({ to: at, hyphen: text[at - 1] !== '-' });
+  }
+  return ends;
+}
+
+/** A paragraph with its first `n` characters (spaces TeX skips) drawn as nothing. */
+function skipping(para: Para, n: number): Para {
+  if (!n) return para;
+  return {
+    text: ATOM.repeat(n) + para.text.slice(n),
+    runs: [
+      { from: 0, to: n, font: '', atom: 0 },
+      ...para.runs.filter((r) => r.to > n).map((r) => ({ ...r, from: Math.max(r.from, n) })),
+    ],
+  };
 }
 
 // ---- placement -----------------------------------------------------------------------------
@@ -114,18 +195,26 @@ export function placementEdit(
 
 // ---- the figure's own parts ------------------------------------------------------------------
 
+/** How far a crop is drawn past its right edge, in CSS pixels (crops.ts `CROP_EDGE`), up. */
+const EDGE_PX = Math.ceil((CROP_EDGE * 96) / 72);
+
+// The caption is an editor of its own, which the editor's style sheet sets without ligatures: they
+// are on again, as on the page (pages-view.css), where its lines are measured with them.
+// The caption covers the crop's edge too (hard.ts draws it beside the crop): the PDF's own caption
+// under it reaches into that edge, and showed there beside the words set over it.
 export const FIGURE_CSS = `
-.pg-hard-wrap .pg-fig-cap{position:absolute;left:0;right:0;z-index:1;box-sizing:border-box;text-align:center;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font:400 var(--pg-caption-size,var(--pg-size))/var(--pg-caption-line,var(--pg-line)) var(--pages-font-body,var(--pw-font-serif)),serif}
+.pg-hard-wrap .pg-fig-cap{position:absolute;left:0;right:-${EDGE_PX}px;padding-right:${EDGE_PX}px;z-index:1;box-sizing:border-box;text-align:center;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font:400 var(--pg-caption-size,var(--pg-size))/var(--pg-caption-line,var(--pg-line)) var(--pages-font-body,var(--pw-font-serif)),serif}
 .pg-root .pg-galley .pg-fig-cap,.pg-root .pg-galley .pg-fig-cap *{text-wrap-mode:wrap!important}
 .pg-fig-cap .pg-fig-probe{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
 .pg-fig-cap .pg-fig-probe span{display:inline-block;width:0;height:0}
-.pg-fig-cap .pg-fig-text{display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
+.pg-fig-cap .pg-fig-text{font-variant-ligatures:normal;font-feature-settings:normal;display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
 .pg-fig-cap .pg-fig-text:focus{box-shadow:0 0 0 1.5px #2f6fd0}
 .pg-fig-cap .pg-fig-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
-.pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"");font-style:var(--pg-cap-head-style,normal);font-weight:var(--pg-cap-head-weight,400)}
+.pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"");margin-right:var(--pg-fig-gap,.25em);font-style:var(--pg-cap-head-style,normal);font-weight:var(--pg-cap-head-weight,400)}
 .pg-fig-cap .pg-fig-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
 .pg-hard-wrap .pg-hard-line{z-index:2}
-.pg-root[data-reading] .pg-fig-cap{position:static}
+.pg-fig-cap .pg-fig-text .pg-fig-lead{font-size:0!important;word-spacing:0!important}
+.pg-root[data-reading] .pg-fig-cap{position:static;padding-right:0}
 .pg-hard-wrap .pg-fig-bar{display:none;position:absolute;bottom:100%;right:0;margin-bottom:2px;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:flex-end;z-index:3;gap:2px;align-items:center;padding:2px;background:#fff;border-radius:3px;box-shadow:0 0 0 1px #9db4d6,0 2px 6px rgb(0 0 0 / 15%);font:400 12px/1.4 var(--pw-font-sans,system-ui),sans-serif;color:#1d2a3a;text-indent:0;white-space:nowrap;word-spacing:normal}
 .pg-hard-wrap.ProseMirror-selectednode .pg-fig-bar,.pg-hard-wrap .pg-fig-bar:focus-within{display:flex}
 .pg-hard-wrap.pg-hard-open .pg-fig-bar:not(:focus-within){display:none}
@@ -236,6 +325,15 @@ export class Figure {
   private readonly describe: HTMLButtonElement;
   private readonly removeButton: HTMLButtonElement;
   private field: HTMLInputElement | null = null;
+  /** How the caption's words are drawn (`setLines`), for the document they were made for. */
+  private drawn: {
+    doc: unknown;
+    key: string;
+    set: DecorationSet;
+    lines: readonly Line[] | null;
+    text: string;
+  } | null = null;
+  private measureText: Measure | null = null;
 
   private readonly env: FigureEnv;
   private readonly host: HTMLElement;
@@ -353,6 +451,13 @@ export class Figure {
           live: () => !this.dead,
           exit: (how) => this.exit(how),
           applied: () => this.measure(),
+          decorations: (state) => (this.drawn?.doc === state.doc ? this.drawn.set : null),
+          keys: {
+            Home: (state, dispatch) => this.lineEdge(state, dispatch, false, false),
+            End: (state, dispatch) => this.lineEdge(state, dispatch, true, false),
+            'Shift-Home': (state, dispatch) => this.lineEdge(state, dispatch, false, true),
+            'Shift-End': (state, dispatch) => this.lineEdge(state, dispatch, true, true),
+          },
         },
         note,
       );
@@ -363,7 +468,7 @@ export class Figure {
     this.captionButton.hidden = false;
     this.cap.hidden = false;
     this.label = place.printed.label;
-    this.part.view.dom.style.setProperty('--pg-fig-label', JSON.stringify(`${this.label} `));
+    this.part.view.dom.style.setProperty('--pg-fig-label', JSON.stringify(this.label));
     this.part.view.dom.setAttribute('aria-label', `Caption of ${this.env.printed()}`);
     this.read(this.src);
     this.measure();
@@ -462,6 +567,7 @@ export class Figure {
       const room = p.rect.h * p.px - top;
       this.cap.style.top = `${Math.round(top * 100) / 100}px`;
       this.cap.style.minHeight = `${Math.max(0, room)}px`;
+      this.setLines(p);
       const text = this.part!.view.dom;
       const rows = Math.round(text.offsetHeight / lineH);
       // Until the person asks for it (the bar's Caption button): then it is theirs to edit, as tall
@@ -474,6 +580,106 @@ export class Figure {
       this.extraPx = extra;
       this.env.resize();
     }
+  }
+
+  /**
+   * Set the caption as the build set it. Its head is followed by what the PDF prints after it
+   * (`PrintedCaption.lead`): the words start where the PDF's do. The space the source has before
+   * them (`\caption{` and a line break) is drawn as nothing: TeX skips it. And while its words
+   * are the ones the build printed (`captionEnds`), its lines end where TeX's do, each fitted to
+   * the column as a paragraph's are when a build pins them (settle.ts `pinnedLines`): its word
+   * spaces as far as TeX lets them go, and the rest out of its letters, within a few percent, as
+   * microtype's expansion does. Left to the browser, a caption TeX fitted that way broke a word
+   * or two later on each line. Once typed in, it is the browser's to break, until the next build.
+   */
+  private setLines(p: CaptionPlace) {
+    const view = this.part!.view;
+    const { doc } = view.state;
+    const block = doc.childCount === 1 ? doc.firstChild! : null;
+    const el = view.dom.firstElementChild;
+    if (!block?.isTextblock || !(el instanceof HTMLElement)) return;
+    const cs = getComputedStyle(el);
+    const font = (style: string, weight: string): FontKey =>
+      `${style} ${weight} ${cs.fontSize} ${cs.fontFamily}`;
+    // Its layout width, not rounded to a whole pixel as `clientWidth` is.
+    const width = parseFloat(getComputedStyle(this.host).width);
+    const key = `${p.printed.rows.join('\n')}\0${p.printed.lead}\0${p.px}\0${width}\0${font('', '')}`;
+    if (this.drawn?.doc === doc && this.drawn.key === key) return;
+    const measure = (this.measureText ??= canvasMeasure());
+    const before = getComputedStyle(el, '::before');
+    const head = measure(this.label, font(before.fontStyle, before.fontWeight));
+    const body = font(cs.fontStyle, cs.fontWeight);
+    const gap =
+      p.printed.lead === undefined ? measure(' ', body) : Math.max(0, p.printed.lead * p.px - head);
+    view.dom.style.setProperty('--pg-fig-gap', `${gap.toFixed(3)}px`);
+    const para = readPara(
+      block,
+      (marks) =>
+        font(
+          marks.includes('emph') || marks.includes('textit') ? 'italic' : cs.fontStyle,
+          marks.includes('textbf') ? 'bold' : cs.fontWeight,
+        ),
+      () => 0,
+    );
+    const skipped = /^\s*/.exec(para.text)![0].length;
+    const out = skipped ? [Decoration.inline(1, 1 + skipped, { class: 'pg-fig-lead' })] : [];
+    const ends = para.runs.some((r) => r.atom !== undefined)
+      ? null
+      : captionEnds(para.text, p.printed.rows);
+    const lines =
+      ends &&
+      pinnedLines(
+        skipping(para, skipped),
+        ends,
+        { width, indent: head + gap, justify: true },
+        measure,
+      );
+    if (lines && lines.length > 1) {
+      const setting = { soft: true, split: false, width, jumpBefore: () => null, column: () => 0 };
+      out.push(...lineDecorations(1, lines, setting, para));
+    }
+    this.drawn = {
+      doc,
+      key,
+      set: DecorationSet.create(doc, out),
+      lines: lines && lines.length > 1 ? lines : null,
+      text: para.text,
+    };
+    view.setProps({});
+  }
+
+  /**
+   * Home and End on the caption's lines as set (`setLines`), as on the page's (keys.ts
+   * `lineEdge`): the browser's own End left the caret where it was in a line drawn as one element.
+   * End stops before the spaces a line ends in, and on a line TeX broke inside a word, after it.
+   */
+  private lineEdge(
+    state: EditorState,
+    dispatch: ((tr: Transaction) => void) | undefined,
+    end: boolean,
+    shift: boolean,
+  ): boolean {
+    const drawn = this.drawn?.doc === state.doc ? this.drawn : null;
+    const sel = state.selection;
+    if (!drawn?.lines || !(sel instanceof TextSelection)) return false;
+    const { lines, text } = drawn;
+    const at = sel.head - 1;
+    const li = Math.max(
+      0,
+      lines.findLastIndex((l) => l.from <= at),
+    );
+    const line = lines[li]!;
+    const to = !end
+      ? line.from
+      : li === lines.length - 1
+        ? text.length
+        : line.hyphen
+          ? wordEnd(text, line.to)
+          : line.to - line.trail;
+    dispatch?.(
+      state.tr.setSelection(TextSelection.create(state.doc, shift ? sel.anchor : 1 + to, 1 + to)),
+    );
+    return true;
   }
 
   /** The caret came into the caption: the figure is the page's selection, quietly. */
