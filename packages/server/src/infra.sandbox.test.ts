@@ -84,6 +84,13 @@ test('on the server only Caddy is reachable, and the data is in named volumes', 
   ]);
   // The store checks signatures: it is started with its key file.
   expect(services.s3.command!.join(' ')).toContain('-s3.config=');
+  // The largest import (16 files of up to 50 MB put at once, beside a 100 MB upload) killed
+  // the store at 512m and the web app at 1.5g: the store bounds what it holds, and both have
+  // the room it measured to need (docs/deploy-server.md).
+  expect(services.s3.environment!.GOMEMLIMIT).toBeTruthy();
+  expect(services.s3.command!.join(' ')).toContain('-s3.concurrentUploadLimitMB=');
+  expect(Number(services.s3.mem_limit)).toBeGreaterThanOrEqual(512 * 2 ** 20);
+  expect(Number(services.web.mem_limit)).toBeGreaterThanOrEqual(2 * 2 ** 30);
   // The backups' keys are for backup.sh and restore.sh only, not the services facing the internet.
   for (const name of ['web', 'sync', 'workers']) {
     expect(services[name].environment!.BACKUP_PASSPHRASE, name).toBe('');

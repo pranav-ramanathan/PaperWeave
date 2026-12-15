@@ -26,6 +26,10 @@ Any Linux server with Docker works, Arm or x86-64. Sizes:
 | 12 GB  | Everything, LanguageTool included. Oracle's free Arm machine has this. The defaults in `app.env.example`. |
 | 4 GB   | Everything but LanguageTool, with 4 GB of swap; the lower limits in `app.env.example`.                    |
 
+The limits leave room for the largest import the app takes (a 100 MB archive holding 300 MB of
+files): the web app needs up to 2 GB for it and the file store 512 MB. On 4 GB the swap covers
+that; do not lower `MEM_WEB` or `MEM_S3`, or such an import restarts the service and fails.
+
 Disk: at least 50 GB. The TeX image is about 4 GB (twice that while it is being replaced), the
 app image about 1.5 GB, and each build adds 0.1 to 1 MB to the store, which is never pruned.
 
