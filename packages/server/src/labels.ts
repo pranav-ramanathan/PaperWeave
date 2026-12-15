@@ -80,6 +80,41 @@ export function texFiles(
   );
 }
 
+/**
+ * The bytes of files read from the store lately, by digest, kept from one request to the next:
+ * every page of a paper reads all its .tex files, and a paper of 2,000 waited on the store 2,000
+ * times on each. A digest is the sha256 of its bytes (the store checks them, blobs.ts `get`), and
+ * nothing in the store is changed or deleted, so an entry is never out of date. A paper finds an
+ * entry only by a digest that its own files' rows name, so it gets nothing it could not read from
+ * the store. At most STORED_MAX bytes are kept, the one read longest ago let go first, and a file
+ * over STORED_ONE is not kept; nothing else empties it.
+ */
+const STORED = new Map<string, Uint8Array>();
+export const STORED_MAX = 32 * 1024 * 1024;
+export const STORED_ONE = 1024 * 1024;
+let storedBytes = 0;
+export async function storedFile(store: BlobStore, digest: string) {
+  const kept = STORED.get(digest);
+  if (kept) {
+    // Read again, so last to be let go.
+    STORED.delete(digest);
+    STORED.set(digest, kept);
+    return kept;
+  }
+  const bytes = await store.get(digest);
+  if (!bytes) throw new Error(`blob ${digest} is missing`);
+  if (bytes.byteLength <= STORED_ONE && !STORED.has(digest)) {
+    STORED.set(digest, bytes);
+    storedBytes += bytes.byteLength;
+    for (const [d, b] of STORED) {
+      if (storedBytes <= STORED_MAX) break;
+      STORED.delete(d);
+      storedBytes -= b.byteLength;
+    }
+  }
+  return bytes;
+}
+
 async function readTexFiles(
   pool: Db,
   store: BlobStore,
@@ -104,9 +139,7 @@ async function readTexFiles(
   const files: { id: string; path: string; root: boolean; text: string }[] = [];
   const bytesOf = async (f: (typeof rows)[number]) => {
     if (Number(f.head_seq) > 1) return bytesOfLog(f, logs.get(f.id) ?? []);
-    const bytes = await store.get(f.digest);
-    if (!bytes) throw new Error(`blob ${f.digest} is missing`);
-    return bytes;
+    return storedFile(store, f.digest);
   };
   // Sixteen at a time. One after another, a paper of many files waits on the store once for
   // each, and every page of the paper reads them all.
