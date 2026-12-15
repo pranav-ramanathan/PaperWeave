@@ -19,6 +19,9 @@ test('each left-out path says why', () => {
     ['.github/x.tex', '100644', 'it is in Git’s or GitHub’s own folder'],
     ['.git/config.tex', '100644', 'it is in Git’s or GitHub’s own folder'],
     ['sub/.git/a.tex', '100644', 'it is in Git’s or GitHub’s own folder'],
+    ['.GIT/a.tex', '100644', 'it is in Git’s or GitHub’s own folder'],
+    ['sub/.Git/a.tex', '100644', 'it is in Git’s or GitHub’s own folder'],
+    ['.GitHub/a.tex', '100644', 'it is in Git’s or GitHub’s own folder'],
     ['main.aux', '100644', 'build output, made again on compile'],
     ['main.synctex.gz', '100644', 'build output, made again on compile'],
     ['latexmkrc', '100644', 'build script, never run'],
@@ -70,6 +73,7 @@ test('a folder link strips its folder on the way in and adds it on the way out',
   expect(toRepo('', '.github/workflows/x.yml', 10).reason).toBe(
     'it is in Git’s or GitHub’s own folder',
   );
+  expect(toRepo('', '.Git/a.tex', 10).reason).toBe('it is in Git’s or GitHub’s own folder');
 });
 
 /** mulberry32: the same paths every run, so a failure can be replayed. */
@@ -89,6 +93,8 @@ const PARTS = [
   'a',
   '.github',
   '.git',
+  '.GIT',
+  '.GitHub',
   '__MACOSX',
   'workflows',
   '.',

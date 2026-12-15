@@ -11,8 +11,11 @@ const MODE_REASON: Record<string, string> = {
   '160000': 'a submodule',
 };
 
-/** .git and .github, anywhere: Git's own data, and GitHub's workflows and settings. */
-const gitOwn = (path: string) => path.split('/').some((p) => p === '.git' || p === '.github');
+/**
+ * .git and .github, anywhere and in any case: Git's own data, and GitHub's workflows and settings.
+ * Git refuses to check out .GIT or .Git as well, so a push that wrote one would break every clone.
+ */
+const gitOwn = (path: string) => path.split('/').some((p) => /^\.git(hub)?$/i.test(p));
 
 /**
  * Why the file at `path` in the paper, `repo` in the repository, cannot be synced, or '' if it
