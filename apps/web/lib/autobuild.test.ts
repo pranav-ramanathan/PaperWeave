@@ -25,11 +25,7 @@ function paper(buildMs = 1500) {
       stale: b.status !== 'queued' && b.cut !== edits,
       revisionId: b.status === 'queued' ? null : (b.rev ?? `r${b.cut}`),
     };
-  const answer = (body: unknown, status = 200) => ({
-    ok: status < 400,
-    status,
-    json: async () => body,
-  });
+  const answer = (body: unknown, status = 200) => Response.json(body, { status });
   vi.stubGlobal('fetch', async (_url: string, init?: { method?: string }) => {
     await sleep(L);
     if (server.down) return answer({}, 503);

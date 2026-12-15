@@ -11,7 +11,7 @@
 // a PDF other than the one shown (`onBuilds`, the word the rest of Pages settles on): the blocks
 // are drawn as their LaTeX, taller, only for as long as the asking takes, not until the next tick.
 // Rectangles not made yet are asked for again as soon as the settler asks for the build's lines.
-import { whileShown } from '../shown';
+import { together, whileShown } from '../shown';
 import type { BuildNow, Rect } from './crops';
 import { type Heard, onBuilds, RETRY_MS, SOON_MS } from './settle';
 
@@ -98,11 +98,20 @@ export function hardFeed(o: {
     for (const t of [...tell]) t(landed);
   };
 
-  async function work() {
-    const res = await get(o.url, { cache: 'no-store' }).catch(() => null);
-    if (!res || res.status === 404) return undefined;
-    if (!res.ok) return undefined;
-    const { latest, lastGood } = (await res.json()) as Builds;
+  // What the build pane heard since this last asked: used instead of asking again.
+  let heard: Builds | null = null;
+
+  async function work(share: boolean) {
+    let builds = heard;
+    heard = null;
+    if (!builds) {
+      // On the clock, the request the build pane begins at the same moment is shared.
+      const res = await together(o.url, share, get);
+      if (!res || res.status === 404) return undefined;
+      if (!res.ok) return undefined;
+      builds = (await res.json()) as Builds;
+    }
+    const { latest, lastGood } = builds;
     busy = latest?.status === 'queued';
     now =
       latest?.status === 'queued' ? 'building' : latest?.status === 'failed' ? 'failed' : 'done';
@@ -152,13 +161,14 @@ export function hardFeed(o: {
     return undefined;
   }
 
-  // A build with a PDF not shown yet, heard: asked for now, not at the next tick. (What was heard
-  // before the feed started is not: it asks as it starts.)
+  // What the build pane hears is taken at once, as an answer of this feed's own, and the clock
+  // counts from it: the pane and the feed then ask at the same moments and share each request.
+  // (What was heard before the feed started is not: it asks as it starts.)
   let ask = () => {};
   const off = (o.builds ?? onBuilds)((h) => {
-    const last = h?.lastGood;
-    const good = last?.status === 'succeeded' && last.hasPdf ? last.id : null;
-    if (good && good !== (o.coordinated ? ready : shown)?.build && !without.has(good)) ask();
+    if (!h || h.url !== o.url || document.hidden) return;
+    heard = h as Builds;
+    ask();
   });
   const soon = () => pendingSince > 0 && Date.now() - pendingSince < SOON_MS;
   const stop = whileShown(work, () => (soon() ? RETRY_MS : busy ? BUSY_MS : QUIET_MS));

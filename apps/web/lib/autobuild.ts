@@ -1,7 +1,7 @@
 // When the build pane asks how the builds stand, and when it asks for a build by itself. No
 // React here, so that the timing can be tested with a clock that is moved by hand.
 import type { Build } from '@paperweave/server';
-import { notTheirs, STOP, whileShown } from './shown';
+import { notTheirs, STOP, together, whileShown } from './shown';
 
 export type Builds = {
   latest: Build | null;
@@ -104,10 +104,11 @@ export function autobuild(opts: {
     return wait;
   };
 
-  const poll = async () => {
+  const poll = async (share: boolean) => {
     // Whether the answer can be of the paper as this editor left it.
     const wasMine = mine;
-    const res = await fetch(opts.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    // On the clock, the request Pages' hard blocks begin at the same moment is shared.
+    const res = await together(opts.url, share);
     // One "not found" may be the dev server compiling; the second in a row is someone taken off
     // the paper. Until then, the next poll comes at the usual rate.
     gone = notTheirs(res) ? gone + 1 : 0;
