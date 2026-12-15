@@ -182,6 +182,22 @@ export function texName(path: string): string | null {
 
 export type Unpacked = { entries: Entry[]; skipped: Skipped[]; review: Entry[]; bbl: Entry[] };
 
+const REVIEW = /(^|\/)paperweave-review\.json$/;
+
+/**
+ * Why the import leaves a file out by its name alone, or '' if it keeps it. Folders and system
+ * paths (.git, __MACOSX) are not asked: the import passes over those without listing them.
+ */
+export function leftOut(path: string): string {
+  if (REVIEW.test(path) || BBL.test(path)) return '';
+  if (TOOLCHAIN.test(path)) return TOOLCHAIN_REASON;
+  if (BUILD.test(path)) return BBL_REASON;
+  if (/(^|\/)\.?latexmkrc$/.test(path)) return 'build script, never run';
+  if (PICTURE.test(path)) return PICTURE_REASON;
+  if (!WANTED.test(path)) return 'not a file type a paper uses';
+  return '';
+}
+
 /** What an archive does with each entry it is shown, the same whether it is a ZIP or a tar. */
 type Verdict = 'ignore' | 'review' | 'file';
 
@@ -209,21 +225,8 @@ class Intake {
   sort(path: string): Verdict {
     if (path.endsWith('/')) return 'ignore';
     if (SYSTEM.test(path)) return 'ignore';
-    const isReview = /(^|\/)paperweave-review\.json$/.test(path);
-    const reason =
-      isReview || BBL.test(path)
-        ? ''
-        : TOOLCHAIN.test(path)
-          ? TOOLCHAIN_REASON
-          : BUILD.test(path)
-            ? BBL_REASON
-            : /(^|\/)\.?latexmkrc$/.test(path)
-              ? 'build script, never run'
-              : PICTURE.test(path)
-                ? PICTURE_REASON
-                : !WANTED.test(path)
-                  ? 'not a file type a paper uses'
-                  : '';
+    const isReview = REVIEW.test(path);
+    const reason = leftOut(path);
     if (reason) {
       // Left out by type: never opened, so no size, link or encryption check applies. It is
       // only listed, and only if its name can be shown (no control characters, not too long).
