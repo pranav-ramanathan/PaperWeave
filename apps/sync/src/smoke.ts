@@ -86,7 +86,8 @@ if (args.mailpit) {
   ask.close();
 }
 say('4 the mail', { link_goes_to: link && new URL(link).origin + new URL(link).pathname });
-if (!link.startsWith(`${APP}/`)) fail(`no sign-in link to ${APP} in the mail`);
+if (!link.startsWith(`${APP}/`))
+  fail(`no sign-in link to ${APP} in the mail: is ${email} on SIGNUP_ALLOW?`);
 r = keep(await fetch(link, { redirect: 'manual' }));
 const form = (await r.text()).match(/<form[\s\S]*?<\/form>/)?.[0] ?? '';
 const unescape = (s: string) =>

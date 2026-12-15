@@ -16,6 +16,7 @@ type Service = {
   mem_limit?: unknown;
   healthcheck?: unknown;
   command?: string[];
+  environment?: Record<string, string>;
 };
 type Config = {
   services: Record<string, Service>;
@@ -53,6 +54,8 @@ test('on the server only Caddy is reachable, and the data is in named volumes', 
       'S3_SECRET_KEY',
       'BETTER_AUTH_SECRET',
       'NEXT_SERVER_ACTIONS_ENCRYPTION_KEY',
+      'BACKUP_PASSPHRASE',
+      'BACKUP_S3_SECRET_KEY',
     ]
       .map((k) => `${k}=${secret}\n`)
       .join('');
@@ -79,6 +82,11 @@ test('on the server only Caddy is reachable, and the data is in named volumes', 
     ]);
     // The store checks signatures: it is started with its key file.
     expect(services.s3.command!.join(' ')).toContain('-s3.config=');
+    // The backups' keys are for backup.sh and restore.sh only, not the services facing the internet.
+    for (const name of ['web', 'sync', 'workers']) {
+      expect(services[name].environment!.BACKUP_PASSPHRASE, name).toBe('');
+      expect(services[name].environment!.BACKUP_S3_SECRET_KEY, name).toBe('');
+    }
     for (const [name, s] of Object.entries(services)) {
       if (name === 'migrate') continue;
       expect(s.restart, name).toBe('unless-stopped');

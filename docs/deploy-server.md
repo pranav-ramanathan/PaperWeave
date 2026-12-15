@@ -140,7 +140,7 @@ nano .env
 ```
 
 Fill in every line marked `REQUIRED`: the three names, your email for Let's Encrypt in
-`CADDY_TLS`, mail, and the secrets. Make each secret with `openssl rand -hex 32`, except
+`CADDY_TLS`, mail, who may join (`SIGNUP_ALLOW`, your own address first), and the secrets. Make each secret with `openssl rand -hex 32`, except
 `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`: `openssl rand -base64 32`. On a 4 GB machine use the lower
 memory values the file gives. Then copy the whole file into your password manager: the backups
 cannot be read without `BACKUP_PASSPHRASE`, and the store's files without `S3_*`.
@@ -265,9 +265,9 @@ pre-deploy dump (`docker compose exec -T postgres pg_restore ...` into an emptie
   elsewhere, push it only to a private registry and run `deploy.sh --pull` with
   `PAPERWEAVE_IMAGE` naming it. For the other processor type:
   `docker buildx build --platform linux/amd64,linux/arm64 -f infra/prod/Dockerfile --secret id=actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY .`
-- **Who can sign in.** The stack does not limit who may make an account: anyone who reaches the
-  address and has an email address can. Keep the address to yourself until sign-up is limited to
-  invited people.
+- **Who can sign in.** Only addresses with an account, those on `SIGNUP_ALLOW`, and people they
+  invite to a paper (docs/settings.md). Anyone else is answered as if a link were sent, and gets
+  none. The address used with `smoke.sh` must be on the list.
 - **The worker has the Docker socket**, which is as good as root on the server, and it reads the
   files builds make. Builds themselves run with no network, a read-only system, no privileges and
   Landlock. A second machine for the worker is the step after this one.

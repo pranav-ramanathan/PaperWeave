@@ -16,7 +16,7 @@ for k in POSTGRES_PASSWORD S3_SECRET_KEY BETTER_AUTH_SECRET NEXT_SERVER_ACTIONS_
   v=$(get "$k")
   [ "${#v}" -ge 32 ] || die "$k in .env must be at least 32 characters (openssl rand -hex 32)"
 done
-for k in APP_DOMAIN SYNC_DOMAIN FILES_DOMAIN CADDY_TLS SMTP_URL EMAIL_FROM WORK_DIR; do
+for k in APP_DOMAIN SYNC_DOMAIN FILES_DOMAIN CADDY_TLS SMTP_URL EMAIL_FROM SIGNUP_ALLOW WORK_DIR; do
   [ -n "$(get "$k")" ] || die "$k is empty in .env"
 done
 case "$(get SMTP_URL)" in *re_xxxxxxxx*) die "SMTP_URL still holds the example key" ;; esac

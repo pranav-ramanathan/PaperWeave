@@ -30,6 +30,10 @@ x-app: &app
     SYNC_URL: wss://${SYNC_DOMAIN:?}${URL_PORT:-}
     # Caddy sets it to the client's address, replacing whatever the client sent.
     TRUSTED_IP_HEADER: x-real-ip
+    # Only backup.sh and restore.sh need these: a broken-into app must not reach the backups.
+    BACKUP_S3_ACCESS_KEY: ''
+    BACKUP_S3_SECRET_KEY: ''
+    BACKUP_PASSPHRASE: ''
 
 services:
   postgres:
