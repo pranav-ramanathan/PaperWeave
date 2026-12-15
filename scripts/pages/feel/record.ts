@@ -106,10 +106,10 @@ export function installRecorder() {
   const w = window as unknown as { __feel?: RecorderApi };
   if (w.__feel) return;
   // Which line map the picture feed asks for (the spec answers it in its own place: answers.ts).
-  // The picture feed asks for the builds list and for a map from the same place in its code
-  // (hardfeed.ts `get`); the settler and the citations ask only for maps, the build pane only for
-  // the list. A map asked for from where the list was asked for carries an `x-feel-pictures`
-  // header, which the spec takes off before the request goes on.
+  // The builds list and the picture feed's maps are asked for from the same place (shown.ts
+  // `send`, through which the build pane and the picture feed share the list); the settler and the
+  // citations ask for maps from their own. A map asked for from where the list was asked for
+  // carries an `x-feel-pictures` header, which the spec takes off before the request goes on.
   const listers = new Set<string>();
   const fetch0 = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {

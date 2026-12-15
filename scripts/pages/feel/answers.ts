@@ -4,11 +4,11 @@
 // The page asks for a build's parts from several places. The build pane polls the builds list, and
 // when it hears of a new build the look (PagesView.ts `learn`), the settler's line map
 // (settle.ts:351), the citations' line map (printedfeed.ts:157) and the labels are asked for. The
-// picture feed (hardfeed.ts:102) polls the same list on its own, so its line map is asked for before
-// or after the others, as its poll falls. The PDF and the bibliography are asked for once a map has
-// come. Answered in the order asked, where the picture feed's poll fell would change what the page
-// draws between two answers from run to run. Answered in a fixed order of what each request is for,
-// the same answers come in the same order every run.
+// picture feed (hardfeed.ts) asks for its line map as the build pane hears too, before or after the
+// others. The PDF and the bibliography are asked for once a map has come. Answered in the order
+// asked, where the picture feed's ask fell would change what the page draws between two answers
+// from run to run. Answered in a fixed order of what each request is for, the same answers come in
+// the same order every run.
 
 /** A request held: for which build (0 is the first newer build the page asked about), what it
  * asks for (`look`, `lines`, `labels`, `pdf`, `bbl`), and whether the picture feed asked. */

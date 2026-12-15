@@ -335,7 +335,8 @@ A second paragraph, also plain.
   // The printed feed (features/cites.ts) asks for a build's line map with no options, the settler
   // and the pictures' feed with `cache: 'no-store'`: the printed feed's answers are held, so that
   // what the build printed is the last thing the page takes from the build. And from `quiet` on,
-  // the build pane's polls are never answered: none of them tells the page anything after.
+  // the build pane's polls are never answered: none of them tells the page anything after. The
+  // pictures' feed shares the pane's request (lib/shown.ts `together`), so no GET of the builds is.
   type Held = { held: (() => void)[]; quiet: boolean; polls: number };
   await page.evaluate(() => {
     const w = window as unknown as Held;
@@ -345,7 +346,7 @@ A second paragraph, also plain.
       const url = String(input);
       if (!init && /\/builds\/[^/]+\/lines$/.test(url))
         return new Promise((ok, no) => w.held.push(() => void real(input).then(ok, no)));
-      if (w.quiet && init?.cache !== 'no-store' && /\/builds$/.test(url)) {
+      if (w.quiet && !init?.method && /\/builds$/.test(url)) {
         w.polls++;
         return new Promise(() => {});
       }
