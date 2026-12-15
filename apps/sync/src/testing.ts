@@ -7,12 +7,12 @@ import { localChanges } from '../../../packages/bridge/src/saved.ts';
 
 const open: HocuspocusProvider[] = [];
 
-/** Connect as a user to a file on the sync server at a port. */
+/** Connect as a user to a file on the sync server at a port (or at an address, `wss://…`). */
 export function connect(
   secret: string,
   user: { id: string },
   file: string,
-  port: number,
+  port: number | string,
   // A fresh ticket for every connection attempt, as the web app mints them.
   token = () => syncTicket(secret, user.id, file),
 ) {
@@ -47,7 +47,7 @@ export function connect(
     replies,
   };
   const socket = new HocuspocusProviderWebsocket({
-    url: `ws://127.0.0.1:${port}`,
+    url: typeof port === 'string' ? port : `ws://127.0.0.1:${port}`,
     // Reconnect quickly. The library refuses a delay below its minimum, silently.
     delay: 50,
     minDelay: 50,

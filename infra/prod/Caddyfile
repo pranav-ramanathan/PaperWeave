@@ -1,0 +1,46 @@
+# PaperWeave's three public names (compose.yaml fills them in from .env). Caddy gets and renews
+# their certificates itself (Let's Encrypt), which needs ports 80 and 443 open to the internet.
+{
+	http_port {$HTTP_PORT:80}
+	https_port {$HTTPS_PORT:443}
+}
+
+(tls) {
+	# An email address (Let's Encrypt) or `internal` (Caddy's own authority, for a trial).
+	tls {$CADDY_TLS}
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+# The web app.
+{$APP_DOMAIN} {
+	import tls
+	encode zstd gzip
+	# Next's built files have their content's hash in their names: they never change. Deferred,
+	# so it replaces the app's own header rather than adding a second.
+	header /_next/static/* {
+		Cache-Control "public, max-age=31536000, immutable"
+		defer
+	}
+	reverse_proxy web:8080 {
+		# The client's address, replacing anything the client sent (TRUSTED_IP_HEADER).
+		header_up X-Real-IP {remote_host}
+		# While the web app restarts in a deploy, hold a request and try again instead of 502.
+		lb_try_duration 15s
+		lb_try_interval 250ms
+	}
+}
+
+# The sync server: one WebSocket per open file, proxied as is (Caddy has no idle timeout on it).
+# Its metrics page is for the inside of the stack only.
+{$SYNC_DOMAIN} {
+	import tls
+	respond /metrics 404
+	reverse_proxy sync:8081
+}
+
+# The file store: uploads, large PDFs and pictures, by addresses the web app signs. The Host
+# header goes through unchanged (Caddy's default), as the signature covers it.
+{$FILES_DOMAIN} {
+	import tls
+	reverse_proxy s3:8333
+}

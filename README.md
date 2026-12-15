@@ -278,11 +278,13 @@ flowchart LR
 | `packages/server` | Shared server code: access rules, revisions, versions and merging, review, claim flags, migrations                                   |
 | `packages/latex`  | LaTeX parsing that keeps every byte of the source                                                                                    |
 | `packages/bridge` | The link between the visual document and the source                                                                                  |
-| `infra/`          | Local services (`compose.yaml`), the TeX image, backup and restore scripts, systemd units                                            |
+| `infra/`          | Local services (`compose.yaml`), the TeX image, backup and restore scripts, systemd units, the one-server deploy (`prod/`)           |
 
-Where it runs in production is the owner's choice. The web app can run on Vercel with the rest on
-one machine you own ([`docs/deploy.md`](docs/deploy.md)), or the sync server, Postgres and the
-store can run on Railway ([`docs/deploy-railway.md`](docs/deploy-railway.md)). Every setting each
+Where it runs in production is the owner's choice. Everything can run on one Linux server with
+Docker Compose and Caddy ([`docs/deploy-server.md`](docs/deploy-server.md), files in
+`infra/prod/`). The web app can also run on Vercel with the rest on one machine you own
+([`docs/deploy.md`](docs/deploy.md)), or the sync server, Postgres and the store can run on
+Railway ([`docs/deploy-railway.md`](docs/deploy-railway.md)). Every setting each
 service reads is in [`docs/settings.md`](docs/settings.md).
 
 ## Testing
