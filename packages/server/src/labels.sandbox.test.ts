@@ -1,7 +1,7 @@
 // Needs the services in infra/compose.yaml. Run: pnpm test:sandbox
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { writeZip } from './archive.ts';
-import { blobStore } from './blobs.ts';
+import { type BlobStore, blobStore } from './blobs.ts';
 import { importZip, listFiles } from './import.ts';
 import { labelIndex } from '@paperweave/latex';
 import { readZip } from './archive.ts';
@@ -13,6 +13,7 @@ import {
   paperProse,
   proposeLabelRename,
   renameLabel,
+  texFiles,
 } from './labels.ts';
 import { WEB_EDIT_SMALL_FLOOR } from './limits.ts';
 import { acceptInvitation, invite } from './projects.ts';
@@ -430,4 +431,49 @@ test("paperMacros reads in TeX's order and the project's own packages, and only 
   await expect(paperMacros(t.pool, store, outsider.id, project.id)).rejects.toMatchObject({
     code: 'not_found',
   });
+});
+
+test("a paper's files are kept between requests by digest; another paper gets only its own", async () => {
+  const gets: string[] = [];
+  const counted: BlobStore = { ...store, get: (d) => (gets.push(d), store.get(d)) };
+  // Text no other test has, so that nothing of it is kept already.
+  const run = `${process.pid}-${Date.now()}`;
+  const shared = `\\section{Shared ${run}}\n`;
+  const main = (label: string) =>
+    `\\documentclass{article}\n\\begin{document}\n\\input{shared}\\label{${label}} ${run}\n\\end{document}\n`;
+  const paper = async (userId: string, label: string) => {
+    const zip = await writeZip([
+      { path: 'main.tex', bytes: Buffer.from(main(label)) },
+      { path: 'shared.tex', bytes: Buffer.from(shared) },
+    ]);
+    return (await importZip(t.pool, store, userId, zip, 'Kept'))[0].id;
+  };
+  const texts = async (project: string) =>
+    Object.fromEntries((await texFiles(t.pool, counted, project)).map((f) => [f.path, f.text]));
+  const mine = await paper(owner.id, 'mine');
+  const theirs = await paper(outsider.id, 'theirs');
+
+  expect(await texts(mine)).toEqual({ 'main.tex': main('mine'), 'shared.tex': shared });
+  expect(gets).toHaveLength(2);
+  // Read again, as by the next request: nothing from the store.
+  expect(await texts(mine)).toEqual({ 'main.tex': main('mine'), 'shared.tex': shared });
+  expect(gets).toHaveLength(2);
+  // The other paper reads its own main.tex from the store and its file of the same bytes from
+  // memory, and none of the first paper's files.
+  expect(await texts(theirs)).toEqual({ 'main.tex': main('theirs'), 'shared.tex': shared });
+  expect(gets).toHaveLength(3);
+  // What is kept is reached only through a paper one may read.
+  expect(
+    (await labelReport(t.pool, counted, outsider.id, theirs)).labels.map((l) => l.key),
+  ).toEqual(['theirs']);
+  await expect(labelReport(t.pool, counted, outsider.id, mine)).rejects.toMatchObject({
+    code: 'not_found',
+  });
+  // An edit is seen at once, though the upload is still kept; the other paper's copy is as it was.
+  const ids = Object.fromEntries(
+    (await listFiles(t.pool, owner.id, mine)).map((f) => [f.path, f.id]),
+  );
+  await editFile(t.pool, store, ids['shared.tex'], owner.id, (y) => y.insert(0, '% edited\n'));
+  expect((await texts(mine))['shared.tex']).toBe('% edited\n' + shared);
+  expect((await texts(theirs))['shared.tex']).toBe(shared);
 });
