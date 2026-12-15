@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hiddenAddress, invitationToken, safePath } from './auth';
+import { hiddenAddress, invitationToken, safePath, signUpAllow } from './auth';
 
 const BASE = 'https://app.example';
 
@@ -112,5 +112,20 @@ describe('what the sign-in page may say about an invitation', () => {
     expect(hiddenAddress('a@b@example.org')).toBe('a…@example.org');
     for (const not of ['@example.org', 'nobody', '', null, undefined])
       expect(hiddenAddress(not)).toBeNull();
+  });
+});
+
+describe('signUpAllow', () => {
+  test('unset: anyone in development, nobody new in production', () => {
+    expect(signUpAllow({ NODE_ENV: 'development' })).toBeNull();
+    expect(signUpAllow({})).toBeNull();
+    expect(signUpAllow({ NODE_ENV: 'production' })).toEqual([]);
+  });
+  test('set: its entries, trimmed and in lower case, in any environment', () => {
+    expect(signUpAllow({ SIGNUP_ALLOW: ' A@X.example, @Team.example ,,' })).toEqual([
+      'a@x.example',
+      '@team.example',
+    ]);
+    expect(signUpAllow({ SIGNUP_ALLOW: '', NODE_ENV: 'development' })).toEqual([]);
   });
 });

@@ -22,6 +22,10 @@ const services = {
   S3_BUCKET: 'paperweave',
   S3_ACCESS_KEY: 'dev',
   S3_SECRET_KEY: 'dev',
+  // Sign-up closed, as a deployment has it: every test's address is at example.org
+  // (tests/e2e/helpers.ts `address`); anyone else needs an invitation.
+  SIGNUP_ALLOW: '@example.org',
+  EMAIL_FROM: 'PaperWeave <no-reply@example.org>',
   // Tests stand in for a proxy: each person sends an address of their own in this header.
   TRUSTED_IP_HEADER: 'x-forwarded-for',
   // A stand-in for the DOI registry, started by the test that needs one.

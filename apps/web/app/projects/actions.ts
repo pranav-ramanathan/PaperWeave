@@ -10,6 +10,7 @@ import {
   deleteFile,
   deleteProject,
   fileUses,
+  getProject,
   invite,
   lookUpDoi,
   proposeFileRename,
@@ -86,10 +87,12 @@ export async function inviteAction(projectId: string, form: FormData) {
       text(form, 'email'),
       text(form, 'role'),
     );
+    const paper = (await getProject(db(), user.id, projectId)).name;
+    const by = user.name ? `${user.name} (${user.email})` : user.email;
     await sendEmail(
       email,
       'You have been invited to a paper on PaperWeave',
-      `${user.email} invited you to work on a paper as ${role === 'editor' ? 'an' : 'a'} ${role}.\n\nOpen this link to join:\n\n${baseUrl()}/invitations/${token}\n\nThe link works once, for this email address, for 14 days.`,
+      `${by} invited you to work on the paper "${paper}" as ${role === 'editor' ? 'an' : 'a'} ${role}.\n\nOpen this link to join:\n\n${baseUrl()}/invitations/${token}\n\nThe link works once, for this email address, for 14 days.`,
     ).catch(async (err) => {
       // The link is nowhere but in the email. Unsent, the invitation is taken back, and the
       // person is told on the page rather than shown an error.
