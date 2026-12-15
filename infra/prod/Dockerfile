@@ -26,7 +26,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm-store,sharing=locked \
 # private registry.
 ARG NEXT_PUBLIC_PDF_EDIT=
 RUN --mount=type=secret,id=actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
-    pnpm --filter @paperweave/web build && rm -rf apps/web/.next/cache
+    pnpm --filter @paperweave/web build && rm -rf apps/web/.next/cache \
+  && node infra/prod/precompress.mjs apps/web/.next/static
 
 FROM source AS install
 ARG TARGETARCH

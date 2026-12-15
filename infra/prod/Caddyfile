@@ -14,19 +14,33 @@
 # The web app.
 {$APP_DOMAIN} {
 	import tls
+	# Compressed here, once: the web app sends everything uncompressed (next.config.ts).
 	encode zstd gzip
-	# Next's built files have their content's hash in their names: they never change. Deferred,
-	# so it replaces the app's own header rather than adding a second.
-	header /_next/static/* {
-		Cache-Control "public, max-age=31536000, immutable"
-		defer
+	# Next's built files, from the folder deploy.sh fills (compose.yaml), with the .br and .gz
+	# made when the image was built. Their names hold their content's hash: they never change.
+	# One that is not there goes to the app, whose 404 is not kept.
+	@built {
+		path /_next/static/*
+		file {
+			root /srv
+		}
 	}
-	reverse_proxy web:8080 {
-		# The client's address, replacing anything the client sent (TRUSTED_IP_HEADER).
-		header_up X-Real-IP {remote_host}
-		# While the web app restarts in a deploy, hold a request and try again instead of 502.
-		lb_try_duration 15s
-		lb_try_interval 250ms
+	handle @built {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server {
+			precompressed br gzip
+		}
+	}
+	handle {
+		reverse_proxy web:8080 {
+			# The client's address, replacing anything the client sent (TRUSTED_IP_HEADER).
+			header_up X-Real-IP {remote_host}
+			# While the web app restarts in a deploy, hold a request and try again instead of 502.
+			lb_try_duration 15s
+			lb_try_interval 250ms
+		}
 	}
 }
 
