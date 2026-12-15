@@ -162,6 +162,7 @@ each is.
 | `BETTER_AUTH_SECRET`                                       | Long and random. **The same value as the sync server's.**                                   |
 | `BETTER_AUTH_URL`                                          | The address people use: the Vercel address, or your own domain on it                        |
 | `SMTP_URL`, `EMAIL_FROM`                                   | The mail provider's. `EMAIL_FROM` should be an address you may send from                    |
+| `SIGNUP_ALLOW`                                             | Who may join, your own address first (`docs/settings.md`). Unset, nobody new may            |
 | `DATABASE_POOL_MAX`, `DATABASE_POOL_IDLE_MS`               | `3` and `5000`, for the web app only (see above)                                            |
 | `SYNC_URL`                                                 | The sync server's public address, `wss://…`. The pages' content policy allows only this one |
 | `GRAMMAR_URL`                                              | LanguageTool's tunnel address                                                               |

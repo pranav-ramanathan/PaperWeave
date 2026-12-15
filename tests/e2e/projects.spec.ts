@@ -110,6 +110,53 @@ test(
   },
 );
 
+test('with sign-up closed, an invited address can sign in and a stranger is sent nothing', async ({
+  browser,
+}) => {
+  // The test servers close sign-up to everyone but @example.org (SIGNUP_ALLOW in
+  // playwright.config.ts), as a deployment closes it to everyone but the people it lists.
+  const owner = await person(browser, 'gate-owner');
+  const guest = await person(browser, 'gate-guest');
+  const stranger = await person(browser, 'gate-stranger');
+  guest.email = `gate-guest-${run}@invited.example.net`;
+  stranger.email = `gate-stranger-${run}@invited.example.net`;
+
+  // A stranger is answered as anyone is, and no email is sent.
+  await stranger.page.goto('/sign-in');
+  await stranger.page.getByLabel('Email address').fill(stranger.email);
+  const [answer] = await Promise.all([
+    stranger.page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-in/magic-link')),
+    stranger.page.getByRole('button', { name: 'Email me a sign-in link' }).click(),
+  ]);
+  expect(answer.status()).toBe(200);
+  await expect(stranger.page.getByRole('status')).toContainText('Check');
+
+  await owner.page.goto('/sign-in');
+  await signInByEmail(owner.page, owner.email);
+  await newPaper(owner.page, `Gated ${run}`);
+  await owner.page.getByLabel('Their email address').fill(guest.email);
+  await owner.page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(owner.page.getByRole('status')).toContainText(`Invitation sent to ${guest.email}`);
+
+  // The invitation says who sent it and for which paper.
+  const found = await (
+    await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${guest.email}`)}`)
+  ).json();
+  const { Text } = await (await fetch(`${MAIL}/api/v1/message/${found.messages[0].ID}`)).json();
+  expect(Text).toContain(`${owner.email} invited you to work on the paper "Gated ${run}"`);
+
+  await guest.page.goto(await emailedLink(guest.email, '/invitations/'));
+  await signInByEmail(guest.page, guest.email);
+  await joinPaper(guest.page);
+  await expect(guest.page.getByText('You are an editor')).toBeVisible();
+
+  // Every email asked for has been sent by now; none went to the stranger.
+  const none = await (
+    await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${stranger.email}`)}`)
+  ).json();
+  expect(none.messages ?? []).toEqual([]);
+});
+
 test('a button pressed twice does its work once', { tag: '@a11y' }, async ({ browser }) => {
   test.setTimeout(120_000);
   const owner = await person(browser, 'twice-owner');

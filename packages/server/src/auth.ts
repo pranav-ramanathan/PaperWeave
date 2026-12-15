@@ -140,6 +140,13 @@ export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = proces
           if (may === 'address')
             throw new APIError('TOO_MANY_REQUESTS', { message: ADDRESS_REFUSED });
           if (may === 'busy') throw new APIError('TOO_MANY_REQUESTS', { message: BUSY_REFUSED });
+          // Someone who may not join is answered as if the link were sent, so that the form does
+          // not tell who has an account. Decided after the limits, which answer alike for both.
+          const allow = signUpAllow(env);
+          if (allow && !(await mayJoin(pool, email, allow))) {
+            console.warn(`sign-in link not sent to ${hiddenAddress(email)}: not invited`);
+            return;
+          }
           try {
             await sendLink({
               email,
@@ -171,6 +178,38 @@ export const ADDRESS_REFUSED =
   'A sign-in link was sent to this address a few minutes ago. Use the newest email, or try again in a few minutes.';
 export const BUSY_REFUSED =
   'Sign-in emails are being sent at the most this service allows for the hour. Try again in a little while.';
+
+/**
+ * Who may be sent a sign-in link (SIGNUP_ALLOW: addresses and `@domain` entries, comma-separated),
+ * or null for anyone. Unset, anyone may in development and nobody new may in production.
+ */
+export const signUpAllow = (env: Env): string[] | null => {
+  if (env.SIGNUP_ALLOW === undefined && env.NODE_ENV !== 'production') return null;
+  return (env.SIGNUP_ALLOW ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+};
+const listed = (allow: string[], email: string) => {
+  const address = email.trim().toLowerCase();
+  return allow.some((a) => (a.startsWith('@') ? address.endsWith(a) : address === a));
+};
+
+/**
+ * Whether an address may be sent a sign-in link while sign-up is closed: it has an account, it is
+ * on the list, or it holds an unused invitation from someone on the list. Only a listed person's
+ * invitations count, so that people let in by an invitation cannot let in others in turn.
+ */
+export async function mayJoin(pool: pg.Pool, email: string, allow: string[]): Promise<boolean> {
+  if (listed(allow, email)) return true;
+  const { rows } = await pool.query<{ known: boolean; inviters: string[] }>(
+    `select exists (select 1 from "user" where lower(email) = $1) as known,
+       array(select u.email from invitations i join "user" u on u.id = i.invited_by
+             where i.email = $1 and i.accepted_at is null and i.expires_at > now()) as inviters`,
+    [email.trim().toLowerCase()],
+  );
+  return rows[0].known || rows[0].inviters.some((by) => listed(allow, by));
+}
 
 /** The header an operator has said their own proxy sets to the client's address, if any. */
 const trustedHeader = (env: Env) => env.TRUSTED_IP_HEADER?.trim().toLowerCase() || undefined;
