@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeZip } from '../../packages/server/src/archive';
-import { audit, person, run, signIn, sticksOut, importPaper } from './helpers';
+import { audit, clickAfter, importPaper, PAPER, person, run, signIn, sticksOut } from './helpers';
 import { enlarged, lost, spaced } from './look';
 
 const MAIN = [
@@ -76,6 +76,18 @@ test('the shell passes the accessibility audit, with the app bar, the tree and t
   expect(await marked('main.tex')).not.toBe(await marked('refs.bib'));
 
   await audit(page, 'editor shell, new look');
+});
+
+test('the toolbar counts the words on arrival and again after typing', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { page } = await open(browser, 'shell-words');
+  // "Results", the five words of the sentence, and the \input's "sections" and "intro".
+  const words = page.locator('.editor-words');
+  await expect(words).toHaveText('8 words');
+
+  await clickAfter(page, PAPER, 'milliseconds.');
+  await page.keyboard.type(' Two more.');
+  await expect(words).toHaveText('10 words');
 });
 
 test('the three panes sit side by side in one screen, and flow when the window is narrow', async ({
