@@ -2752,6 +2752,11 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       view.updateState(state);
       keep?.();
       still = outer;
+      // A transaction the filters refused was not applied: its document and caret are not the
+      // view's. Told of one, the bridge took the caret of the refused change for a move out of a
+      // paragraph just opened with Enter, dropped that paragraph, and the caret fell into the
+      // next block: Enter twice, then a letter, wrote `\section{XConclusion}` (walk W9).
+      if (!transactions.length) return;
       bridge.applied(tr);
       for (const applied of parts.applied) applied(tr);
     },
@@ -2966,7 +2971,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       // (Not on a jump, G1-F28: the outline's heading is where the caret goes.)
       if (how === 'nearest' && anchor === head && !phantom) {
         // In the blank lines just after a block that is not text (a display just put in at a
-        // paragraph's end, a figure, a table): a new paragraph right there, whatever comes after
+        // paragraph's end, a figure, a table), or after a heading (one just put in at a
+        // paragraph's end, walk W9): a new paragraph right there, whatever comes after
         // it. `select` puts the caret in the nearest text, and after a display that a picture
         // follows that is past the picture: the sentence typed after a display went in after
         // the Definition below it (G1-F25). The place is read off the file's blocks: the
@@ -2982,7 +2988,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         const node = i >= 0 && i < doc.childCount ? doc.child(i) : null;
         const between =
           !next || head < next.start || (i + 1 < doc.childCount && !doc.child(i + 1).isTextblock);
-        if (node && !node.isTextblock && !unprintedOf(node) && between) {
+        const after = node && (!node.isTextblock || node.type.name === 'heading');
+        if (after && !unprintedOf(node) && between) {
           let pos = 0;
           for (let k = 0; k <= i; k++) pos += doc.child(k).nodeSize;
           view.focus();

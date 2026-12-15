@@ -1255,7 +1255,11 @@ export function createVisual(opts: {
     // now, with the place; the level and the title are only known when the person is done.
     const probe = bridge.headingCommand(editor.state, 'section', 'x');
     const around = probe?.replacement.match(/^(\n*)\\section\{x\}(\n*)$/);
-    const put = around && insertion({ skipSpace: true });
+    // Split off a paragraph's middle, the caret goes to the start of what was split off. At its
+    // end there is nothing to go on with: the caret stays just after the heading, in the blank
+    // line before the next block (Pages opens a paragraph there), not at that block's start,
+    // where the words typed went into the next heading (walk W9).
+    const put = around && insertion({ skipSpace: around[2] !== '' });
     if (!around || !put) return null;
     return (level, title) => put(`${around[1]}\\${level}{${title}}${around[2]}`);
   };
