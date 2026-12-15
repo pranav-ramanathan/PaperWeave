@@ -155,7 +155,12 @@ export async function startVersion(
           'A version cannot have versions of its own. Start it from the paper.',
         );
       const have = (
-        await db.query('select count(*)::int as n from projects where parent_id = $1', [projectId])
+        await db.query(
+          // A linked paper's GitHub version is not one of its ten.
+          `select count(*)::int as n from projects
+           where parent_id = $1 and id not in (select mirror_id from github_links)`,
+          [projectId],
+        )
       ).rows[0].n;
       const max = opts.max ?? MAX_VERSIONS;
       if (have >= max)
@@ -254,7 +259,8 @@ export async function listVersions(db: Db, userId: string, projectId: string): P
      left join revisions r on r.id = v.base_revision_id
      left join "user" u on u.id = (
        select r1.created_by from revisions r1 where r1.project_id = v.id and r1.number = 1)
-     where me.id = $1 order by v.created_at, v.id`,
+     where me.id = $1 and v.id not in (select mirror_id from github_links)
+     order by v.created_at, v.id`,
     [projectId],
   );
   return rows.map((r) => ({
@@ -362,6 +368,11 @@ export async function deleteVersion(
   try {
     return await transaction(pool, async (db) => {
       await db.query(`set local lock_timeout = ${Math.floor(waitsMs)}`);
+      if ((await db.query('select 1 from github_links where mirror_id = $1', [versionId])).rowCount)
+        throw new AppError(
+          'invalid_input',
+          'This is the paper’s GitHub version, which goes when the paper is unlinked from GitHub. Nothing was deleted.',
+        );
       const { rows } = await db.query(
         `delete from projects p using project_members m
          where p.id = $1 and p.parent_id is not null and m.project_id = p.id
