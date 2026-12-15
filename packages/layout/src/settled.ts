@@ -1457,6 +1457,8 @@ export function paginateSettled(
    * its first row (`rejoins`): there, its row's top on the slice being filled.
    */
   type Snap = { b: number; top: number; fitted?: Waiting; canKeepFoot?: boolean };
+  /** The blocks typed in since the build, in order: `rejoins` counts these, not every block. */
+  const changedAt = blocks.flatMap((block, t) => (block.changed ? [t] : []));
   /**
    * Where the walk, out of step, is in step again from block `i` on (`flow`): at the first block
    * the build proved from `i` on, the blocks before it (from `i`) unchanged ones it did not, if
@@ -1519,9 +1521,10 @@ export function paginateSettled(
     const earlier = { seen: false, complete: true, delta: 0 };
     let localDirection = 0;
     let mixedLocal = false;
-    for (let t = start; t < i; t++) {
-      const { changed, built } = blocks[t];
-      if (!changed) continue;
+    for (const t of changedAt) {
+      if (t < start) continue;
+      if (t >= i) break;
+      const { built } = blocks[t];
       const onSlice = places[t].slice === k;
       const count = onSlice ? local : earlier;
       count.seen = true;
