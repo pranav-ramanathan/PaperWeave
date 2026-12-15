@@ -3572,3 +3572,34 @@ describe('a box open for editing (Block.open)', () => {
     expect(closed.places[1]?.fixed).toBe(0);
   });
 });
+
+describe('a walk out of step to the end', () => {
+  test('reads each block for a change a bounded number of times, not once per later block', () => {
+    // One line typed in at the top, and 400 proved paragraphs set row after row with no room to
+    // spare: the walk stays out of step to the end, and `rejoins` asks at every block.
+    let row = 2;
+    const blocks = [
+      text('edit', 3, { built: 2, changed: true }),
+      ...Array.from({ length: 400 }, (_, p) => {
+        const at = [0, 1, 2].map((r) => ({
+          slice: Math.floor((row + r) / 10),
+          top: ((row + r) % 10) * 10,
+        }));
+        row += 3;
+        return text(`p${p}`, 3, { at });
+      }),
+    ];
+    let reads = 0;
+    const counted = blocks.map(
+      (b) =>
+        new Proxy(b, {
+          get: (block, key) => {
+            if (key === 'changed') reads++;
+            return block[key as keyof Block];
+          },
+        }),
+    );
+    paginateSettled(counted, RULES, SHAPE);
+    expect(reads).toBeLessThan(10 * blocks.length);
+  });
+});
