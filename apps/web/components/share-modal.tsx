@@ -2,14 +2,14 @@
 
 import type { Role } from '@paperweave/server';
 import { MailPlus, UserMinus, Users } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useId, useState, useTransition } from 'react';
 import Link from '../app/Go';
 import {
-  cancelInvitationAction,
-  inviteAction,
-  removeAction,
-  roleAction,
+  shareCancelAction,
+  shareInviteAction,
+  shareRemoveAction,
+  shareRoleAction,
 } from '../app/projects/actions';
 import { INVITABLE } from '../app/projects/[id]/sections/roles';
 import { Badge } from './ui/badge';
@@ -111,7 +111,6 @@ export function ShareModal({
   onCancelInvitation,
 }: ShareModalProps) {
   const router = useRouter();
-  const pathname = usePathname();
   const emailInputId = useId();
   const roleSelectId = useId();
 
@@ -137,122 +136,81 @@ export function ShareModal({
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  // What the dialog said is cleared when it opens, not when the list it shows is refreshed after
+  // the very change it reports.
+  useEffect(() => {
+    if (isOpen) setFeedback(null);
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
-    setFeedback(null);
     setRoleDrafts(Object.fromEntries(members.map((m) => [m.userId, m.role])));
   }, [isOpen, members]);
+
+  // The dialog's own actions unless it is given others: each answers with what was refused, if
+  // anything. A navigation (to sign in, or away from a paper just left) is let through.
+  const invite =
+    onInvite ?? ((email: string, role: string) => shareInviteAction(projectId, email, role));
+  const changeRole =
+    onChangeRole ??
+    ((memberId: string, role: string) => shareRoleAction(projectId, memberId, role));
+  const removeMember =
+    onRemoveMember ?? ((memberId: string) => shareRemoveAction(projectId, memberId));
+  const cancelInvitation =
+    onCancelInvitation ?? ((invitationId: string) => shareCancelAction(projectId, invitationId));
+
+  const run = (
+    work: () => Promise<string | void>,
+    done: string,
+    failed: string,
+    after?: () => void,
+  ) => {
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const err = await work();
+        if (err) {
+          setFeedback({ kind: 'error', text: err });
+          return;
+        }
+        after?.();
+        setFeedback({ kind: 'ok', text: done });
+        router.refresh();
+      } catch (err) {
+        unstable_rethrow(err);
+        setFeedback({ kind: 'error', text: err instanceof Error ? err.message : failed });
+      }
+    });
+  };
 
   const handleInviteSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const email = inviteEmail.trim();
     if (!email) return;
-    setFeedback(null);
-
-    startTransition(async () => {
-      try {
-        if (onInvite) {
-          const err = await onInvite(email, inviteRole);
-          if (err) {
-            setFeedback({ kind: 'error', text: err });
-            return;
-          }
-          setInviteEmail('');
-          setFeedback({ kind: 'ok', text: `Invitation sent to ${email}.` });
-          router.refresh();
-          return;
-        }
-        const formData = new FormData();
-        formData.set('email', email);
-        formData.set('role', inviteRole);
-        if (pathname) formData.set('returnTo', pathname);
-        await inviteAction(projectId, formData);
-        setInviteEmail('');
-        setFeedback({ kind: 'ok', text: `Invitation sent to ${email}.` });
-        router.refresh();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Could not send invitation.';
-        setFeedback({ kind: 'error', text: message });
-      }
-    });
+    run(
+      () => invite(email, inviteRole),
+      `Invitation sent to ${email}.`,
+      'Could not send invitation.',
+      () => setInviteEmail(''),
+    );
   };
 
-  const handleRoleUpdate = (memberId: string, nextRole: string) => {
-    setFeedback(null);
-    startTransition(async () => {
-      try {
-        if (onChangeRole) {
-          const err = await onChangeRole(memberId, nextRole);
-          if (err) {
-            setFeedback({ kind: 'error', text: err });
-            return;
-          }
-          setFeedback({ kind: 'ok', text: 'Role updated.' });
-          router.refresh();
-          return;
-        }
-        const formData = new FormData();
-        formData.set('role', nextRole);
-        if (pathname) formData.set('returnTo', pathname);
-        await roleAction(projectId, memberId, formData);
-        setFeedback({ kind: 'ok', text: 'Role updated.' });
-        router.refresh();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Could not update role.';
-        setFeedback({ kind: 'error', text: message });
-      }
-    });
-  };
+  const handleRoleUpdate = (memberId: string, nextRole: string) =>
+    run(() => changeRole(memberId, nextRole), 'Role updated.', 'Could not update role.');
 
-  const handleRemove = (memberId: string, email: string) => {
-    setFeedback(null);
-    startTransition(async () => {
-      try {
-        if (onRemoveMember) {
-          const err = await onRemoveMember(memberId);
-          if (err) {
-            setFeedback({ kind: 'error', text: err });
-            return;
-          }
-          setFeedback({
-            kind: 'ok',
-            text: memberId === currentUserId ? 'You left this paper.' : `Removed ${email}.`,
-          });
-          router.refresh();
-          return;
-        }
-        await removeAction(projectId, memberId, pathname);
-        router.refresh();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Could not remove collaborator.';
-        setFeedback({ kind: 'error', text: message });
-      }
-    });
-  };
+  const handleRemove = (memberId: string, email: string) =>
+    run(
+      () => removeMember(memberId),
+      memberId === currentUserId ? 'You left this paper.' : `Removed ${email}.`,
+      'Could not remove collaborator.',
+    );
 
-  const handleCancelInvitation = (invitationId: string, email: string) => {
-    setFeedback(null);
-    startTransition(async () => {
-      try {
-        if (onCancelInvitation) {
-          const err = await onCancelInvitation(invitationId, email);
-          if (err) {
-            setFeedback({ kind: 'error', text: err });
-            return;
-          }
-          setFeedback({ kind: 'ok', text: `Invitation to ${email} cancelled.` });
-          router.refresh();
-          return;
-        }
-        await cancelInvitationAction(projectId, invitationId, email, pathname);
-        setFeedback({ kind: 'ok', text: `Invitation to ${email} cancelled.` });
-        router.refresh();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Could not cancel invitation.';
-        setFeedback({ kind: 'error', text: message });
-      }
-    });
-  };
+  const handleCancelInvitation = (invitationId: string, email: string) =>
+    run(
+      () => cancelInvitation(invitationId, email),
+      `Invitation to ${email} cancelled.`,
+      'Could not cancel invitation.',
+    );
 
   const defaultTrigger =
     open === undefined && trigger === undefined ? (

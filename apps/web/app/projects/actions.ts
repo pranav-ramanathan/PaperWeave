@@ -37,7 +37,8 @@ import {
   withdrawInvitation,
 } from '@paperweave/server';
 import { comparison, NOW } from '../../lib/compare';
-import { act, baseUrl, blobs, db, requireUser, sendEmail } from '../../lib/server';
+import { redirect } from 'next/navigation';
+import { act, attempt, baseUrl, blobs, db, requireUser, sendEmail } from '../../lib/server';
 
 // A browser sends a line break in a form as two characters and counts it as one in the field.
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').replace(/\r\n/g, '\n');
@@ -47,21 +48,6 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? '').repl
  * `?…` and `#…` (an error, "saved", #revisions, #bibliography) land here instead.
  */
 const overview = (projectId: string) => `/projects/${projectId}/overview`;
-
-/**
- * Where an action that may be used from the editor goes back to: the page of this same paper
- * that the form names in `returnTo` (the editor, when the Share dialog sent it), else the
- * paper's full page. Anything else, another paper or another site, is ignored.
- */
-function backTo(projectId: string, returnTo: unknown): string {
-  const paper = `/projects/${projectId}`;
-  if (typeof returnTo !== 'string') return overview(projectId);
-  const rest = returnTo.slice(paper.length);
-  const same = returnTo === paper || (returnTo.startsWith(`${paper}/`) && returnTo.length <= 512);
-  // A path only: nothing that would make it another address, or add a query of its own.
-  if (!same || /[?#\\\s]|\/\/|\/\.\.?(\/|$)/.test(rest)) return overview(projectId);
-  return returnTo;
-}
 
 export async function createAction(form: FormData) {
   const user = await requireUser('/projects');
@@ -76,30 +62,34 @@ export async function createAction(form: FormData) {
   });
 }
 
+/** Invite someone by email. Unsent, the invitation is taken back: the link is nowhere else. */
+async function inviteByEmail(
+  user: { id: string; email: string; name?: string | null },
+  projectId: string,
+  address: string,
+  asRole: string,
+) {
+  const { token, email, role } = await invite(db(), user.id, projectId, address, asRole);
+  const paper = (await getProject(db(), user.id, projectId)).name;
+  const by = user.name ? `${user.name} (${user.email})` : user.email;
+  await sendEmail(
+    email,
+    'You have been invited to a paper on PaperWeave',
+    `${by} invited you to work on the paper "${paper}" as ${role === 'editor' ? 'an' : 'a'} ${role}.\n\nOpen this link to join:\n\n${baseUrl()}/invitations/${token}\n\nThe link works once, for this email address, for 14 days.`,
+  ).catch(async (err) => {
+    // The person is told on the page rather than shown an error.
+    console.error('invitation email failed:', (err as Error).name);
+    await withdrawInvitation(db(), token);
+    throw new AppError('unavailable', 'The invitation could not be emailed. Try again later.');
+  });
+  return email;
+}
+
 export async function inviteAction(projectId: string, form: FormData) {
-  const back = backTo(projectId, form.get('returnTo'));
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
-    const { token, email, role } = await invite(
-      db(),
-      user.id,
-      projectId,
-      text(form, 'email'),
-      text(form, 'role'),
-    );
-    const paper = (await getProject(db(), user.id, projectId)).name;
-    const by = user.name ? `${user.name} (${user.email})` : user.email;
-    await sendEmail(
-      email,
-      'You have been invited to a paper on PaperWeave',
-      `${by} invited you to work on the paper "${paper}" as ${role === 'editor' ? 'an' : 'a'} ${role}.\n\nOpen this link to join:\n\n${baseUrl()}/invitations/${token}\n\nThe link works once, for this email address, for 14 days.`,
-    ).catch(async (err) => {
-      // The link is nowhere but in the email. Unsent, the invitation is taken back, and the
-      // person is told on the page rather than shown an error.
-      console.error('invitation email failed:', (err as Error).name);
-      await withdrawInvitation(db(), token);
-      throw new AppError('unavailable', 'The invitation could not be emailed. Try again later.');
-    });
+    const email = await inviteByEmail(user, projectId, text(form, 'email'), text(form, 'role'));
     return `${back}?invited=${encodeURIComponent(email)}`;
   });
 }
@@ -108,16 +98,8 @@ export async function cancelInvitationAction(
   projectId: string,
   invitationId: string,
   email: string,
-  /**
-   * The page of this paper to come back to (the editor, from the Share dialog): as a path, or as
-   * the `returnTo` field of the form when the action is a form's (it is then given the form).
-   */
-  returnTo?: string | FormData,
 ) {
-  const back = backTo(
-    projectId,
-    returnTo instanceof FormData ? returnTo.get('returnTo') : returnTo,
-  );
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await cancelInvitation(db(), user.id, projectId, invitationId);
@@ -126,7 +108,7 @@ export async function cancelInvitationAction(
 }
 
 export async function roleAction(projectId: string, memberId: string, form: FormData) {
-  const back = backTo(projectId, form.get('returnTo'));
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     await setRole(db(), user.id, projectId, memberId, text(form, 'role'));
@@ -134,19 +116,8 @@ export async function roleAction(projectId: string, memberId: string, form: Form
   });
 }
 
-export async function removeAction(
-  projectId: string,
-  memberId: string,
-  /**
-   * The page of this paper to come back to (the editor, from the Share dialog): as a path, or as
-   * the `returnTo` field of the form when the action is a form's (it is then given the form).
-   */
-  returnTo?: string | FormData,
-) {
-  const back = backTo(
-    projectId,
-    returnTo instanceof FormData ? returnTo.get('returnTo') : returnTo,
-  );
+export async function removeAction(projectId: string, memberId: string) {
+  const back = overview(projectId);
   const user = await requireUser(back);
   await act(back, async () => {
     const { email, name } = await removeMember(db(), user.id, projectId, memberId);
@@ -155,6 +126,37 @@ export async function removeAction(
       ? `/projects?left=${encodeURIComponent(name)}`
       : `${back}?removed=${encodeURIComponent(email)}`;
   });
+}
+
+// The Share dialog's own. It stays open over the editor, so each answers with what was refused,
+// if anything, for the dialog to say: a form's action above goes to a page instead, and its
+// redirect would reach the dialog as an error named NEXT_REDIRECT.
+
+export async function shareInviteAction(projectId: string, email: string, role: string) {
+  const user = await requireUser(`/projects/${projectId}`);
+  return attempt(() => inviteByEmail(user, projectId, email, role));
+}
+
+export async function shareCancelAction(projectId: string, invitationId: string) {
+  const user = await requireUser(`/projects/${projectId}`);
+  return attempt(() => cancelInvitation(db(), user.id, projectId, invitationId));
+}
+
+export async function shareRoleAction(projectId: string, memberId: string, role: string) {
+  const user = await requireUser(`/projects/${projectId}`);
+  return attempt(() => setRole(db(), user.id, projectId, memberId, role));
+}
+
+export async function shareRemoveAction(projectId: string, memberId: string) {
+  const user = await requireUser(`/projects/${projectId}`);
+  let left: string | undefined;
+  const refused = await attempt(async () => {
+    const { name } = await removeMember(db(), user.id, projectId, memberId);
+    if (memberId === user.id) left = name;
+  });
+  // Someone who just left has nothing more to see here, but is told they left.
+  if (left !== undefined) redirect(`/projects?left=${encodeURIComponent(left)}`);
+  return refused;
 }
 
 export async function joinAction(token: string) {
