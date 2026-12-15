@@ -12,6 +12,10 @@ const config: NextConfig = {
   // One copy of Yjs on the server, shared by pages and route handlers.
   serverExternalPackages: ['yjs'],
   agentRules: false,
+  // Not compressed here: Caddy compresses what the app sends, and the built files are compressed
+  // once when the image is built (infra/prod/Caddyfile). Without Caddy (development, the browser
+  // tests) answers go uncompressed.
+  compress: false,
   // Sent with every answer. HSTS is for whatever terminates TLS in front of this.
   // Pages get a fuller policy, saying which scripts may run on them: see proxy.ts.
   headers: async () => [

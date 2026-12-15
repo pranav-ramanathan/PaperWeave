@@ -19,6 +19,8 @@ tests/e2e/zz-*.spec.ts
 # Spike build outputs (PDFs, SyncTeX): rebuilt by scripts/pdf-edit/eval*.ts.
 research/pdf-edit/results*/builds/
 .orchestra/
+# Next's built files, copied out of the image for Caddy by infra/prod/deploy.sh.
+infra/prod/static/
 .omc/
 .pnpm-store/
 

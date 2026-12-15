@@ -155,7 +155,8 @@ never in Git (it is ignored) and never in a chat or an issue.
 ```
 
 It checks `.env`, builds the TeX image (several minutes, the first time only) and the app image
-(a few minutes), and starts the stack. The migrations run first; the web app, the sync server and
+(a few minutes), copies the app's built files to `infra/prod/static` for Caddy to serve, and
+starts the stack. The migrations run first; the web app, the sync server and
 the worker wait for them, and the script waits until every service says it is healthy. Caddy
 gets the certificates on the first requests.
 
@@ -278,3 +279,5 @@ pre-deploy dump (`docker compose exec -T postgres pg_restore ...` into an emptie
 - **Metrics.** With `METRICS_TOKEN` set, `docker compose exec sync node -e "fetch('http://127.0.0.1:8081/metrics',{headers:{authorization:'Bearer '+process.env.METRICS_TOKEN}}).then(r=>r.text()).then(console.log)"`.
   From outside, Caddy answers 404.
 - **Disk.** `docker system df` and `df -h /`. Old images: `docker image prune` after a deploy.
+  `infra/prod/static` keeps every deploy's built files (a few MB each), for pages opened before a
+  deploy; delete it and run `deploy.sh` to keep only the current build's.

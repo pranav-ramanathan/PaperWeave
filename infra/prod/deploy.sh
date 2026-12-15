@@ -2,7 +2,7 @@
 # Deploy, or update, PaperWeave on this server. Run it from the checkout, as a user in the docker
 # group: git pull && infra/prod/deploy.sh
 #   1. checks .env, 2. builds the TeX image if its Dockerfile changed, 3. builds the app image
-#   (or pulls it, with --pull), 4. dumps the database if there is one, 5. starts everything:
+#   (or pulls it, with --pull) and copies its built files out for Caddy, 4. dumps the database if there is one, 5. starts everything:
 #   the migrations run first and the services wait for them, 6. waits until all are healthy.
 set -eu
 cd "$(dirname "$0")"
@@ -45,6 +45,13 @@ else
     --secret id=actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
     --build-arg "NEXT_PUBLIC_PDF_EDIT=$(get NEXT_PUBLIC_PDF_EDIT)" ../..
 fi
+
+# Caddy serves Next's built files from ./static (compose.yaml). The earlier builds' files stay
+# there, for pages opened before this deploy that load a part of the app later.
+say "Built files, for Caddy"
+mkdir -p static/_next
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/static/_next:/out" "$app" \
+  cp -r apps/web/.next/static /out/
 
 # Migrations only go forward: the way back from a bad one is this dump.
 if [ -n "$(docker compose ps -q postgres 2>/dev/null)" ]; then
