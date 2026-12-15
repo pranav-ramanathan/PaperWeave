@@ -163,7 +163,8 @@ export function hardFeed(o: {
 
   // What the build pane hears is taken at once, as an answer of this feed's own, and the clock
   // counts from it: the pane and the feed then ask at the same moments and share each request.
-  // (What was heard before the feed started is not: it asks as it starts.)
+  // What the pane last heard before the feed started is its first answer too: the pane polls
+  // while shown, so that is about as fresh as an answer on the feed's own clock.
   let ask = () => {};
   const off = (o.builds ?? onBuilds)((h) => {
     if (!h || h.url !== o.url || document.hidden) return;
