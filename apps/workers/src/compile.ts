@@ -1325,6 +1325,15 @@ const bibRan = (output: string) =>
  */
 export const LATEXMK_HIRES = String.raw`{no warnings q(redefine);*get_mtime=sub{(Time::HiRes::stat($_[0]))[9]||0};*get_time_size=sub{my @s=Time::HiRes::stat($_[0]);@s?($s[9],$s[7]):(0,-1)};}`;
 
+/**
+ * luaotfload's caches in the build's TEXMFVAR (sandbox()): the OpenType tables of a font the
+ * image holds none for, and its record of fonts looked up by name. The first LuaLaTeX run writes
+ * them and the .fls lists them, so latexmk took them for changed sources and ran TeX again, in
+ * every LuaLaTeX build, warm or cold. They are made from the fonts, never from the paper: latexmk
+ * leaves them out of the paper's sources.
+ */
+export const LATEXMK_NO_FONT_CACHE = String.raw`{no warnings q(redefine);my $p=\&parse_fls;*parse_fls=sub{my $r=&$p;delete @{$_[1]}{grep m{^/tmp/texmf-var/},keys %{$_[1]}};$r};}`;
+
 export type Compiler = 'pdflatex' | 'xelatex' | 'lualatex';
 const ENGINE: Record<Compiler, string> = {
   pdflatex: '-pdf',
@@ -1390,6 +1399,8 @@ export async function compile(
           ...['-e', LATEXMK_RULES],
           // File times to the nanosecond, so a pass is never missed (LATEXMK_HIRES).
           ...['-e', LATEXMK_HIRES],
+          // No second LuaLaTeX run for luaotfload's caches (LATEXMK_NO_FONT_CACHE).
+          ...['-e', LATEXMK_NO_FONT_CACHE],
           ...(pre ? preludeArgs(compiler) : []),
           // "./": a name that begins with "-" is a path, not an option.
           ...['-file-line-error', '-synctex=1', `./${dashed ? name : root}`],

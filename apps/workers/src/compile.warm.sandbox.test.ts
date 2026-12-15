@@ -116,6 +116,30 @@ test.each(['article-basic', 'ams-multifile', 'real-xelatex'])(
   WARM_TIME,
 );
 
+// luaotfload's font-name index comes from the image, not made again in the build's fresh /tmp,
+// and the font caches it writes there are not sources: DejaVu Serif's are not in the image, so
+// the first run writes them, and latexmk used to run TeX again for that, warm or cold.
+test(
+  'lualatex: a fontspec paper finds the image font index, and the build after an edit runs TeX once',
+  async () => {
+    const project = tmp();
+    const main = (word: string) =>
+      `\\documentclass{article}\n\\usepackage{fontspec}\n\\setmainfont{DejaVu Serif}\n\\begin{document}\n${word} \\textbf{bold} \\textit{italic}.\n\\end{document}\n`;
+    writeFileSync(join(project, 'main.tex'), main('Stationary'));
+    const warm = wtmp();
+    const first = await compile(project, 'main.tex', tmp(), 120, 'lualatex', undefined, warm);
+    expect(first.ok).toBe(true);
+    expect(first.log).not.toMatch(/Font names database not found/);
+    expect(first.log).toMatch(/Font names database loaded/);
+    writeFileSync(join(project, 'main.tex'), main('Stationarx'));
+    const second = await compile(project, 'main.tex', tmp(), 120, 'lualatex', undefined, warm);
+    expect(second.ok).toBe(true);
+    expect(second.warmed).toBe(true);
+    expect(second.passes).toBe(1);
+  },
+  WARM_TIME,
+);
+
 test(
   'a section with a label added, then taken out, is each time the build from nothing',
   async () => {

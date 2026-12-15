@@ -27,6 +27,26 @@ RUN printf '<?xml version="1.0"?>\n<fontconfig>\n  <dir>/usr/share/texlive/texmf
       > /etc/fonts/conf.d/09-texlive-fonts.conf \
  && fc-cache -f
 
+# LuaLaTeX: luaotfload's font-name index and the OpenType caches of the standard fonts (Latin
+# Modern, TeX Gyre and their maths), made now; otherwise every build makes them again in its fresh
+# /tmp, 2.5 s and more. Built as root, they go to the first writable cache folder, /var/lib/texmf
+# (TEXMFSYSVAR). A job reads the font caches from there: TEXMFCACHE lists it ahead of the job's own
+# TEXMFVAR. The index it looks for only under the writable TEXMFVAR, so luaotfload.conf names it by
+# a path that climbs from there (as deep as TEXMFVAR is, up to 12) back to /var/lib/texmf.
+RUN mkdir -p /etc/texmf/tex/luatex \
+ && printf '[paths]\n  index-file = %s/var/lib/texmf/luatex-cache/generic/names/luaotfload-names.lua\n' \
+      ../../../../../../../../../../../.. > /etc/texmf/tex/luatex/luaotfload.conf \
+ && luaotfload-tool --update \
+ && cd /tmp \
+ && { printf '%s\n' '\documentclass{article}' '\begin{document}'; \
+      for f in /usr/share/texmf/fonts/opentype/public/lm*/*.otf \
+               /usr/share/texmf/fonts/opentype/public/tex-gyre*/*.otf; do \
+        printf '\\font\\x={file:%s}\\x x\n' "${f##*/}"; done; \
+      printf '%s\n' '\end{document}'; } > fonts.tex \
+ && lualatex -interaction=nonstopmode -halt-on-error fonts.tex >/dev/null \
+ && rm -rf /tmp/* /root/.texlive2022 \
+ && rm /var/lib/texmf/luatex-cache/generic/fonts/otl/*.lua
+
 # Jobs run as an unprivileged user with a read-only root; only /work and /tmp are writable.
 RUN useradd --uid 10001 --no-create-home tex
 USER tex
