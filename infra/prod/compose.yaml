@@ -63,13 +63,17 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
       APP_ORIGIN: https://${APP_DOMAIN}${URL_PORT:-}
+      # Go keeps the memory of finished uploads unless told to give it back (about 400 MB after
+      # large ones), and buffers every upload in flight: with neither bound, an import of large
+      # files plus an upload got it killed at 512m. Each upload waits while 64 MB are in flight.
+      GOMEMLIMIT: 160MiB
     entrypoint: ['/bin/sh', '-c']
     command:
       - >-
         printf '{"identities":[{"name":"paperweave","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
         "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
         exec weed server -s3 -s3.config=/tmp/s3.json -s3.allowedOrigins="$$APP_ORIGIN"
-        -master.volumeSizeLimitMB=1024 -volume.max=100 -dir=/data
+        -s3.concurrentUploadLimitMB=64 -master.volumeSizeLimitMB=1024 -volume.max=100 -dir=/data
     volumes: [store:/data]
     networks: [edge]
     mem_limit: ${MEM_S3:-512m}
@@ -110,7 +114,9 @@ services:
     # Keeps idle connections longer than Caddy does (2 minutes), so Caddy never sends a request
     # into one the app is closing.
     command: node node_modules/next/dist/bin/next start -p 8080 --keepAliveTimeout 130000
-    mem_limit: ${MEM_WEB:-1g}
+    # Imports run here, and the largest archive the app takes (100 MB holding 300 MB of files)
+    # uses about 1.75 GB while its files go to the store.
+    mem_limit: ${MEM_WEB:-2g}
     depends_on:
       migrate: { condition: service_completed_successfully }
       s3: { condition: service_healthy }
