@@ -12,6 +12,7 @@ import { authorize } from './authz.ts';
 import type { BlobStore } from './blobs.ts';
 import type { Db } from './db.ts';
 import { AppError } from './errors.ts';
+import { mirrorGuard } from './github/mirror.ts';
 import { id } from './projects.ts';
 import {
   blob,
@@ -707,6 +708,7 @@ export async function planMerge(
   if (!baseRow?.base_revision_id) throw noBase();
   const ours = await cutRevision(pool, store, userId, target.id);
   const theirs = await cutRevision(pool, store, userId, source.id);
+  await mirrorGuard(pool, target.id, source.id, theirs.id);
   return planFromRevisions(pool, store, {
     target: ours.id,
     source: theirs.id,

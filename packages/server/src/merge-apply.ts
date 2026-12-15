@@ -19,6 +19,7 @@ import type { BlobStore } from './blobs.ts';
 import { type Db, transaction } from './db.ts';
 import { AppError } from './errors.ts';
 import { fileMeta } from './files.ts';
+import { mirrorGuard } from './github/mirror.ts';
 import { mayRewrite, type RewriteOpts } from './limits.ts';
 import {
   members,
@@ -256,6 +257,7 @@ export async function applyMerge(
     'revision.write',
   );
   const version = versionOf(target, source);
+  await mirrorGuard(pool, target.id, source.id, ref.source);
   await mayRewrite(pool, userId, budget);
   const baseRow = (
     await pool.query('select base_revision_id from projects where id = $1', [version.id])
