@@ -1,3 +1,6 @@
 packages:
   - apps/*
   - packages/*
+
+patchedDependencies:
+  prosemirror-view@1.42.9: patches/prosemirror-view@1.42.9.patch
