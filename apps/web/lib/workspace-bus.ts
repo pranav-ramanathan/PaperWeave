@@ -165,6 +165,19 @@ export function getLastDrawerRequest(): DrawerRequest | null {
 
 /** Publish the active document's extracted LaTeX outline headings. */
 export function publishOutline(headings: WorkspaceOutlineItem[]): void {
+  // The same outline again (typing that changes no heading) tells no one.
+  if (
+    headings.length === currentOutline.length &&
+    headings.every(
+      (h, i) =>
+        h.level === currentOutline[i].level &&
+        h.title === currentOutline[i].title &&
+        h.line === currentOutline[i].line &&
+        h.from === currentOutline[i].from &&
+        h.fileId === currentOutline[i].fileId,
+    )
+  )
+    return;
   currentOutline = headings.map((h) => ({ ...h }));
   emit(outlineListeners, getOutline());
 }
@@ -181,6 +194,7 @@ export function getOutline(): WorkspaceOutlineItem[] {
 
 /** Publish the active document's word count (or `null` when unavailable). */
 export function publishWordCount(count: number | null): void {
+  if (count === currentWordCount) return;
   currentWordCount = count;
   emit(wordCountListeners, currentWordCount);
 }

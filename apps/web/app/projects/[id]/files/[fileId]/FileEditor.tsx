@@ -41,6 +41,8 @@ import * as Y from 'yjs';
 import { setBibliography } from '../../../../../lib/bibliography';
 import { createLatexCompileKeymap, createLatexExtensions } from '../../../../../lib/cm-latex';
 import {
+  getWordCount,
+  onWordCount,
   publishOutline,
   publishView,
   publishWordCount,
@@ -341,6 +343,20 @@ function countWords(src: string): number {
   return body.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 }
 
+/**
+ * The count of words, read from the workspace's bus: a new count draws this alone, not the whole
+ * editor (which, held as the editor's own state, took 58 to 88 ms at CI's speed after every pause
+ * in typing).
+ */
+function Words() {
+  const n = useSyncExternalStore(onWordCount, getWordCount, () => null);
+  return n === null ? null : (
+    <span className="editor-words">
+      {n.toLocaleString()} {n === 1 ? 'word' : 'words'}
+    </span>
+  );
+}
+
 /** Pictures LaTeX can draw, which a drop into the text uploads and puts in. */
 const PICTURE = /\.(png|jpe?g|pdf|eps)$/i;
 /** Larger files go through the list of files, which uploads them straight to storage. */
@@ -492,7 +508,6 @@ export default function FileEditor(props: {
   const selectionSeen = useRef<{ which: string | null; made: number }>({ which: null, made: 0 });
   /** Look at the selection now (`lookAtSelection` below), and say its count. */
   const selectionMade = useRef<() => number>(() => 0);
-  const [wordCount, setWordCount] = useState<number | null>(null);
   /** Files dropped into either view: uploaded, and put in. Set on every draw. */
   const dropped = useRef<(files: File[], where: 'visual' | number) => void>(() => {});
   /** Put LaTeX where the caret is, in whichever view is showing. */
@@ -2001,7 +2016,6 @@ export default function FileEditor(props: {
       );
       const n = props.visual ? countWords(src) : null;
       publishWordCount(n);
-      setWordCount(n);
     };
     // The file's own arrival is not typing, and is not waited after: the outline and the count are
     // drawn in the task the text arrives in. Where the files' panel stands above the text (a
@@ -2671,11 +2685,7 @@ export default function FileEditor(props: {
             </button>
           </span>
         )}
-        {wordCount !== null && (
-          <span className="editor-words">
-            {wordCount.toLocaleString()} {wordCount === 1 ? 'word' : 'words'}
-          </span>
-        )}
+        <Words />
         {/* Others with the file open, by name: said only when there are some. */}
         {others.length > 0 && (
           <span className="editor-people">{`Also here: ${[...new Set(others)].join(', ')}`}</span>
