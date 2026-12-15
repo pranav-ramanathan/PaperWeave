@@ -16,7 +16,7 @@ export const notTheirs = (res: Response | null) => res?.status === 404;
  * in the last `SAME_MS` is joined, so its answer is as fresh as one asked now. Each caller gets
  * its own copy of the answer to read; `null` when there was none.
  */
-export function together(url: string, join: boolean, get: typeof fetch = (...a) => fetch(...a)) {
+export function together(url: string, join: boolean, get: typeof fetch = send) {
   const t = Date.now();
   let on = asking.get(url);
   if (!join || !on || t - on.at > SAME_MS) {
@@ -33,6 +33,9 @@ export function together(url: string, join: boolean, get: typeof fetch = (...a) 
   }
   return on.p.then((res) => res?.clone() ?? null);
 }
+/** `fetch`, from one place: the feel check (scripts/pages/feel/record.ts) knows the hard blocks'
+ * line maps by their being asked for from where the builds are. */
+export const send: typeof fetch = (...a) => fetch(...a);
 const SAME_MS = 50;
 const asking = new Map<string, { at: number; p: Promise<Response | null> }>();
 

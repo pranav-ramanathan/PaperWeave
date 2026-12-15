@@ -11,7 +11,7 @@
 // a PDF other than the one shown (`onBuilds`, the word the rest of Pages settles on): the blocks
 // are drawn as their LaTeX, taller, only for as long as the asking takes, not until the next tick.
 // Rectangles not made yet are asked for again as soon as the settler asks for the build's lines.
-import { together, whileShown } from '../shown';
+import { send, together, whileShown } from '../shown';
 import type { BuildNow, Rect } from './crops';
 import { type Heard, onBuilds, RETRY_MS, SOON_MS } from './settle';
 
@@ -63,7 +63,7 @@ export function hardFeed(o: {
   /** Where the builds are heard from; the build pane's, unless a test says otherwise. */
   builds?: (tell: (h: Heard | null) => void) => () => void;
 }): HardFeed {
-  const get: typeof fetch = o.fetch ?? ((...a) => fetch(...a));
+  const get: typeof fetch = o.fetch ?? send;
   const tell = new Set<(landed: boolean) => void>();
   let shown: HardBuild | null = null;
   let ready: HardBuild | null = null;
