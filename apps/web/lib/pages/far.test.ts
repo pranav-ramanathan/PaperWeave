@@ -1,8 +1,13 @@
 // Estimated lines of blocks far from the screen (far.ts): lines of the shape the layout reads, and
 // about as many as the block is broken into.
+import { schema } from '@paperweave/bridge';
+import { DecorationSet } from '@tiptap/pm/view';
 import { expect, test, vi } from 'vitest';
 import { BUDGET_MS, roughLines, watchFar } from './far';
+import { type FeatureEnv, mountFeatures } from './feature';
 import { ATOM, breakText, type Line, type Measure, type Para, type Setting } from './lines';
+import { ARTICLE } from './sheets';
+import { breakAhead, lay, type partOf } from './view';
 
 // Every character 6 px wide, spaces too: the average character of the font is exact.
 const measure: Measure = (text) => text.length * 6;
@@ -216,4 +221,81 @@ test('a scroll of a box the view is not in brings nothing up to date', () => {
   expect(flushed).toHaveLength(2);
   far.destroy();
   vi.unstubAllGlobals();
+});
+
+// ---- the steps' layout (view.ts, `breakAhead`): out of the editor's sight, and the same paper
+
+/** A view's layout state with nothing cached: the faces measured as 6 px a character. */
+function fresh() {
+  const parts = mountFeatures([], {} as FeatureEnv);
+  // A display: 40 px, as measured when it is drawn.
+  parts.blockHeight.set('math_block', () => 40);
+  const ctx: Parameters<typeof partOf>[3] = {
+    f: ARTICLE,
+    measure: Object.assign(measure.bind(null), { ascent: () => 0, clear: () => {} }),
+    fonts: { of: () => 'f', atom: 'f', size: () => 10, families: new Set(), baseline: () => 0 },
+    version: 0,
+    mathsVersion: 0,
+    texts: new WeakMap(),
+    rows: new WeakMap(),
+    units: new WeakMap(),
+    ids: new WeakMap(),
+    next: 0,
+    held: new Set(),
+    policy: 'first-fit',
+    frozen: null,
+    pins: new WeakMap(),
+    built: new WeakSet(),
+    moved: new Set(),
+    parts,
+    wide: new WeakSet(),
+    loose: new WeakSet(),
+    charW: new Map(),
+    boxH: new WeakMap(),
+    sizes: 0,
+    settled: new WeakMap(),
+    provedLines: new WeakMap(),
+    carried: null,
+    boxAt: new WeakMap(),
+  };
+  return ctx;
+}
+
+test('the steps break estimated blocks without laying out, and leave every block where a layout from scratch puts it', () => {
+  const rnd = seeded(11);
+  const blocks = Array.from({ length: 160 }, (_, i) =>
+    i % 9 === 4
+      ? schema.nodes.math_block.create({ src: 'x^2' })
+      : schema.nodes.paragraph.create(null, schema.text(prose(rnd, 5 + Math.floor(rnd() * 90)))),
+  );
+  const doc = schema.topNodeType.create(null, blocks);
+  const ctx = fresh();
+  // The paper arrives: the first slice broken, the rest on estimated lines and heights.
+  const arrived = lay(doc, null, DecorationSet.empty, ctx, 1, null);
+  expect(arrived.rough).toBeGreaterThan(0);
+  const placed = structuredClone(arrived.placement.blocks);
+  // Steps of a fiftieth of a millisecond: a block or a few each, and the layout the editor shows
+  // is not made again.
+  let steps = 0;
+  let left = arrived.rough;
+  for (; left >= 0 && steps < 1000; steps++) {
+    const next = breakAhead(doc, arrived, ctx, 1, 0.02);
+    expect(next === -1 || next >= left).toBe(true);
+    left = next;
+  }
+  expect(left).toBe(-1);
+  expect(steps).toBeGreaterThan(10);
+  expect(arrived.placement.blocks).toEqual(placed);
+  // None left: the one layout the last step asks for (far.ts) places every block on its lines.
+  const done = lay(doc, arrived, arrived.decos, ctx, 1, null, null, 0.02, true);
+  expect(done.rough).toBe(-1);
+  const scratch = lay(doc, null, DecorationSet.empty, fresh(), Infinity, null);
+  expect(scratch.rough).toBe(-1);
+  expect(done.placement.blocks).toEqual(scratch.placement.blocks);
+  expect(done.placement.slices).toBe(scratch.placement.slices);
+  done.blocks.forEach((laid, b) =>
+    expect(laid.parts.map((part) => part.lines)).toEqual(
+      scratch.blocks[b].parts.map((part) => part.lines),
+    ),
+  );
 });

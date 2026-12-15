@@ -1023,8 +1023,11 @@ export function lay(
   } | null,
   typing: Typing | null = null,
   budget = 0,
-  /** A step between keys (far.ts): nothing changed but how far the decorations are to reach. */
-  step = false,
+  /**
+   * A step between keys (far.ts): nothing changed but how far the decorations are to reach.
+   * `'break'`: only break and size blocks on estimated lines (`breakAhead`).
+   */
+  step: boolean | 'break' = false,
 ): Layout {
   const { f } = ctx;
   // A step over a layout that is whole (no block on estimated lines): the document, the faces
@@ -1033,7 +1036,7 @@ export function lay(
   // decorations are behind are looked at. Before, every step measured and placed every block of
   // the paper again, to redraw the few on the pages it had come to: after a key that added a
   // line that was dozens of walks over a 180-page paper.
-  if (step && before && before.doc === doc && before.rough < 0)
+  if (step === true && before && before.doc === doc && before.rough < 0)
     return drawn(doc, before, before.blocks, before.placement, mapped, ctx, upTo, before.behind);
   for (const begin of ctx.parts.begin) begin(doc, change?.mapping);
   // While composing, a text block keeps its line ends, moved with the text (spike finding 8).
@@ -1342,6 +1345,7 @@ export function lay(
   const notes = noteRulesOf(ctx.parts);
   const rules: Rules = { leading: f.lineH, club: f.club, widow: f.widow, ...(notes && { notes }) };
   let { blocks, units } = measured(-1);
+  if (step === 'break') return { ...before!, rough: blocks.findIndex(roughOf) };
   const room = footRoomOf(ctx.parts);
   const put = (previous?: Placement) =>
     place(units, rules, f, previous, room, {
@@ -1363,6 +1367,24 @@ export function lay(
   }
 
   return drawn(doc, before, blocks, placement, mapped, ctx, upTo, null);
+}
+
+/**
+ * A step over a layout with blocks on estimated lines (far.ts): they are broken and sized, in
+ * order, for `budget` milliseconds, into what the next layout reads (`ctx.texts`, `ctx.boxH`), and
+ * nothing is laid out, placed or drawn. The first block still on estimated lines, or -1: then the
+ * paper is laid out, once. Before, every such step laid out, placed and redrew the whole paper,
+ * in an editor update, to break a block or two (steps of 9 to 15 ms at CI's speed after a key on
+ * a long paper, one after another for 150 ms).
+ */
+export function breakAhead(
+  doc: PMNode,
+  before: Layout,
+  ctx: Ctx,
+  upTo: number,
+  budget: number,
+): number {
+  return lay(doc, before, before.decos, ctx, upTo, null, null, budget, 'break').rough;
 }
 
 /**
@@ -2365,7 +2387,14 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
           return at.length ? Math.min(...at) : null;
         },
         rough: () => layoutKey.getState(view.state)!.rough >= 0,
-        flush: (upTo, budget) => layAgain({ flush: upTo, budget }),
+        flush: (upTo, budget) => {
+          // Estimated lines are broken out of the editor's sight; the paper is laid out again
+          // once none is left (`data-pending` stays until then: `behind` reads the layout).
+          const l = layoutKey.getState(view.state)!;
+          if (budget > 0 && l.rough >= 0 && breakAhead(view.state.doc, l, ctx, upTo, budget) >= 0)
+            return;
+          layAgain({ flush: upTo, budget });
+        },
         busy: () => view.composing || fontsDue !== null || press.on(),
         held: () => press.waiting() || (press.on() && frozenLeft()),
         lastKey: () => lastKey,
