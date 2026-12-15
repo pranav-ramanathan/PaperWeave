@@ -1,0 +1,9 @@
+# What the image leaves out of the checkout (BuildKit reads this file for infra/prod/Dockerfile).
+**/node_modules
+**/.next
+.git
+**/.env*
+!.env.example
+test-results
+playwright-report
+research

@@ -1,6 +1,10 @@
 # Local services for development and for the tests that need them: docker compose -f infra/compose.yaml up -d --wait
 # The credentials are for local use only.
 # Every published port is bound to 127.0.0.1 so that no one else on the network can reach these services.
+# The database and the store keep their data in named volumes (infra_postgres, infra_s3), which
+# `down` keeps and only `down -v` removes; they start again with Docker. A setup made before these
+# volumes had names keeps its data in unnamed ones: run infra/adopt-volumes.sh once, before the
+# first `up` with this file, to move it across.
 services:
   postgres:
     image: postgres:17-alpine@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
@@ -8,6 +12,8 @@ services:
       POSTGRES_USER: paperweave
       POSTGRES_PASSWORD: paperweave
       POSTGRES_DB: paperweave
+    restart: unless-stopped
+    volumes: ['postgres:/var/lib/postgresql/data']
     ports: ['127.0.0.1:5432:5432']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U paperweave']
@@ -24,6 +30,8 @@ services:
   s3:
     image: chrislusf/seaweedfs@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
     command: server -s3 -s3.allowedOrigins=http://localhost:3000,http://localhost:3100,http://localhost:3200,http://localhost:3300,http://localhost:3400,http://localhost:3500,http://localhost:3600 -master.volumeSizeLimitMB=1024 -volume.max=100 -dir=/data
+    restart: unless-stopped
+    volumes: ['s3:/data']
     ports: ['127.0.0.1:8333:8333']
     healthcheck:
       test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/ || exit 1']
@@ -33,6 +41,7 @@ services:
   # Catches every email the app sends. Read them at http://localhost:8025.
   mail:
     image: axllent/mailpit@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    restart: unless-stopped
     ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
 
   # Spelling and grammar: LanguageTool, run here so that no text leaves for anyone else's
@@ -42,8 +51,13 @@ services:
     environment:
       Java_Xms: 256m
       Java_Xmx: 1g
+    restart: unless-stopped
     ports: ['127.0.0.1:8010:8010']
     healthcheck:
       test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8010/v2/languages || exit 1']
       interval: 3s
       retries: 40
+
+volumes:
+  postgres: {}
+  s3: {}
