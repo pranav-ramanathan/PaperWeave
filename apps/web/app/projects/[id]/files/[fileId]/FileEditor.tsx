@@ -325,9 +325,6 @@ const KEYS = {
 const cmKey = (shortcut: string) =>
   shortcut.replaceAll('+', '-').replace(/-([A-Z])$/, (_, k: string) => `-${k.toLowerCase()}`);
 
-/** Told to the workspace's Review pill: how many threads and proposals are open in this file. */
-const REVIEW_COUNT_EVENT = 'paperweave:review-count';
-
 /** Words a reader would count: comments, the preamble and command names are not words. */
 function countWords(src: string): number {
   let body = src.replace(/(^|[^\\])%.*$/gm, '$1');
@@ -2153,7 +2150,6 @@ export default function FileEditor(props: {
       keep?.set(encoded, at);
       return Y.createAbsolutePositionFromRelativePosition(at, doc)?.index ?? -1;
     };
-    let reviewCount = -1;
     // Whether the text has changed since the stretches were last marked (`remark`).
     let unmarked = false;
     markThreads.current = () => {
@@ -2181,13 +2177,6 @@ export default function FileEditor(props: {
           : [];
       });
       decoded = keep;
-      const count = [...threadsNow.current, ...proposalsNow.current].filter(
-        (x) => x.status === 'open',
-      ).length;
-      if (count !== reviewCount) {
-        reviewCount = count;
-        window.dispatchEvent(new CustomEvent(REVIEW_COUNT_EVENT, { detail: count }));
-      }
       // Not in the source editor while it is hidden: hidden, it draws every line of the file, and
       // marking them all (the checker's findings on a long paper) took longer than a frame, at
       // every check and after every change to the text. Marked when it is shown (`parkSource`).

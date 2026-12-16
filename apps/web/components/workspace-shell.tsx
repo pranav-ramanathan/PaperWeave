@@ -154,8 +154,7 @@ export function WorkspaceControls({
 }: WorkspaceControlsProps) {
   const panels = useWorkspacePanels();
   const modKey = useModKeyLabel();
-  // The count the server gave stands until the open editor reports its own (it does as it loads
-  // and whenever a thread or proposal opens or closes): the bar is not drawn again on that.
+  // Show the server count until the Review panel reports the open file's total.
   const [liveCount, setLiveCount] = useState<number | null>(null);
   useEffect(() => {
     const take = (event: Event) => {

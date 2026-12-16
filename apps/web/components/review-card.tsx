@@ -27,13 +27,13 @@ import { Icon, MessageSquare, Pencil, Sparkles, TriangleAlert } from './icon';
 export type CardKind = 'comment' | 'proposal' | 'model' | 'finding';
 export type Counted = Exclude<ReviewTab, 'all'>;
 
-const Counts = createContext<((kind: Counted, n: number) => void) | null>(null);
+const Counts = createContext<((kind: Counted, n: number | null) => void) | null>(null);
 
 /** Tell the panel how many are open in a list. Nothing happens outside the panel. */
 export function useReviewCount(kind: Counted, n: number | null) {
   const report = useContext(Counts);
   useEffect(() => {
-    if (report && n !== null) report(kind, n);
+    report?.(kind, n);
   }, [report, kind, n]);
 }
 
@@ -259,13 +259,17 @@ export function ReviewPanel({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
   const report = useCallback(
-    (kind: Counted, n: number) => setCounts((c) => (c[kind] === n ? c : { ...c, [kind]: n })),
+    (kind: Counted, n: number | null) =>
+      setCounts((c) => (c[kind] === n ? c : { ...c, [kind]: n })),
     [],
   );
   const total = useMemo(
     () => Object.values(counts).reduce<number>((a, n) => a + (n ?? 0), 0),
     [counts],
   );
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('paperweave:review-count', { detail: total }));
+  }, [total]);
 
   useEffect(
     () =>
