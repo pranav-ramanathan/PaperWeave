@@ -509,11 +509,16 @@ export function paginateSettled(
     return overlapsRoom(reservations, slice, start, start + noteHeight(nr, lines));
   };
   const openHead = (to: number) => {
+    // Where the build proved no text on the slice (typed in since, or not proven), its text
+    // starts where the page's other columns' does: LaTeX starts every column of a page at one
+    // height, and a float set there is at the column's head, above all its text.
+    const page = to - (to % (shape.cols ?? 1));
+    const others = firstText
+      .slice(page, page + (shape.cols ?? 1))
+      .flatMap((t) => (t ? [t.top] : []));
+    const limit = firstText[to]?.top ?? (others.length ? Math.min(...others) + FIT : 0);
     const top = done.reduce(
-      (h, f) =>
-        held[f.b] && f.slice === to && f.top < (firstText[to]?.top ?? 0)
-          ? Math.max(h, f.bottom)
-          : h,
+      (h, f) => (held[f.b] && f.slice === to && f.top < limit ? Math.max(h, f.bottom) : h),
       0,
     );
     return clearOf(done, to, top);

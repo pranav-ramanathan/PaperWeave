@@ -1210,6 +1210,60 @@ describe('paginateSettled', () => {
     expect(pag.columnHeads?.[1]).toBe(50);
   });
 
+  test('a figure at the head of the right column under a title stays above the column’s text when the build proved none of that text', () => {
+    // An ICML first page: the title across the columns (to 30), both columns' text from 45 (the
+    // room \twocolumn[...] leaves under the title), a `[t]` figure heading the right column, and
+    // below it the right column's text, none of whose rows the build proved here (typed in since,
+    // or not proven). Before, that text started under the title: its first line in the room
+    // between the title and the figure, above the figure, and the rest a column later.
+    const title: Block = {
+      id: 'title',
+      kind: 'box',
+      height: 30,
+      span: 2,
+      at: [{ slice: 0, top: 0 }],
+    };
+    const fig: Block = {
+      id: 'fig',
+      kind: 'box',
+      height: 60,
+      float: true,
+      at: [{ slice: 1, top: 45 }],
+    };
+    const shape: Shape = { ...SHAPE, cols: 2, rest: { ...SHAPE.rest, height: 200 } };
+    const page = (right: Partial<Block>) => [
+      title,
+      text('abstract', 5, { at: rows(0, 45, 5) }),
+      text('intro', 3, { at: rows(0, 100, 3) }),
+      fig,
+      text('more', 7, { at: rows(0, 130, 7) }),
+      text('cite', 4, { at: rows(1, 115, 4), ...right }),
+      text('last', 3, { at: rows(1, 160, 3), ...right }),
+    ];
+    const placed = (blocks: Block[]) => where(paginateSettled(blocks, RULES, shape), blocks);
+    expect(placed(page({}))).toEqual([
+      'title@0/0',
+      'abstract@0/45',
+      'intro@0/100',
+      'fig@1/45',
+      'more@0/130',
+      'cite@1/115',
+      'last@1/160',
+    ]);
+    for (const right of [{ at: undefined }, { changed: true }]) {
+      const blocks = page(right);
+      const pag = paginateSettled(blocks, RULES, shape);
+      expect(where(pag, blocks).slice(3)).toEqual([
+        'fig@1/45',
+        'more@0/130',
+        'cite@1/105',
+        'last@1/145',
+      ]);
+      expect(pag.places[5].splits).toEqual([]);
+      expect(pag.columnHeads?.[1]).toBe(105);
+    }
+  });
+
   test('proven rows are where the build set them, the glue and line heights aside', () => {
     // TeX's lines are 9.5 apart, not the look's 10, and the build put "b" lower than the glue
     // would: the rows are the build's all the same.
