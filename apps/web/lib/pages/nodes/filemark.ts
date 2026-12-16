@@ -32,11 +32,15 @@ export function fileStarts(paper: Paper): { file: string; at: number }[] {
   return out;
 }
 
-// The block keeps its own box: the label is out of the flow, in the margin to its left, level with
-// its first line. A block's paint is kept to its box (`content-visibility`), so a marked block is
-// painted whole. Not said by a screen reader: the words of the block are what it reads.
+// The block keeps its own box: the label is out of the flow, level with its first line, in the
+// margin outside the block's column (`--pg-col`, slices.ts): the left margin beside the first
+// column, the right margin beside the others. It is as wide as the left margin less 8px each side
+// (`--pg-x0`), its name wrapped where it is longer: a name past the sheet's edge is cut off there
+// (the view clips what it draws), and the gutter beside a right column is the left column's text.
+// A block's paint is kept to its box (`content-visibility`), so a marked block is painted whole.
+// Not said by a screen reader: the words of the block are what it reads.
 const CSS = `.pg-root:not([data-reading]) .pg-galley .pg-b.pg-filemark{content-visibility:visible}
-.pg-filemark::before{content:attr(data-name) / "";position:absolute;right:calc(100% + 12px);white-space:nowrap;font:500 10px/1.5 system-ui,sans-serif;color:#6b6b6b;pointer-events:none;user-select:none}`;
+.pg-filemark::before{content:attr(data-name) / "";position:absolute;--side:min(var(--pg-col,0),1);width:calc(var(--pg-x0) - 16px);left:calc(var(--side) * (100% + 8px) - (1 - var(--side)) * (var(--pg-x0) - 8px));text-align:center;overflow-wrap:anywhere;font:500 10px/1.5 system-ui,sans-serif;color:#6b6b6b;pointer-events:none;user-select:none}`;
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
