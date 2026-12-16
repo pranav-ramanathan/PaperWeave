@@ -103,6 +103,8 @@ export type FeatureEnv = {
   atomSaid(node: PMNode, pos: number): AtomSaid;
   /** Whether every feature has caught up with a build (`MountedFeature.caughtUp`). */
   caughtUp(build: string): boolean;
+  /** The first feature that has not caught up with a build, by name; null when none (status). */
+  behind(build: string): string | null;
   /** Forget a text block's lines: the next layout breaks it again. */
   forget(node: PMNode): void;
   /**
@@ -359,7 +361,7 @@ export type Parts = {
   asLaidOut: (() => boolean)[];
   unlike: ((node: PMNode, width?: boolean) => string | null)[];
   atom: ((node: PMNode, pos: number) => AtomSaid | undefined)[];
-  caughtUp: ((build: string) => boolean)[];
+  caughtUp: { name: string; up: (build: string) => boolean }[];
   destroy: (() => void)[];
 };
 
@@ -438,7 +440,7 @@ export function mountFeatures(features: readonly PagesFeature[], env: FeatureEnv
     if (m.asLaidOut) parts.asLaidOut.push(m.asLaidOut);
     if (m.unlike) parts.unlike.push(m.unlike);
     if (m.atom) parts.atom.push(m.atom);
-    if (m.caughtUp) parts.caughtUp.push(m.caughtUp);
+    if (m.caughtUp) parts.caughtUp.push({ name, up: m.caughtUp });
     if (m.destroy) parts.destroy.push(m.destroy);
   }
   // A type some features draw only some of: they are asked in the list's order, then the owner.

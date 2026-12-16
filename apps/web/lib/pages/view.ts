@@ -2234,7 +2234,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       }
       return { name: namedBySource(node), hidden: !!unprintedOf(node) };
     },
-    caughtUp: (build) => parts.caughtUp.every((up) => up(build)),
+    caughtUp: (build) => parts.caughtUp.every(({ up }) => up(build)),
+    behind: (build) => parts.caughtUp.find(({ up }) => !up(build))?.name ?? null,
     forget: (node) => void ctx.texts.delete(node),
     relayout(why, before) {
       if (before) press.stageBeforeLayout(before);

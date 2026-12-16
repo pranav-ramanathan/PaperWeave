@@ -121,8 +121,9 @@ describe('the status', () => {
     const one = [{ pos: 10, page: 2, what: 'a theorem is not drawn in Pages yet' }];
     // The build, the look, the pictures or the line map still to come: the status says so, and
     // does not count parts that may still change.
-    for (const pending of [{ pdf: 'building' as const }, { settled: 'b0' }, { caughtUp: false }])
-      expect(said({ ...pending, unlike: one }).words).toBe(BUILDING);
+    expect(said({ pdf: 'building', unlike: one }).words).toBe(BUILDING);
+    for (const pending of [{ settled: 'b0' }, { caughtUp: false }])
+      expect(said({ ...pending, unlike: one }).words).toBe(BUILT);
     // Everything has come: the parts are what they will be, and it does not promise more.
     const done = said({ unlike: one });
     expect(done).toEqual({
@@ -320,8 +321,10 @@ describe('the PDF against the text: one answer for Pages and Source', () => {
     // Finished: the page is not settled on it (its line map is still to come)…
     heardBuilds(heard(build('b1', { createdAt: now })));
     expect(pageStatus(facts(env, null))).toEqual({ state: 'built', words: BUILT });
+    expect(facts(env, null).waiting).toBe('lines');
     // …or is, and the look of the build is still to come.
     expect(pageStatus(facts(env, 'b1'))).toEqual({ state: 'built', words: BUILT });
+    expect(facts(env, 'b1').waiting).toBe('look');
   });
 });
 

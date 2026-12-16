@@ -96,6 +96,13 @@ export type PageFacts = {
    * (until then the status says the build is done and the page is being matched to it).
    */
   caughtUp: boolean;
+  /**
+   * Built, not caught up: what the page still waits for, first of `lines` (settled on no map of
+   * the latest build), `look` (not drawn in its look), `layout` (lines on an estimate) and the name
+   * of a feature behind (`hard`: the pictures, `cites`: the printed text, ...). For the status's
+   * `data-waiting`, so that a page that stays "Built. Matching…" says on what.
+   */
+  waiting?: string;
   /** The reading layout is on: the text is not laid out as pages at all. */
   reading: boolean;
   /** What is not drawn as in the PDF (3 to 6 above). */
