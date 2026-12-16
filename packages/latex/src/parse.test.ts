@@ -646,6 +646,11 @@ test('TeX accents and national letters are one shown character each', () => {
     ['stra\\ss, x\n', '\u00df', '\\ss'],
     ['{\\o}re\n', '\u00f8', '{\\o}'],
     ['the \\AA{} unit\n', '\u00c5', '\\AA{}'],
+    ['Pe\\~na\n', '\u00f1', '\\~n'],
+    ['Mar\\^ot\n', '\u00f4', '\\^o'],
+    ['Caf\\`a\n', '\u00e0', '\\`a'],
+    ['M\\"oss\n', '\u00f6', '\\"o'],
+    ['W{\\"u}st\n', '\u00fc', '{\\"u}'],
   ];
   for (const [src, ch, slice] of cases) expect(escs(src)[0], src).toEqual({ ch, src: slice });
   expect(escs('{\\\'e}t{\\"u}de\n')).toEqual([

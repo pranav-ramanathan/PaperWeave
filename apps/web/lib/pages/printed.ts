@@ -189,7 +189,59 @@ function lineText(page: PageText | undefined, line: { x: number; y: number; widt
       from.push({ item, at: i });
     }
   }
-  return text ? { text, mono, from } : null;
+  return text ? composed(text, mono, from) : null;
+}
+
+/**
+ * The accents TeX sets as glyphs of their own (an OT1 font has no "ü": `\"u` is a "¨" kerned over
+ * a "u"), as pdf.js spells them, and the mark each is. All come before their letter but the
+ * cedilla and ogonek, which TeX sets after it.
+ */
+const BEFORE: Record<string, string> = {
+  '¨': '\u0308',
+  '´': '\u0301',
+  '`': '\u0300',
+  ˆ: '\u0302',
+  '˜': '\u0303',
+  '¯': '\u0304',
+  '˙': '\u0307',
+  '˘': '\u0306',
+  ˇ: '\u030c',
+  '˝': '\u030b',
+  '˚': '\u030a',
+};
+const AFTER: Record<string, string> = { '¸': '\u0327', '˛': '\u0328' };
+
+/**
+ * A line's text with each accent glyph put on its letter, as the reader sees it: "W¨ust" is
+ * "Wüst", "c¸" is "ç", "´ı" is "í". Only where the pair is one character; the letter keeps its
+ * own glyph. A backtick in a fixed-pitch face is a backtick.
+ */
+function composed(text: string, mono: boolean[], from: Glyph[]) {
+  let out = '';
+  const m: boolean[] = [];
+  const f: Glyph[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const [a, b] = [text[i], text[i + 1] ?? ''];
+    // Where the letter is: after an accent that comes before it, else before one that follows.
+    const at = BEFORE[a] && !(a === '`' && mono[i]) ? i + 1 : AFTER[b] ? i : -1;
+    const letter = text[at] ?? '';
+    if (at >= 0 && /\p{L}/u.test(letter)) {
+      const mark = at > i ? BEFORE[a] : AFTER[b];
+      const one = ((letter === 'ı' ? 'i' : letter === 'ȷ' ? 'j' : letter) + mark).normalize('NFC');
+      if (one.length === 1) {
+        out += one;
+        m.push(mono[at]);
+        f.push(from[at]);
+        i++;
+        continue;
+      }
+    }
+    out += a;
+    m.push(mono[i]);
+    f.push(from[i]);
+  }
+  return { text: out, mono: m, from: f };
 }
 
 /** A character of a line of the PDF: its text item, and where in the item's text it is. */

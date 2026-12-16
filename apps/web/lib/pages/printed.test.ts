@@ -404,6 +404,59 @@ describe('printedAtoms', () => {
       ['\\cite{k}', '[3]'],
     ]);
   });
+
+  test('an accent TeX set as a glyph of its own is put on its letter: "W¨ust" is "Wüst"', () => {
+    // An OT1 font (Times, as ICML's style loads it) has no "ü": TeX sets `\"u` as a "¨" kerned
+    // over a "u", and pdf.js reads the two glyphs as they are, often in two items. The cedilla
+    // follows its letter. The text around the citation has the accents of the source.
+    const src = 'By W{\\"u}st and Fran\\c{c}ois in~\\citep{w} we see.\n';
+    const printed = '(W¨ust, Jos´e, `a, ˆo, ˜n, ¨O, c¸, ø, ß, ´ı, 2020)';
+    const b = built(src, [
+      {
+        y: 100,
+        box: 3,
+        words: [
+          w('By', 1),
+          w('W¨ust', 1),
+          w('and', 1),
+          w('Franc¸ois', 1),
+          w('in', 1),
+          w(printed, 1),
+          w('we', 1),
+          w('see.', 1),
+        ],
+      },
+    ]);
+    expect(b.map.blocks[0].confidence).toBe('exact');
+    // pdf.js ends one item at the accent and starts the next at its letter.
+    const items = b.pages[0].items;
+    const k = items.findIndex((i) => i.str.startsWith('(W¨'));
+    const [head, tail] = [items[k], items[k].str.slice(3)];
+    items.splice(
+      k,
+      1,
+      { ...head, str: '(W¨', width: 15 },
+      { ...head, str: tail, transform: [10, 0, 0, 10, head.transform[4] + 15, head.transform[5]] },
+    );
+    expect([...printedAtoms(b.map, b.pages, here(src), 'main.tex')]).toEqual([
+      ['\\citep{w}', '(Wüst, José, à, ô, ñ, Ö, ç, ø, ß, í, 2020)'],
+    ]);
+  });
+
+  test('a backtick in a fixed-pitch face is a backtick, and an accent on nothing stays', () => {
+    const src = 'See \\method{} and~\\cite{k} here.\n';
+    const b = built(src, [
+      {
+        y: 100,
+        box: 3,
+        words: [w('See', 1), w('`a', 1, true), w('and', 1), w('[¨ 3]', 1), w('here.', 1)],
+      },
+    ]);
+    expect([...printedAtoms(b.map, b.pages, here(src), 'main.tex')]).toEqual([
+      ['\\method{}', '`a'],
+      ['\\cite{k}', '[¨ 3]'],
+    ]);
+  });
 });
 
 // Any other inline command: a paper's own macro, `\lstinline`, `\LaTeX`. What lies between two
