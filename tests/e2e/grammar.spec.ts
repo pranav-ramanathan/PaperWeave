@@ -310,6 +310,19 @@ test('a check that gets no answer says so and keeps the findings and their marks
   await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible();
   await showVisual(owner.page);
   await expect(owner.page.locator(`${VISUAL} .finding-mark`)).toHaveCount(3);
+  await expect(drawerToggle(owner.page, 'review')).toHaveAccessibleName('Review (3)');
+
+  // A checker that reports it is unavailable clears its list and both totals.
+  await owner.page.route(/\/projects\/[^/]+\/grammar\?file=/, (r) =>
+    r.fulfill({ status: 503, json: { error: 'Checking is unavailable.' } }),
+  );
+  await showSource(owner.page);
+  await owner.page.locator('.editor .cm-content').click();
+  await owner.page.keyboard.press('ControlOrMeta+End');
+  await owner.page.keyboard.type('% another note');
+  await expect(panel(owner.page)).toContainText('Checking is unavailable.', { timeout: 15_000 });
+  await expect(drawer(owner.page)).toContainText('0 open in this file');
+  await expect(drawerToggle(owner.page, 'review')).toHaveAccessibleName('Review (0)');
 });
 
 test('a check whose answer starts and never ends says so, and throws nothing on the page', async ({
