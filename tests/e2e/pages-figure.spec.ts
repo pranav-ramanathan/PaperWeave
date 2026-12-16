@@ -407,3 +407,50 @@ test('a caption is set on the lines the PDF printed it on, its words after its h
   await expect(caption).toHaveText(/ISC 2008\) and! International Workshops/);
   await atRest(page);
 });
+
+// A formula in a caption (an ICML-style caption that ends in "$E=-9$." was drawn as its LaTeX, in
+// the monospace the caption gives what it cannot draw, while the text's formulas on the same page
+// were drawn as maths): drawn by KaTeX as the text's are, in the caption's type, with either
+// delimiters, a minus sign and all.
+const MATHS = COLUMNS.replace(
+  '      number of accepted visits for ISC 2008 was unknown and instead estimated.',
+  '      number of accepted visits for ISC 2008 was \\(2h+1\\), so the fold has energy $E=-9$.',
+);
+
+test('a formula in a caption is drawn as maths, as in the text, not as its LaTeX', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const { page } = await settledPaper(
+    browser,
+    {
+      name: 'caption maths',
+      files: [
+        { path: 'main.tex', text: MATHS },
+        { path: 'dot.png', text: PNG },
+      ],
+    },
+    'pages-figure-maths',
+  );
+  const caption = page.getByRole('textbox', { name: 'Caption of Figure 1' });
+  await expect(caption).toHaveText(/^\s*Historical counts of birds/);
+  // Each formula drawn as maths, as the PDF prints it; none of their LaTeX shown.
+  await expect(caption.locator('.katex-html')).toHaveText(['2h+1', 'E=−9']);
+  await expect(caption).not.toContainText('$');
+  await expect(caption).not.toContainText('\\(');
+  // At the caption's size, in KaTeX's faces (not the smaller monospace of LaTeX shown as it is),
+  // and each on one line, as TeX set it: a caption's words may wrap, a formula's pieces may not.
+  const formulas = await caption.evaluate((box) => {
+    const size = (e: Element) => parseFloat(getComputedStyle(e).fontSize);
+    const line = parseFloat(getComputedStyle(box).lineHeight);
+    return [...box.querySelectorAll('.katex-html')].map((k) => ({
+      size: size(k.parentElement!) / size(box),
+      lines: Math.round(k.getBoundingClientRect().height / line),
+    }));
+  });
+  expect(formulas).toEqual([
+    { size: 1, lines: 1 },
+    { size: 1, lines: 1 },
+  ]);
+  await atRest(page);
+});
