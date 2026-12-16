@@ -122,7 +122,7 @@ async function open(browser: Parameters<typeof person>[0], who: string, text: st
     .toBe(200);
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
-  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Not built yet/, {
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Built\. Matching|Not built yet/, {
     timeout: 90_000,
   });
   await atRest(page);

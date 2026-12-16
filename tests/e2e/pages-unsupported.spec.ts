@@ -120,7 +120,7 @@ async function importPaper(page: Page, email: string) {
 
 /**
  * The first build has succeeded, the worker has mapped it, and the page is settled on it, drawn in
- * the paper's own look, at rest, its status past "Building…". Returns the build and its rectangles.
+ * the paper's own look, at rest, its status past "Built. Matching…". Returns the build and its rectangles.
  */
 async function settled(page: Page) {
   let build = '';
@@ -149,7 +149,7 @@ async function settled(page: Page) {
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
   await atRest(page);
-  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Not built yet/, {
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Built\. Matching|Not built yet/, {
     timeout: 90_000,
   });
   return { build, rects };

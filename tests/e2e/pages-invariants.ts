@@ -989,7 +989,7 @@ export class Session {
     }
     // The status has caught up with the build (its pictures, look and printed text too).
     await expect(this.page.locator(STATUS))
-      .not.toHaveText(/^(Building…)?$/, { timeout: 90_000 })
+      .not.toHaveText(/^(Building…|Built\. Matching the page to the PDF…)?$/, { timeout: 90_000 })
       .catch(() => {});
   }
 

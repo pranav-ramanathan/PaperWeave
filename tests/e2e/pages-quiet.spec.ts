@@ -58,7 +58,7 @@ const ROOT = `${VIEW} .pg-root`;
 const FIXTURE = join(import.meta.dirname, '..', '..', 'fixtures', 'article-basic');
 const MATCHES = 'Matches the PDF';
 const AHEAD = 'Your text is ahead of the PDF.';
-const BUILDING = 'Building…';
+const BUILT = 'Built. Matching the page to the PDF…';
 
 const projectOf = (page: Page) => /\/projects\/([0-9a-f-]{36})\//.exec(page.url())![1]!;
 type B = { id: string; status: string; stale: boolean };
@@ -210,13 +210,14 @@ test('the page area shows only the page; what Pages says is one indicator in the
   const { page, arrive } = await openPaper(browser, 'pages-quiet');
   const status = page.locator(PAGES_STATUS);
 
-  // Built, the line map held back: the build is on its way, as the status always said.
+  // Built, the line map held back: the build has finished and the page is still to be matched to
+  // it (before EXACT-WAIT the status said "Building…" here, after the build had finished).
   await expect(page.locator(`${GALLEY} .pg-mark`)).toHaveCount(4);
   await expect
     .poll(() => notThePage(page), { message: 'the page area, while the build is on its way' })
     .toEqual([]);
-  await expect(status).toHaveText(BUILDING, { timeout: 180_000 });
-  await expect(status).toHaveAttribute('data-state', 'building');
+  await expect(status).toHaveText(BUILT, { timeout: 180_000 });
+  await expect(status).toHaveAttribute('data-state', 'built');
   await expect(status).toHaveAttribute('role', 'status');
   await expect(status).toBeVisible();
   const openingScroll = () => pane(page).evaluate((el) => el.scrollTop);
@@ -375,7 +376,7 @@ test('the page area shows only the page; what Pages says is one indicator in the
     .toContain(AHEAD);
   expect(await notThePage(page), 'the page area, typing').toEqual([]);
   await arrive(first);
-  await expect(status).not.toHaveText(/^$|Building…|ahead/);
+  await expect(status).not.toHaveText(/^$|Building…|Built\. Matching|ahead/);
   const words = await status.textContent();
 
   // A line made hidden: the paragraph's box held a row short of its text by a rule of the test's

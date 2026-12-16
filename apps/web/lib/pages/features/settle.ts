@@ -559,13 +559,15 @@ export function facts(
   // A failed build's first error, as Source's diagnostics list it first (G1-F31).
   if (pdf === 'failed')
     base.error = builds()?.latest?.diagnostics.find((d) => d.severity === 'error');
-  if (pdf !== 'current' || !latest || settled !== latest) return base;
+  if (pdf !== 'current' || !latest) return base;
+  if (settled !== latest) return { ...base, waiting: 'lines' };
   // The look, the pictures and the printed text are this build's, and nothing is laid out on an
   // estimate (far.ts brings the pages far from the screen up to date between keys).
   const look = lookNow();
-  const caughtUp = look.build === latest && !env.layout.rough() && env.caughtUp(latest);
-  if (!caughtUp) return base;
-  return { ...base, caughtUp, unlike: unlikeOf(env, look, proved) };
+  const waiting =
+    look.build !== latest ? 'look' : env.layout.rough() ? 'layout' : env.behind(latest);
+  if (waiting) return { ...base, waiting };
+  return { ...base, caughtUp: true, unlike: unlikeOf(env, look, proved) };
 }
 
 /**
@@ -863,6 +865,8 @@ function statusLine(env: FeatureEnv, view: EditorView): Status {
       }
       line.dataset.state = state;
       line.dataset.pdf = f.pdf;
+      if (f.waiting) line.dataset.waiting = f.waiting;
+      else delete line.dataset.waiting;
       if (diagnostic) {
         const message = state === 'failed' ? words : '';
         if (diagnostic.textContent !== message) diagnostic.textContent = message;

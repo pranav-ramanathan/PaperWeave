@@ -51,7 +51,7 @@ test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus
   // where the PDF's do), the overlay says so of this PDF (G1-F14); where it does not, the same
   // words as the page.
   const chip = page.locator(PAGES_STATUS);
-  await expect(chip).not.toHaveText(/^$|Building…/, { timeout: 90_000 });
+  await expect(chip).not.toHaveText(/^$|Building…|Built\. Matching/, { timeout: 90_000 });
   const pageSays = (await chip.textContent())!;
   await button.click();
   await expect(dialog.getByRole('status')).toHaveText(

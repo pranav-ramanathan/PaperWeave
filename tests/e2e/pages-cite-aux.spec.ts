@@ -118,7 +118,8 @@ test("a citation in a paragraph with a footnote is drawn as the PDF prints it, f
   // Her paragraph is not listed (LINEMAP-FOOTNOTE: the line map proves it, on its own lines; on
   // main it was listed, not proven). Another of hers is, so the indicator's details list it (what
   // "Show which" listed) once the status has what the page takes from the build (the pictures
-  // come on their own clock, hardfeed.ts): read it at rest, not while it still says "Building…".
+  // come on their own clock, hardfeed.ts): read it at rest, not while it still says
+  // "Built. Matching…".
   await atRest(page);
   await openDetails(page);
   const list = page.locator(`${PAGES_DETAILS} .pg-unlike`);

@@ -249,6 +249,7 @@ export async function lookNext(pool: pg.Pool, store: BlobStore): Promise<boolean
             return true;
           }
           step = 'read';
+          const start = performance.now();
           const pdf = await store.get(job.pdf_digest);
           if (!pdf) throw new Error('missing build output');
           const log = job.log_digest ? await store.get(job.log_digest) : undefined;
@@ -268,6 +269,9 @@ export async function lookNext(pool: pg.Pool, store: BlobStore): Promise<boolean
           );
           step = 'store';
           await finish('ready', key, await store.put(gzipSync(JSON.stringify(look))));
+          // How long the page waited on it: for a paper of many drawn figures, longer than the
+          // build (every page that brings a new font has its drawing read, figures included).
+          console.log(`look ${job.id}: ${Math.round(performance.now() - start)} ms`);
         } catch (err) {
           console.error(`look ${job.id} failed at ${step}: ${(err as Error).name}`);
           await finish('failed', null);
