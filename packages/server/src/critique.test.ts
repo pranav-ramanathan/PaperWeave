@@ -63,6 +63,9 @@ function createMockEnv(
   };
 
   const pool = {
+    async connect() {
+      return { query: pool.query, on() {}, removeListener() {}, release() {} };
+    },
     async query(sql: string, params: unknown[] = []) {
       const normalized = sql.replace(/\s+/g, ' ').trim().toLowerCase();
       if (normalized.startsWith('select role from project_members')) {
@@ -88,12 +91,19 @@ function createMockEnv(
       if (normalized.startsWith('select file_id, update from file_updates')) {
         return { rows: [{ file_id: FILE_ID, update: Buffer.from(update) }], rowCount: 1 };
       }
-      if (normalized.startsWith('select count(*)::int as n from model_requests')) {
-        return { rows: [{ n: modelRequests.length }], rowCount: 1 };
+      if (
+        normalized.startsWith('begin') ||
+        normalized === 'commit' ||
+        normalized === 'rollback' ||
+        normalized.includes('for no key update of u, p')
+      )
+        return { rows: [], rowCount: 0 };
+      if (normalized.includes('from model_requests')) {
+        return { rows: [{ paper: modelRequests.length, mine: modelRequests.length }], rowCount: 1 };
       }
       if (normalized.startsWith('insert into model_requests')) {
         modelRequests.push({ projectId: String(params[0]), userId: String(params[1]) });
-        return { rows: [], rowCount: 1 };
+        return { rows: [{ id: String(modelRequests.length) }], rowCount: 1 };
       }
       if (normalized.includes('as mine') && normalized.includes('as paper')) {
         return { rows: [{ mine: '0', paper: '0' }], rowCount: 1 };
