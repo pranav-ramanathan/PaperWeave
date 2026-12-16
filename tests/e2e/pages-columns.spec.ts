@@ -569,6 +569,28 @@ test('ICML’s appendix after \\onecolumn: a new page, then one column across th
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+// An ICML paper whose appendix after `\onecolumn` runs longer than its two columns: the build's
+// rectangles took the paper for one of one column (the box across the whole text was on more
+// pages than either column, packages/latex/src/blockrects.ts), so a `figure*` was a column's
+// block. Pages drew it in the left column, cut off at its edge, and set the right column's text
+// at the head of the page, where the PDF has the figure. The fixture
+// (fixtures/pages-columns/icml-long-appendix) has its figure* at the head of page 2 and five
+// pages of appendix after it.
+test('ICML’s appendix after \\onecolumn longer than its two columns: a figure* is still a picture across both, at its place', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const files = paper('pages-columns/icml-long-appendix', FIXTURES);
+  const { page, email } = await person(browser, 'pages-columns-long-appendix');
+  await openInPages(page, email, files);
+  const { map } = await settledOn(page);
+  await expectNoHiddenRows(page);
+  const wide = map.rects.find((r) => r.env === 'figure*')!;
+  expect(wide, 'the build has a rectangle for the figure*').toBeTruthy();
+  expect({ page: wide.page, fit: wide.fit }).toEqual({ page: 2, fit: 'text' });
+  inPlace(await pictureAt(page, `${GALLEY} > [data-crop="figure*"]`), wide, await drawnRows(page));
+});
+
 /**
  * A row of text drawn on a sheet, in the order the document has it: the pieces of one line side
  * by side, in one block and one list item. `item`: the first words of the list item it is in ('' if

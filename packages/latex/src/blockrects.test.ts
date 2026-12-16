@@ -252,6 +252,53 @@ describe('two columns', () => {
     });
   });
 
+  test('with more pages across the whole text (\\onecolumn) than in two columns, a figure* is still across both, and a small figure on a page of one column is not cut to a column', () => {
+    // ICML's appendix after `\onecolumn`, longer than the paper's two columns: two pages in two
+    // columns, the second with a figure* across both at its head and text in its first column
+    // only, then three pages of one column 464 wide, a figure 164 wide in the middle of the
+    // fourth. The box of one column was on more pages than either column (and the even pages
+    // never show the second), so the paper was taken for one of one column: the figure* was a
+    // column's block (drawn in one column, cut off), and once the columns are known, the small
+    // figure, across the gap between them, was cut to the left one.
+    const src = FIGURE.replace('{figure}', '{figure*}')
+      .replace('{figure}', '{figure*}')
+      .replace(
+        '\\end{document}',
+        '\\begin{figure}\n\\centering\n\\includegraphics{b}\n\\caption{B.}\n\\end{figure}\n\n\\end{document}',
+      );
+    const wide = [
+      ...V(72, 264, 464, 124, H(7, 72, 240, 464, 100, 0), H(8, 72, 258, 464, 8, 2, X(8, 80, 258))),
+      ...V(72, 700, 220, 420, filler(11, 300, 3, 72, 220)),
+    ];
+    const one = (...kids: Lines[]) => V(72, 700, 464, 600, filler(11, 110, 6, 72, 464), ...kids);
+    const small = V(
+      222,
+      364,
+      164,
+      124,
+      H(15, 222, 340, 164, 100, 0),
+      H(16, 222, 358, 164, 8, 2, X(16, 240, 358)),
+    );
+    const pages = [
+      cols([filler(3, 110, 6, 72, 220)], [filler(3, 110, 6, 316, 220)]),
+      wide,
+      one(),
+      one(small),
+      one(),
+    ];
+    const [r, s] = rects(src, pages);
+    expect(r).toMatchObject({
+      page: 2,
+      x: 72,
+      y: 140,
+      w: 464,
+      h: 124,
+      fit: 'text',
+      env: 'figure*',
+    });
+    expect(s).toMatchObject({ page: 4, x: 222, y: 240, w: 164, h: 124, env: 'figure' });
+  });
+
   test("\\twocolumn[…]'s title, set taller than the box TeX says holds it, is all in the rectangle", () => {
     // As pdfTeX wrote it for this paper (pages.spec's): the title's line, 12 pt high and 3.35
     // deep, in a vertical box tagged with the `]`, whose own height is 7.33 pt. The line is not a
