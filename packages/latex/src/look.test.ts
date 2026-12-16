@@ -476,6 +476,18 @@ const ABSTRACT_PROSE = Array.from({ length: 3 }, (_, i) => ({
   font: 'f',
 }));
 
+/** The same abstract with formulas: pieces of math off its baselines, and one splitting a line. */
+const MATH_ABSTRACT = [
+  ABSTRACT_TITLE,
+  { str: 'd', x: 150, y: 731, w: 4, size: 7, font: 'm' },
+  ABSTRACT_PROSE[0],
+  { str: 'L x y and x', x: 97, y: 716, w: 80, size: 10, font: 'm' },
+  { str: 't+1', x: 177, y: 714, w: 12, size: 7, font: 'm' },
+  { str: 'and the rest of it', x: 197, y: 716, w: 74, size: 10, font: 'f' },
+  { str: '√', x: 150, y: 710, w: 6, size: 10, font: 'm' },
+  ABSTRACT_PROSE[2],
+];
+
 function abstractInput(items = [ABSTRACT_TITLE, ...ABSTRACT_PROSE]): LookInput {
   const p = page(
     [
@@ -599,6 +611,20 @@ describe('the traps', () => {
     expect(
       look([title, { ...first, x: first.x + 10, w: first.w - 10 }, ...rest]).abstract,
     ).toBeNull();
+  });
+
+  test('an abstract with formulas in its first lines is still measured', () => {
+    // ICML's abstract (a quote: 2em in from each side, no first-line indent, justified) opening
+    // with inline math: a superscript above its first line, a subscript that splits its second
+    // line in two where it leaves a gap, a radical on a baseline of its own. Before, those were
+    // the abstract's first three "lines", the abstract was not measured, and Pages drew it in
+    // article's style: \small, 1.5em in, a first-line indent, its lines broken by the browser.
+    expect(learnLook(abstractInput(MATH_ABSTRACT)).abstract).toEqual({
+      size: 10,
+      leading: 12,
+      inset: 25,
+      title: { size: 12, pitch: 18 },
+    });
   });
 
   test('a class that changes columns mid-paper is named, page by page', () => {
@@ -807,6 +833,8 @@ describe("the look's version", () => {
     7: 'c1f7d508b637575b3383dc02241912b8731bfd5589347a0dbed0a2d8b69e0873',
     // The paragraph indent, read where paragraphs start (a class with no indent votes 0).
     8: '4d9ec800c468a9c7f7275ddb165d0e3b16aed51567b8b541d1cb7d34cada9f7f',
+    // An abstract with formulas in its first lines is measured: one row a baseline of body text.
+    9: '5805d074e13201fce33167538ccf831c12577adfda3b7ba33daf53e5a2502baa',
   };
 
   test('what learnLook makes from the fixtures is the digest its version names', () => {
@@ -817,6 +845,9 @@ describe("the look's version", () => {
     // The captured papers have no centered two-column abstract, so also pin a measured one.
     made.update(
       `centered abstract\0${JSON.stringify({ ...learnLook(abstractInput()), v: undefined })}\n`,
+    );
+    made.update(
+      `math abstract\0${JSON.stringify({ ...learnLook(abstractInput(MATH_ABSTRACT)), v: undefined })}\n`,
     );
     expect(made.digest('hex'), `LOOK_VERSION ${LOOK_VERSION}`).toBe(MADE[LOOK_VERSION]);
   });
