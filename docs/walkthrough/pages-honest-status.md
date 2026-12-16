@@ -56,8 +56,8 @@ Clearing on the server's `stale` instead avoids it.
    build has caught up with it (`caughtUp`): the look, the pictures of hard blocks, the printed
    text of citations and commands, and a layout with no estimated lines (far.ts).
 3. The reading layout is not pages: it says so.
-4. Any part not drawn as in the PDF: "Approximate: N parts of this page aren't drawn as in the PDF
-   yet." with "Show which".
+4. Any part not drawn as in the PDF: "Approximate: N parts of this page aren't drawn as in the PDF."
+   with "Show which". It is said only once everything has caught up, so it does not say "yet".
 5. Otherwise "Matches the PDF".
 
 `overlaps(rows)` takes the layout's rows (block, slice, top, height) in reading order and keeps,

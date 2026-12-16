@@ -113,6 +113,21 @@ describe('the status', () => {
     expect(said({ caughtUp: false }).words).toBe(BUILDING);
   });
 
+  test('"yet" only while work is still coming: approximate once it has all come, without "yet"', () => {
+    const one = [{ pos: 10, page: 2, what: 'a theorem is not drawn in Pages yet' }];
+    // The build, the look, the pictures or the line map still to come: the status says so, and
+    // does not count parts that may still change.
+    for (const pending of [{ pdf: 'building' as const }, { settled: 'b0' }, { caughtUp: false }])
+      expect(said({ ...pending, unlike: one }).words).toBe(BUILDING);
+    // Everything has come: the parts are what they will be, and it does not promise more.
+    const done = said({ unlike: one });
+    expect(done).toEqual({
+      state: 'approximate',
+      words: 'Approximate: 1 part of this page isn’t drawn as in the PDF.',
+    });
+    expect(done.words).not.toMatch(/\byet\b/);
+  });
+
   test('the reading layout is not the PDF’s pages', () => {
     expect(said({ reading: true })).toEqual({ state: 'reading', words: READING });
   });
@@ -120,11 +135,9 @@ describe('the status', () => {
   test('any part not drawn as in the PDF makes it approximate, and says how many', () => {
     const one = [{ pos: 10, page: 2, what: 'a theorem is not drawn in Pages yet' }];
     expect(said({ unlike: one })).toEqual({ state: 'approximate', words: approximately(1) });
-    expect(approximately(1)).toBe(
-      'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
-    );
+    expect(approximately(1)).toBe('Approximate: 1 part of this page isn’t drawn as in the PDF.');
     expect(said({ unlike: [...one, ...one, ...one] }).words).toBe(
-      'Approximate: 3 parts of this page aren’t drawn as in the PDF yet.',
+      'Approximate: 3 parts of this page aren’t drawn as in the PDF.',
     );
     expect(partWords(one[0])).toBe('Page 2: a theorem is not drawn in Pages yet.');
     expect(partWords({ pos: null, page: null, what: 'the paper’s look: stand-in fonts' })).toBe(

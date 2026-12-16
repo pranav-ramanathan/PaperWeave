@@ -293,7 +293,7 @@ for (const paper of PAPERS)
     } else {
       // The status counts what the list has, whatever that is on this machine.
       expect(status).toBe(
-        `Approximate: ${parts.length} part${parts.length === 1 ? '' : 's'} of this page ${parts.length === 1 ? 'isn’t' : 'aren’t'} drawn as in the PDF yet.`,
+        `Approximate: ${parts.length} part${parts.length === 1 ? '' : 's'} of this page ${parts.length === 1 ? 'isn’t' : 'aren’t'} drawn as in the PDF.`,
       );
       // What differs on every machine is listed, first and in order...
       expect(parts.length).toBeGreaterThanOrEqual(paper.parts.length);
