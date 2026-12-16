@@ -21,6 +21,7 @@ import {
   AHEAD,
   approximately,
   BUILDING,
+  BUILT,
   FAILED,
   failedWords,
   MATCHES,
@@ -103,14 +104,17 @@ describe('the status', () => {
     expect(failedWords({ message: '' })).toBe(FAILED);
   });
 
+  // The build is done, so neither says "Building…" (EXACT-WAIT: it did, for minutes after the
+  // build had finished, while the worker read the PDF of a paper of many drawn figures).
   test('the latest build read the text, but the page is not settled on it yet: not "Matches"', () => {
-    expect(said({ settled: null }).words).toBe(BUILDING);
-    expect(said({ settled: 'b0' }).words).toBe(BUILDING);
-    expect(said({ latest: null }).words).toBe(BUILDING);
+    expect(said({ settled: null })).toEqual({ state: 'built', words: BUILT });
+    expect(said({ settled: 'b0' })).toEqual({ state: 'built', words: BUILT });
+    expect(said({ latest: null })).toEqual({ state: 'built', words: BUILT });
   });
 
   test('settled, but the look, pictures, printed text or layout have not caught up: not "Matches"', () => {
-    expect(said({ caughtUp: false }).words).toBe(BUILDING);
+    expect(said({ caughtUp: false })).toEqual({ state: 'built', words: BUILT });
+    expect(BUILT).toBe('Built. Matching the page to the PDF…');
   });
 
   test('the reading layout is not the PDF’s pages', () => {
@@ -290,6 +294,21 @@ describe('the PDF against the text: one answer for Pages and Source', () => {
       ),
     );
     expect(pages()).toEqual({ state: 'failed', words: FAILED });
+  });
+
+  // EXACT-WAIT: the build row finished in ten seconds; the worker's look and line map of it came
+  // minutes later, and all that time Pages said "Building…". From the builds as the page hears
+  // them: "Building…" only while the build is queued or running.
+  test('"Building…" while the build runs; once it has finished, that it has built', () => {
+    const env = { root: { hasAttribute: () => false } } as unknown as FeatureEnv;
+    const now = new Date().toISOString();
+    heardBuilds(heard(build('b1', { status: 'queued', createdAt: now })));
+    expect(pageStatus(facts(env, null))).toEqual({ state: 'building', words: BUILDING });
+    // Finished: the page is not settled on it (its line map is still to come)…
+    heardBuilds(heard(build('b1', { createdAt: now })));
+    expect(pageStatus(facts(env, null))).toEqual({ state: 'built', words: BUILT });
+    // …or is, and the look of the build is still to come.
+    expect(pageStatus(facts(env, 'b1'))).toEqual({ state: 'built', words: BUILT });
   });
 });
 

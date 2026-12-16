@@ -160,10 +160,12 @@ export async function lineMapNext(pool: pg.Pool, store: BlobStore): Promise<bool
             return true;
           }
           step = 'map';
+          const start = performance.now();
           const map: BuildMap = await mapBuild(db, store, job);
           if (job.cites) map.cites = job.cites;
           step = 'store';
           await finish('ready', await store.put(gzipSync(JSON.stringify(map))));
+          console.log(`line map ${job.id}: ${Math.round(performance.now() - start)} ms`);
         } catch (err) {
           console.error(`line map ${job.id} failed at ${step}: ${(err as Error).name}`);
           await finish('failed');

@@ -86,7 +86,7 @@ async function open(
 
 /**
  * The latest build has succeeded, its line map is made, and the page has settled on it, its status
- * past "Building…" (whatever it then says). Returns the build.
+ * past "Building…" and "Built. Matching…" (whatever it then says). Returns the build.
  */
 async function settled(page: Page, after: string | null = null) {
   let build = '';
@@ -114,7 +114,7 @@ async function settled(page: Page, after: string | null = null) {
     .toBe(200);
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
-  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Not built yet/, {
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Built\. Matching|Not built yet/, {
     timeout: 90_000,
   });
   return build;
@@ -183,7 +183,7 @@ test('(a) a paper with theorem environments, built and settled, shows them as th
     'Theorem 1.',
     'Proof.',
   ]);
-  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…/);
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Built\. Matching/);
   const { parts } = await said(page);
   expect(parts.join('\n')).not.toMatch(/(theorem|definition|proof) is (not drawn|drawn from)/);
   await expect(page.locator(GALLEY)).not.toContainText('Appears after the next build');
@@ -267,7 +267,9 @@ test('(d) reloaded with no edit, Pages and Source agree about the PDF; the statu
   await expect(page.locator('.build').getByRole('status', { includeHidden: true })).toHaveText(
     'The PDF is up to date.',
   );
-  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…/, { timeout: 90_000 });
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Built\. Matching/, {
+    timeout: 90_000,
+  });
   const now = await both(page);
   console.log(`pages status after a reload: ${JSON.stringify(now)}`);
   // Nothing was typed: the PDF is the text, and both say so.
@@ -372,10 +374,10 @@ A second paragraph, also plain.
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', b1, { timeout: 90_000 });
   await expect(page.locator(STATUS)).toHaveAttribute('data-pdf', 'current', { timeout: 30_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final');
-  // Settled, but what the build printed is still to come: "Building…".
+  // Settled, but what the build printed is still to come: built, the page still being matched.
   expect(await page.evaluate(() => (window as unknown as Held).held.length)).toBeGreaterThan(0);
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', b0);
-  await expect(page.locator(STATUS)).toHaveAttribute('data-state', 'building');
+  await expect(page.locator(STATUS)).toHaveAttribute('data-state', 'built');
   await page.evaluate(() => void ((window as unknown as Held).quiet = true));
   await expect
     .poll(() => page.evaluate(() => (window as unknown as Held).polls), { timeout: 15_000 })
@@ -384,6 +386,6 @@ A second paragraph, also plain.
     for (const go of (window as unknown as Held).held.splice(0)) go();
   });
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', b1);
-  // With no poll to come, the status is past "Building…" all the same.
-  await expect(page.locator(STATUS)).not.toHaveAttribute('data-state', 'building');
+  // With no poll to come, the status is past "Built. Matching…" all the same.
+  await expect(page.locator(STATUS)).not.toHaveAttribute('data-state', 'built');
 });

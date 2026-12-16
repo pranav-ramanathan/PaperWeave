@@ -759,7 +759,7 @@ export async function atRest(page: Page, { held = false }: { held?: boolean } = 
           if (newest && view.getAttribute('data-look') !== 'final') return 'its look is to come';
           if (newest && !held && root.getAttribute('data-settled') !== newest)
             return `not settled on ${newest} yet`;
-          if (newest && !held && status?.getAttribute('data-state') === 'building')
+          if (newest && !held && status?.getAttribute('data-state') === 'built')
             return 'what the page takes from the build is still to come';
           if (view.getAttribute('data-pending') === 'true') return 'still laying out';
           return 'at rest';

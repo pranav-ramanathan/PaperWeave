@@ -190,7 +190,7 @@ async function opened(
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await expect(page.locator(VIEW)).toHaveAttribute('data-look', 'final', { timeout: 90_000 });
   await atRest(page);
-  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Not built yet/, {
+  await expect(page.locator(STATUS)).not.toHaveText(/^$|Building…|Built\. Matching|Not built yet/, {
     timeout: 90_000,
   });
   await expect

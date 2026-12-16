@@ -26,11 +26,15 @@
 //    screen, and nothing is worked out while the text is ahead of the PDF (as while typing).
 //
 // Where 1 or 2 fail the status says where the build is ("Your text is ahead of the PDF.",
-// "Building…", "The last build failed: " and its first error). A build that has waited longer than
-// the build pane allows is said to, in the build pane's words (buildstatus.ts: no build worker may
-// be running, and Pages hides that pane). Where 3 to 6 fail it says "Approximate", how many
-// parts, and the list says which (D7: Pages is shown with an approximate note, never a page that
-// claims more than it is). Pure: the facts come in, the words go out.
+// "Building…", "The last build failed: " and its first error). A build that has finished, the
+// page not yet drawn from it, is said to have built (`BUILT`): what is left is the worker's reading
+// of the PDF (the look and the line map, which for a paper of many drawn figures can take longer
+// than the build) and the page's placing of it. It said "Building…" then, for minutes after the
+// build had finished. A build that has waited longer than the build pane allows is said to, in the
+// build pane's words (buildstatus.ts: no build worker may be running, and Pages hides that pane).
+// Where 3 to 6 fail it says "Approximate", how many parts, and the list says which (D7: Pages is
+// shown with an approximate note, never a page that claims more than it is). Pure: the facts come
+// in, the words go out.
 //
 // A line of text the reader cannot see (covered.ts: cut off by its box, or under a picture) is not
 // said here: the page's own check names it on the page's root, for tests (G1-F26), and the status
@@ -44,6 +48,8 @@ import type { PdfState } from '../pdfstate';
 
 export const MATCHES = 'Matches the PDF';
 export const BUILDING = 'Building…';
+/** The latest build is done and read the text as it is; the page is not yet drawn from it. */
+export const BUILT = 'Built. Matching the page to the PDF…';
 export const AHEAD = 'Your text is ahead of the PDF.';
 export const FAILED = 'The last build failed.';
 export const NOT_BUILT = 'Not built yet.';
@@ -83,7 +89,7 @@ export type PageFacts = {
   settled: string | null;
   /**
    * The look, the pictures, the printed text and the layout have all caught up with `latest`
-   * (until then the status says the build is still on its way).
+   * (until then the status says the build is done and the page is being matched to it).
    */
   caughtUp: boolean;
   /** The reading layout is on: the text is not laid out as pages at all. */
@@ -100,6 +106,7 @@ export type PageState =
   | 'quiet'
   | 'none'
   | 'building'
+  | 'built'
   | 'stuck'
   | 'failed'
   | 'ahead'
@@ -122,8 +129,7 @@ export function pageStatus(f: PageFacts): { state: PageState; words: string } {
       return { state: 'ahead', words: AHEAD };
   }
   // The PDF is the text as it is: now what the page shows of it.
-  if (!f.latest || f.settled !== f.latest || !f.caughtUp)
-    return { state: 'building', words: BUILDING };
+  if (!f.latest || f.settled !== f.latest || !f.caughtUp) return { state: 'built', words: BUILT };
   if (f.reading) return { state: 'reading', words: READING };
   if (f.unlike.length) return { state: 'approximate', words: approximately(f.unlike.length) };
   return { state: 'matches', words: MATCHES };

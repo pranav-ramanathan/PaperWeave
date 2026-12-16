@@ -16,7 +16,7 @@ import { builds, pdfNow, resetPdf, textChanged } from '../pdfstate';
 import { asBuilt, asBuiltHeadings, carry, contentOffset, type Here, printedSpan } from './carry';
 import { type FeatureEnv, mountFeatures } from './feature';
 import { headingProof } from './features/settle';
-import { AHEAD, BUILDING, MATCHES, pageStatus } from './honest';
+import { AHEAD, BUILDING, BUILT, MATCHES, pageStatus } from './honest';
 import {
   ATOM,
   drawnWidth,
@@ -1323,7 +1323,7 @@ describe('the settler', () => {
     r.answer('b1', 202);
     heardBuilds(heard(build('b1')));
     await r.run(100);
-    expect(r.status()).toBe(BUILDING);
+    expect(r.status()).toBe(BUILT);
     expect(r.applied).toEqual([]);
     r.answer('b1', 200, MAP);
     await r.run(300);
@@ -1349,7 +1349,7 @@ describe('the settler', () => {
     await r.run(5 * 60_000);
     expect(r.applied).toEqual([]);
     expect(r.s.settled()).toBe(null);
-    expect(r.status()).toBe(BUILDING);
+    expect(r.status()).toBe(BUILT);
     // Every quarter of a second for the first minute, as before; then further and further apart,
     // never more than ten seconds.
     const gaps = r.askedAt.slice(1).map((at, i) => at - r.askedAt[i]!);
