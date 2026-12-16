@@ -729,7 +729,7 @@ jobs:
         env:
           SLOW: 1
       - if: steps.changed.outputs.tex == 'true'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft* && sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
       # The TeX image from the cache, or from the tex-image job when the cache lacks it.
       - if: steps.changed.outputs.tex == 'true'
         uses: ./.github/actions/tex-image

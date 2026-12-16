@@ -82,7 +82,9 @@ runs:
       env:
         ALSO: ${{ inputs.also }}
       run: |
-        # One after the other: both use apt.
+        # One after the other: both use apt. The runner's preinstalled Microsoft source is not
+        # used here, and its 403s fail apt-get update; it goes first.
+        sudo rm -f /etc/apt/sources.list.d/microsoft*
         if [[ "$ALSO" == *poppler* ]]; then
           sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
         fi
