@@ -97,3 +97,30 @@ export function whileShown(
   };
   return Object.assign(off, { now });
 }
+
+/**
+ * `fn` in the next animation frame, or, while the page is hidden, just after this task: a hidden
+ * page draws no frames, and what waits for one waits until the tab is shown again. (A paper opened
+ * in a tab behind others fetched its line map and never applied it: the status said "Built.
+ * Matching the page to the PDF…" for as long as the tab stayed behind.) Done once; returns how to
+ * cancel it.
+ */
+export function inFrame(fn: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hidden = () => {
+    if (document.hidden && timer === undefined) timer = setTimeout(run, 0);
+  };
+  const cancel = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', hidden);
+  };
+  const run = () => {
+    cancel();
+    fn();
+  };
+  const frame = requestAnimationFrame(run);
+  document.addEventListener('visibilitychange', hidden);
+  hidden();
+  return cancel;
+}

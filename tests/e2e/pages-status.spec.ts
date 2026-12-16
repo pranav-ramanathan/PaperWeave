@@ -15,6 +15,8 @@
 // - (e) An edit the page refuses: not "ahead", and the refusal is on screen and read out.
 // - (f) What the build printed catching up last (HARDFEED-POKE): the status is looked at again
 //   then, not at the build pane's next poll, up to 5 s later.
+// - (g) A tab behind others when its line map arrives: the page settles on the build and its
+//   status says what it is, without waiting for the tab to be shown again.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -388,4 +390,54 @@ A second paragraph, also plain.
   await expect(page.locator(ROOT)).toHaveAttribute('data-printed', b1);
   // With no poll to come, the status is past "Built. Matching…" all the same.
   await expect(page.locator(STATUS)).not.toHaveAttribute('data-state', 'built');
+});
+
+test('(g) a tab behind others settles on the build it has the line map of, and says so', async ({
+  browser,
+}) => {
+  test.setTimeout(360_000);
+  const page = await open(browser, 'pages-status-behind', [
+    { path: 'main.tex', text: readFileSync(join(FIXTURE, 'main.tex'), 'utf8') },
+    { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
+  ]);
+  const b0 = await settled(page);
+  // The paper opened again in a fresh tab that is then put behind others. A hidden page draws no
+  // frames: Playwright keeps every page shown, so the tab is hidden as a browser hides one, its
+  // `document.hidden` true, a `visibilitychange` told, and no animation frame run from then on.
+  // The line maps are held until it is hidden, so that they arrive in a tab behind others.
+  const tab = await page.context().newPage();
+  await tab.setViewportSize({ width: 1280, height: 900 });
+  await tab.addInitScript(() => {
+    let behind = false;
+    Object.defineProperty(Document.prototype, 'hidden', { get: () => behind });
+    Object.defineProperty(Document.prototype, 'visibilityState', {
+      get: () => (behind ? 'hidden' : 'visible'),
+    });
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => frame((t) => void (behind || fn(t)));
+    Object.assign(window, {
+      behind: () => {
+        behind = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+      },
+    });
+  });
+  let release = () => {};
+  const held = new Promise<void>((go) => (release = go));
+  await tab.route(/\/builds\/[^/]+\/lines$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await tab.goto(page.url());
+  await expect(tab.locator(STATUS)).toHaveAttribute('data-pdf', 'current', { timeout: 60_000 });
+  await expect(tab.locator(STATUS)).toHaveAttribute('data-waiting', 'lines');
+  await tab.evaluate(() => (window as unknown as { behind(): void }).behind());
+  release();
+  // Before, the settle waited for a frame that a hidden tab never draws: the map was fetched and
+  // never applied, and the status said "Built. Matching the page to the PDF…" until the tab was
+  // shown again.
+  await expect(tab.locator(ROOT)).toHaveAttribute('data-settled', b0, { timeout: 30_000 });
+  await expect(tab.locator(STATUS)).not.toHaveAttribute('data-waiting', 'lines');
+  await expect(tab.locator(STATUS)).toHaveText(MATCHES, { timeout: 30_000 });
+  expect(await tab.evaluate(() => document.hidden)).toBe(true);
 });
