@@ -11,7 +11,7 @@ import { writeZip } from '../../packages/server/src/archive';
 import { connect } from '../../packages/server/src/db';
 import { pdfText } from '../../packages/server/src/pdftext';
 import { emailedLink, person, run, showSource, showVisual, signIn } from './helpers';
-import { importZip, paperId, showReview } from './review-kit';
+import { drawer, drawerToggle, importZip, paperId, showReview } from './review-kit';
 
 const MAIN = [
   '\\documentclass{article}',
@@ -176,6 +176,8 @@ test('a paper page left open does not undo words and rules chosen in the editor'
   await b.goto(paper);
   await openMain(b);
   await expect(finding(b, 'Spelling: “Weavely”')).toBeVisible({ timeout: 30_000 });
+  await expect(drawer(b)).toContainText('3 open in this file');
+  await expect(drawerToggle(b, 'review')).toHaveAccessibleName('Review (3)');
   const wordCount = counts(b);
   await finding(b, 'Spelling: “Weavely”')
     .getByRole('button', { name: 'Add to dictionary' })
@@ -188,6 +190,8 @@ test('a paper page left open does not undo words and rules chosen in the editor'
     .click();
   expect((await ruleCount).ok()).toBe(true);
   await expect(finding(b, /“We we”/)).toHaveCount(0);
+  await expect(drawer(b)).toContainText('1 open in this file');
+  await expect(drawerToggle(b, 'review')).toHaveAccessibleName('Review (1)');
 
   // A has not heard of either. Saving it for another reason keeps both, and shows them.
   await expect(words).toHaveValue('');
