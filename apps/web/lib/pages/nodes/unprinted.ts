@@ -77,7 +77,7 @@ const CSS = `
 .pg-mark:hover,.pg-mark:focus-visible{background:#e5ebf8;outline:2px solid rgb(20 110 220 / 60%);outline-offset:1px}
 .pg-galley span.pw-atom.pg-nil-inline{display:inline-block;width:0;height:var(--pg-line);overflow:hidden;vertical-align:top;text-indent:0;white-space:nowrap;font-size:0}
 .pg-galley p.pg-abs{font-size:var(--pg-abstract-size);line-height:var(--pg-abstract-line)}
-.pg-galley p.pg-b.pg-abs{margin:0 var(--pg-abstract-margin);text-indent:var(--pg-abstract-indent,var(--pg-abstract-margin))}
+.pg-galley p.pg-b.pg-abs{margin:0 var(--pg-abstract-margin);--pg-margin:var(--pg-abstract-margin);text-indent:var(--pg-abstract-indent,var(--pg-abstract-margin))}
 .pg-galley p.pg-empty-box::before{content:attr(data-placeholder);color:#767676;pointer-events:none}
 .pg-galley div.pw-atom.pg-abs-title{font:700 var(--pg-abstract-title-size,var(--pg-abstract-size))/var(--pg-line) var(--pages-font-body,var(--pw-font-serif)),serif;text-align:center;text-indent:0;white-space:normal;color:#111}
 .pg-root:not([data-reading]) .pg-galley .pg-abs-title{translate:var(--pg-abstract-title-shift,none)}
