@@ -22,8 +22,10 @@
 //   and described by its picture's description, or told that it has none yet.
 import type { Bridge, Command, CommandResult } from '@paperweave/bridge';
 import { altEdit, floatParts, type Graphic } from '@paperweave/latex';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
-import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { Decoration, DecorationSet, type EditorView, type NodeView } from '@tiptap/pm/view';
+import { renderMath } from '../../visual';
 import { lineText, linesOf, type PrintedRun } from '../biblist';
 import type { End } from '../carry';
 import { CROP_EDGE } from '../crops';
@@ -42,6 +44,25 @@ import { pinnedLines } from '../settle';
 import type { MiniExit } from '../mini-editor';
 import { type PartEditor, partEditor } from './footnote';
 import { lettersOf } from './title';
+
+/**
+ * A formula in the caption, drawn as maths, as the text's are (math.ts): its LaTeX only where the
+ * renderer cannot draw it. Drawn as the schema has it, an ICML caption's `$E=-9$` showed as its
+ * LaTeX, in monospace, beside the text's formulas drawn as maths.
+ */
+function captionMath(node: PMNode): NodeView {
+  const dom = document.createElement('span');
+  const src = String(node.attrs.src);
+  dom.className = 'pw-atom pw-math_inline pg-fig-math';
+  dom.title = src;
+  try {
+    renderMath(dom, src);
+  } catch {
+    dom.textContent = src;
+    dom.classList.remove('pg-fig-math');
+  }
+  return { dom };
+}
 
 /** The environments drawn as figures. */
 export const isFigure = (env: string) => /^figure\*?$/.test(env);
@@ -214,12 +235,15 @@ const EDGE_PX = Math.ceil((CROP_EDGE * 96) / 72);
 // are on again, as on the page (pages-view.css), where its lines are measured with them.
 // The caption covers the crop's edge too (hard.ts draws it beside the crop): the PDF's own caption
 // under it reaches into that edge, and showed there beside the words set over it.
+// A formula in it is one piece, as TeX sets it: wrapped as the caption's words are, KaTeX's pieces
+// of it went each on a line of their own, and the caption was taller than the PDF's.
 // The space the source has before a caption's words (`pg-fig-lead`, `setLines`) is drawn as
 // nothing, and takes no height either: at no size but the caption's line height, its line box
 // stood that high around the baseline, half of it below, and made the first line a third taller.
 export const FIGURE_CSS = `
 .pg-hard-wrap .pg-fig-cap{position:absolute;left:0;right:-${EDGE_PX}px;padding-right:${EDGE_PX}px;z-index:1;box-sizing:border-box;text-align:center;background:#fff;color:inherit;text-indent:0;white-space:normal;word-spacing:normal!important;letter-spacing:normal;font:400 var(--pg-caption-size,var(--pg-size))/var(--pg-caption-line,var(--pg-line)) var(--pages-font-body,var(--pw-font-serif)),serif}
 .pg-root .pg-galley .pg-fig-cap,.pg-root .pg-galley .pg-fig-cap *{text-wrap-mode:wrap!important}
+.pg-root .pg-galley .pg-fig-cap .pg-fig-math *{text-wrap-mode:nowrap!important}
 .pg-fig-cap .pg-fig-probe{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none}
 .pg-fig-cap .pg-fig-probe span{display:inline-block;width:0;height:0}
 .pg-fig-cap .pg-fig-text{font-variant-ligatures:normal;font-feature-settings:normal;display:inline-block;vertical-align:top;max-width:100%;text-align:justify;text-align-last:left;outline:none;white-space:pre-wrap;min-height:1em;border-radius:2px}
@@ -227,6 +251,8 @@ export const FIGURE_CSS = `
 .pg-fig-cap .pg-fig-text p{margin:0;padding:0;text-indent:0;white-space:pre-wrap}
 .pg-fig-cap .pg-fig-text p::before{content:var(--pg-fig-label,"");margin-right:var(--pg-fig-gap,.25em);font-style:var(--pg-cap-head-style,normal);font-weight:var(--pg-cap-head-weight,400)}
 .pg-fig-cap .pg-fig-text .pw-atom{font-family:var(--pw-font-mono),monospace;font-size:.9em;color:#14325c}
+.pg-fig-cap .pg-fig-text .pw-atom.pg-fig-math{font:inherit;color:inherit}
+.pg-fig-math .katex{font-size:1em;text-rendering:geometricPrecision}
 .pg-hard-wrap .pg-hard-line{z-index:2}
 .pg-fig-cap .pg-fig-text .pg-fig-lead{font-size:0!important;line-height:0!important;word-spacing:0!important}
 .pg-root[data-reading] .pg-fig-cap{position:static;padding-right:0}
@@ -467,6 +493,7 @@ export class Figure {
           exit: (how) => this.exit(how),
           applied: () => this.measure(),
           decorations: (state) => (this.drawn?.doc === state.doc ? this.drawn.set : null),
+          nodeViews: { math_inline: captionMath },
           keys: {
             Home: (state, dispatch) => this.lineEdge(state, dispatch, false, false),
             End: (state, dispatch) => this.lineEdge(state, dispatch, true, false),

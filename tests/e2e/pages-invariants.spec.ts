@@ -560,7 +560,7 @@ else {
       const field = page.getByRole('textbox', { name: 'LaTeX of formula' });
       await expect(field).toBeFocused();
       await expect(status).toHaveText(
-        'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+        'Approximate: 1 part of this page isn’t drawn as in the PDF.',
       );
       await expect
         .poll(listed)
@@ -573,7 +573,7 @@ else {
       await s.step({ k: 'formulaEdit', how: 'break' });
       await expect(field).toBeFocused();
       await expect(status).toHaveText(
-        'Approximate: 1 part of this page isn’t drawn as in the PDF yet.',
+        'Approximate: 1 part of this page isn’t drawn as in the PDF.',
       );
       expect(await listed()).toEqual([expect.stringContaining('has a formula open for editing')]);
       // Put right and left: the paragraph is on TeX's lines again, and the page says so.

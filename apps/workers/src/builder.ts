@@ -184,10 +184,12 @@ export async function waitForImage({
  * Take (lock) the queued build to do next. Not the oldest: the one whose requester has had the
  * fewest builds done in the last hour, then the oldest of those, so that one person's many
  * builds do not stand in front of everyone else's. A build is counted once it is done: while it
- * runs it is locked and stays queued. Rows other workers hold are skipped.
+ * runs it is locked and stays queued. Rows other workers hold are skipped, and so are the papers
+ * in `busy`.
  */
 export async function takeBuild(
   db: Db,
+  busy: string[] = [],
 ): Promise<
   | { id: string; project_id: string; requested_by: string | null; revision_id: string | null }
   | undefined
@@ -195,12 +197,13 @@ export async function takeBuild(
   return (
     await db.query(
       `select b.id, b.project_id, b.requested_by, b.revision_id from builds b
-       where b.status = 'queued'
+       where b.status = 'queued' and b.project_id <> all($1::uuid[])
        order by (select count(*) from builds d
                  where d.requested_by = b.requested_by and d.status <> 'queued'
                    and d.created_at > now() - interval '1 hour'),
                 b.created_at
        for update of b skip locked limit 1`,
+      [busy],
     )
   ).rows[0];
 }
@@ -208,8 +211,12 @@ export async function takeBuild(
 /**
  * Build the next queued build (see `takeBuild`), if there is one. Returns whether there was. The row stays
  * locked for the whole build: if this process dies, the lock goes and another worker takes it.
+ *
+ * One build of a paper at a time, in this process or any other: two of one paper would share its
+ * warm folder. A paper being built holds a lock on its ID for the whole build; a build of it found
+ * meanwhile is put back, and the next paper's is taken instead.
  */
-export function buildNext(
+export async function buildNext(
   pool: pg.Pool,
   store: BlobStore,
   image: string,
@@ -217,9 +224,18 @@ export function buildNext(
 ): Promise<boolean> {
   // The row is taken `skip locked`, so nobody waits on it, and this worker is next to the
   // database: it may sit between statements for a whole compile.
-  const run = async (db: Db) => {
-    const job = await takeBuild(db);
+  const busy: string[] = [];
+  const run = async (db: Db): Promise<boolean | 'busy'> => {
+    const job = await takeBuild(db, busy);
     if (!job) return false;
+    const free = await db.query('select pg_try_advisory_xact_lock(hashtext($1)) as free', [
+      `build-paper:${job.project_id}`,
+    ]);
+    if (!free.rows[0].free) {
+      // Ending this transaction puts the row back for whoever builds the paper now.
+      busy.push(job.project_id);
+      return 'busy';
+    }
     const finish = (fields: Record<string, unknown>) => {
       const names = Object.keys(fields);
       // clock_timestamp(), not now(): the whole build is one transaction, and now() is when
@@ -350,5 +366,8 @@ export function buildNext(
     }
     return true;
   };
-  return transaction(pool, run, 0);
+  for (;;) {
+    const done = await transaction(pool, run, 0);
+    if (done !== 'busy') return done;
+  }
 }

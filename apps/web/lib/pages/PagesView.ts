@@ -189,7 +189,7 @@ function from(look: ServedLook): Learned {
 
 /**
  * A paper too short to confirm what TeX said of its page, whose page is its class's checked-in
- * one (the same paper, columns and type), is not a class new to PaperWeave: its note goes. The
+ * one (the same paper, columns and type), is measured by its class: its note goes. The
  * same object comes back for the same two looks, so that the view is not drawn again.
  */
 const confirmed = new WeakMap<Learned, WeakMap<Learned, Learned>>();

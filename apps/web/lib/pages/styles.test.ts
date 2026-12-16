@@ -4,7 +4,9 @@
 import { looks } from '../../../../packages/layout/src/fixtures';
 import { expect, test } from 'vitest';
 import { frameFromLook, headOf } from './sheets';
+import type { LookReason } from '@paperweave/latex';
 import {
+  approximateNote,
   abstractTitleShift,
   faceOf,
   nominal,
@@ -352,4 +354,36 @@ test("the paper's \\texttt is in its typewriter font, the one that sets the most
   const none = stylesFromLook({ look: { ...article.look, fonts: [font('CMR10', 9000)] } });
   expect(none.mono).toBeUndefined();
   expect(styleVariables(none)['--pg-mono']).toBeUndefined();
+});
+
+test('the approximate note says why the look is low, in fixed words, never "this class is new"', () => {
+  const base = looks['article-basic'].look as unknown as ServedLook;
+  const styles = stylesFromLook({ look: base });
+  const noteFor = (reasons: LookReason[]) =>
+    approximateNote({ ...base, confidence: 'low', reasons }, styles);
+  const expected: Record<LookReason, string> = {
+    'bitmap-fonts': 'Approximate layout: this paper is set in bitmap fonts.',
+    'few-lines': 'Approximate layout: this paper has too few lines to measure its page from.',
+    'columns-change': 'Approximate layout: some pages change their columns.',
+    'no-columns': 'Approximate layout: the columns of the text could not be found.',
+    'no-prelude': 'Approximate layout: the build did not say how TeX set the page.',
+    'prelude-disagrees': 'Approximate layout: the PDF and TeX disagree on the page’s measurements.',
+    'vertical-unknown':
+      'Approximate layout: where the text starts and ends on the page is not known.',
+  };
+  for (const [reason, words] of Object.entries(expected) as [LookReason, string][])
+    expect(noteFor([reason])).toBe(words);
+  // A well-known class whose appendix goes to one column (ICML) is told that, not that it is new.
+  expect(noteFor(['columns-change'])).toBe('Approximate layout: some pages change their columns.');
+  // Several reasons: the first, as look.ts orders them.
+  expect(noteFor(['columns-change', 'prelude-disagrees'])).toBe(expected['columns-change']);
+  for (const reasons of Object.keys(expected).map((r) => [r as LookReason]))
+    expect(noteFor(reasons)).not.toMatch(/class is new/);
+  // A sure look says nothing.
+  expect(
+    approximateNote(
+      { ...base, confidence: 'high', reasons: [] },
+      { ...styles, approximate: false },
+    ),
+  ).toBeNull();
 });

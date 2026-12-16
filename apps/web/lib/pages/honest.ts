@@ -70,11 +70,15 @@ export function failedWords(error: BuildError | null | undefined): string {
   return `The last build failed: ${said}${where}.`;
 }
 
-/** "Approximate: 3 parts of this page aren't drawn as in the PDF yet." */
+/**
+ * "Approximate: 3 parts of this page aren't drawn as in the PDF." Said only once the page is
+ * settled on the latest build and has caught up with it (`pageStatus`): nothing more is coming
+ * from that build, so it does not say "yet".
+ */
 export const approximately = (n: number) =>
   n === 1
-    ? 'Approximate: 1 part of this page isn’t drawn as in the PDF yet.'
-    : `Approximate: ${n} parts of this page aren’t drawn as in the PDF yet.`;
+    ? 'Approximate: 1 part of this page isn’t drawn as in the PDF.'
+    : `Approximate: ${n} parts of this page aren’t drawn as in the PDF.`;
 
 /**
  * A part of the page that is not drawn as in the PDF: where it starts in the document (null: the

@@ -482,7 +482,7 @@ test('a poor look is said in the indicator’s details, in its words, not above 
   await expect(page.locator(ROOT)).toHaveAttribute('data-settled', build, { timeout: 90_000 });
   await atRest(page);
 
-  const note = 'Approximate layout: this class is new to PaperWeave.';
+  const note = 'Approximate layout: this paper has too few lines to measure its page from.';
   // Not on the page area, at all.
   expect(await notThePage(page), 'the page area').toEqual([]);
   await expect(page.locator(VIEW)).not.toContainText(note);
@@ -490,13 +490,13 @@ test('a poor look is said in the indicator’s details, in its words, not above 
   // and the paragraph it may break otherwise); the dot says its details hold a note, and they say
   // why, in the note's words, and list the look as one of the parts.
   await expect(page.locator(PAGES_STATUS)).toHaveText(
-    'Approximate: 2 parts of this page aren’t drawn as in the PDF yet.',
+    'Approximate: 2 parts of this page aren’t drawn as in the PDF.',
   );
   await expect(page.locator(PAGES_STATUS)).toHaveAttribute('data-state', 'approximate');
   // The row may have room for only its start; the whole of it is its title.
   await expect(page.locator(PAGES_STATUS)).toHaveAttribute(
     'title',
-    'Approximate: 2 parts of this page aren’t drawn as in the PDF yet.',
+    'Approximate: 2 parts of this page aren’t drawn as in the PDF.',
   );
   await expect(page.locator(`${PAGES_BAR} .pg-indicator`)).toHaveAccessibleName(
     'Pages details, with a note',

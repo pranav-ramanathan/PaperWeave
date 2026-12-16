@@ -533,19 +533,49 @@ function pagesOf(boxes: SyncBox[]): Pages {
     const ranked = [...groups.values()].sort(
       (a, b) => b.pages.size - a.pages.size || b.height - a.height || b.lines - a.lines,
     );
-    const out: Span[] = [];
-    for (const g of ranked)
-      if (!out.some((o) => g.left < o.right - 1 && g.right > o.left + 1))
-        out.push({ left: g.left, right: g.right });
-    return out.sort((a, b) => a.left - b.left);
+    const pick = (from: typeof ranked) => {
+      const out: Span[] = [];
+      for (const g of from)
+        if (!out.some((o) => g.left < o.right - 1 && g.right > o.left + 1))
+          out.push({ left: g.left, right: g.right });
+      return out.sort((a, b) => a.left - b.left);
+    };
+    const out = pick(ranked);
+    // A paper of columns whose pages across the whole text (after `\onecolumn`: ICML's appendix)
+    // outnumber its pages in columns: the whole text's box won, and its columns are the parts
+    // inside it, side by side from its left edge to its right (`ofOne` finds its pages of one).
+    if (out.length !== 1) return out;
+    const [all] = out;
+    const inside = pick(
+      ranked.filter(
+        (g) =>
+          g.left >= all.left - 1.5 &&
+          g.right <= all.right + 1.5 &&
+          g.right - g.left < all.right - all.left - 3,
+      ),
+    );
+    return inside.length > 1 &&
+      Math.abs(inside[0].left - all.left) <= 1.5 &&
+      Math.abs(inside.at(-1)!.right - all.right) <= 1.5
+      ? inside
+      : out;
   };
   const lineOf = boxes.map((_, i) => {
     for (let n = i; n >= 0; n = boxes[n].up) if (isLine[n]) return n;
     return -1;
   });
   const all = columns(parts);
-  const odd = columns(parts.filter((p) => p.page % 2 === 1));
-  const even = columns(parts.filter((p) => p.page % 2 === 0));
+  // A side with too few pages in columns to show them all (two columns that end in the first on
+  // its last page of them): the paper's, where they divide the one span the side has.
+  const sided = (side: Span[]) =>
+    side.length === 1 &&
+    all.length > 1 &&
+    Math.abs(all[0].left - side[0].left) <= 1.5 &&
+    Math.abs(all.at(-1)!.right - side[0].right) <= 1.5
+      ? all
+      : side;
+  const odd = sided(columns(parts.filter((p) => p.page % 2 === 1)));
+  const even = sided(columns(parts.filter((p) => p.page % 2 === 0)));
   // The body runs from the highest column to the lowest. On a paper of one page it is not known
   // where the columns would start without what is above them (a title block), and nothing is
   // cut: the page's head and foot are made when the page is shipped out, at \end{document}.
@@ -723,9 +753,18 @@ function rectsOf(
         }
     }
     const whole = { left: cols[0]?.left ?? -Infinity, right };
+    // A page across the whole text in a paper of columns (after `\onecolumn`, or a page of floats
+    // as wide as the text): fewer than half its lines are in a column. All on it is across them.
+    const lines = (pages.lines.get(page) ?? []).map((i) => boxes[i]);
+    const ofOne =
+      cols.length > 1 &&
+      lines.filter((l) => cols.some((c) => l.x >= c.left - SLACK && l.x + l.w <= c.right + SLACK))
+        .length <
+        lines.length / 2;
     // Each box in the column its left edge is in; across the columns if it reaches more than
     // halfway into another.
     const columnOf = (b: Box) => {
+      if (ofOne) return -1;
       const c = Math.max(
         0,
         cols.findLastIndex((col) => b.x >= col.left - SLACK),
