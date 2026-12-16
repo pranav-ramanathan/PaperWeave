@@ -53,7 +53,7 @@ test('enforces sameOrigin (403) and authentication (401)', async () => {
   expect(mocks.askAssistant).not.toHaveBeenCalled();
 });
 
-test('calls askAssistant and returns reply, edits, and model', async () => {
+test('calls askAssistant and returns reply, edits, model, and provider', async () => {
   const payload = {
     reply: 'Consider tightening the sentence.',
     edits: [
@@ -67,6 +67,7 @@ test('calls askAssistant and returns reply, edits, and model', async () => {
       },
     ],
     model: 'claude-opus-5-5',
+    provider: 'your-anthropic',
   };
   mocks.askAssistant.mockResolvedValue(payload);
 
