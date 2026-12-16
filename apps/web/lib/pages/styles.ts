@@ -4,7 +4,7 @@
 // the PDF's font names are read by shape (family, weight, slant, small capitals), the sizes are
 // the look's own, and what the look does not measure (captions, lists, footnotes)
 // is LaTeX's size table for the body's nominal size, marked as such in `from`.
-import type { LookFrom, PaperLook } from '@paperweave/latex';
+import type { LookFrom, LookReason, PaperLook } from '@paperweave/latex';
 import { listIndent } from './indent';
 import type { TexBreaks } from './lines';
 import { type LookNumbers, q } from './sheets';
@@ -526,14 +526,31 @@ export function reportOf(look: ServedLook): { what: string; tex: number | null }
 }
 
 /**
- * What the note says when the look is not to be trusted (D7), or null when it is. Fixed words,
- * never text of the paper.
+ * Why the look is not to be trusted, in plain words (packages/latex look.ts `LookReason`). None of
+ * them is that the class is new to PaperWeave: an ICML paper whose appendix is in one column is
+ * low for its columns, not its class.
+ */
+export const LOOK_NOTES: Record<LookReason, string> = {
+  'bitmap-fonts': 'Approximate layout: this paper is set in bitmap fonts.',
+  'few-lines': 'Approximate layout: this paper has too few lines to measure its page from.',
+  'columns-change': 'Approximate layout: some pages change their columns.',
+  'no-columns': 'Approximate layout: the columns of the text could not be found.',
+  'no-prelude': 'Approximate layout: the build did not say how TeX set the page.',
+  'prelude-disagrees': 'Approximate layout: the PDF and TeX disagree on the page’s measurements.',
+  'vertical-unknown':
+    'Approximate layout: where the text starts and ends on the page is not known.',
+};
+
+/**
+ * What the note says when the look is not to be trusted (D7), or null when it is: the first of its
+ * reasons (look.ts lists them most telling first). Fixed words, never text of the paper.
  */
 export function approximateNote(look: ServedLook, styles: PageStyles): string | null {
   if (look.confidence === 'high' && !styles.approximate) return null;
-  if (look.reasons.includes('bitmap-fonts'))
-    return 'Approximate layout: this paper is set in bitmap fonts.';
-  if (look.confidence === 'low') return 'Approximate layout: this class is new to PaperWeave.';
+  const why = look.reasons.find((r): r is LookReason => r in LOOK_NOTES);
+  if (why) return LOOK_NOTES[why];
+  if (look.confidence === 'low')
+    return 'Approximate layout: this paper’s page is measured roughly.';
   return APPROXIMATE_FONTS;
 }
 

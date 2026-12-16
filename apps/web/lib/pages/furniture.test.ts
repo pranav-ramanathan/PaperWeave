@@ -1,5 +1,5 @@
 // Pages, the page's furniture (G1-F15): where the folio is drawn, and when a paper's page is its
-// class's own (so that "this class is new to PaperWeave" is not said of a plain article).
+// class's own (so that a plain article is not called approximate).
 import { describe, expect, it } from 'vitest';
 import { type ClassFile, classLook, sameAsClass } from './classlooks';
 import { ARTICLE, frameFromLook, PX } from './sheets';
