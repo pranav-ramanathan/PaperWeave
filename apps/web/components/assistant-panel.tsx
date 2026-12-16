@@ -8,6 +8,7 @@ import {
   Copy,
   CornerDownLeft,
   FileText,
+  KeyRound,
   Quote,
   Send,
   ShieldCheck,
@@ -32,6 +33,7 @@ import {
   type WorkspaceDiagnostic,
 } from '../lib/workspace-bus';
 import { Icon } from './icon';
+import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 
 export type AssistantPanelProps = {
@@ -43,6 +45,14 @@ export type AssistantPanelProps = {
   canWrite?: boolean;
   onOpenSettings?: () => void;
   onProposalCreated?: () => void;
+};
+
+type AssistantProvider = 'your-anthropic' | 'your-openrouter' | 'paperweave';
+type AssistantReplyPayload = AssistantResponse & { provider?: AssistantProvider };
+
+const PROVIDER_CHIP_LABEL: Partial<Record<AssistantProvider, string>> = {
+  'your-anthropic': 'Using your Anthropic key',
+  'your-openrouter': 'Using your OpenRouter account',
 };
 
 type ChatMessage = {
@@ -541,6 +551,7 @@ export function AssistantPanel({
     return '';
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeProvider, setActiveProvider] = useState<AssistantProvider | null>(null);
   const [busy, setBusy] = useState(false);
   const [cardState, setCardState] = useState<Record<string, EditCardStatus>>({});
 
@@ -703,7 +714,8 @@ export function AssistantPanel({
         return;
       }
 
-      const data = (await res.json()) as AssistantResponse;
+      const data = (await res.json()) as AssistantReplyPayload;
+      setActiveProvider(data.provider ?? null);
       setMessages((prev) => [
         ...prev,
         {
@@ -812,6 +824,8 @@ export function AssistantPanel({
     copyTimersRef.current.set(cardKey, timer);
   };
 
+  const providerChipLabel = activeProvider ? PROVIDER_CHIP_LABEL[activeProvider] : undefined;
+
   return (
     <section className="assistant-panel" aria-label="Manuscript assistant" data-assistant>
       <header className="assistant-head">
@@ -839,6 +853,12 @@ export function AssistantPanel({
         <p className="assistant-subtitle">
           Edits stay in Proposed Changes until reviewed — never written silently.
         </p>
+        {providerChipLabel && (
+          <Badge variant="model" className="mt-0.5 max-w-full whitespace-normal">
+            <KeyRound aria-hidden="true" />
+            <span>{providerChipLabel}</span>
+          </Badge>
+        )}
       </header>
 
       {!canReview && (
