@@ -297,6 +297,22 @@ test("a label of LaTeX's own bibliography that starts with a group is not natbib
   expect(auxCites(aux)).toEqual({});
 });
 
+test('natbib author lists with each TeX accent, as pdflatex writes them in the .aux', () => {
+  // From a build of a .bib with W{\"u}st, Jos{\'e}, \`a, \^o, \~n, \"{o}, {\"o}, \"o, \c{c}, {\o}, \ss.
+  const aux = [
+    '\\bibcite{wust}{{4}{2020}{{W{\\"u}st \\& Lee}}{{W{\\"u}st and Lee}}}',
+    "\\bibcite{cafe}{{1}{2021}{{Caf{\\`a} \\& Pe{\\~n}a}}{{Jos{\\'e} Caf{\\`a} and Mar{\\^o}t}}}",
+    '\\bibcite{boo}{{2}{2018}{{M\\"{o}ller et~al.}}{{M\\"{o}ller, {\\"o}st, and M\\"oss}}}',
+    '\\bibcite{gar}{{3}{2019}{{S{\\o }rensen \\& Gro{\\ss }}}{{Fran{\\c{c}}ois and Gro{\\ss }}}}',
+  ].join('\n');
+  expect(auxNatbib(aux)).toEqual({
+    wust: { number: '4', year: '2020', short: 'Wüst & Lee', long: 'Wüst and Lee' },
+    cafe: { number: '1', year: '2021', short: 'Cafà & Peña', long: 'José Cafà and Marôt' },
+    boo: { number: '2', year: '2018', short: 'Möller et al.', long: 'Möller, öst, and Möss' },
+    gar: { number: '3', year: '2019', short: 'Sørensen & Groß', long: 'François and Groß' },
+  });
+});
+
 test('the text of a piece of a reference: ties, accents, letters, dashes; nothing guessed', () => {
   expect(bibText('Larson et~al.')).toBe('Larson et al.');
   expect(bibText('M{\\"u}ller and M\\"uller and M\\"{u}ller')).toBe('Müller and Müller and Müller');
