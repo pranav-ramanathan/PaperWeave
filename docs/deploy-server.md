@@ -21,10 +21,19 @@ public certificate, real DNS, Resend, Backblaze. Report what differs.
 
 Any Linux server with Docker works, Arm or x86-64. Sizes:
 
-| Memory | What runs                                                                                                 |
-| ------ | --------------------------------------------------------------------------------------------------------- |
-| 12 GB  | Everything, LanguageTool included. Oracle's free Arm machine has this. The defaults in `app.env.example`. |
-| 4 GB   | Everything but LanguageTool, with 4 GB of swap; the lower limits in `app.env.example`.                    |
+| Memory | What runs                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 24 GB  | Everything; `BUILDS_AT_ONCE=3` with 4 cores.                                                                                               |
+| 12 GB  | Everything, LanguageTool included. Oracle's free Arm machine has this. The defaults in `app.env.example`; `BUILDS_AT_ONCE=2` with 2 cores. |
+| 4 GB   | Everything but LanguageTool, with 4 GB of swap; the lower limits in `app.env.example`; `BUILDS_AT_ONCE=1`.                                 |
+
+Builds run outside these limits, each in a container of its own of up to 1 GB and one core, and
+`BUILDS_AT_ONCE` of them side by side (default 1). Each takes about one core for its whole run, so
+with one at a time a second build waits for the first even while the other cores are idle. Give
+it the number of cores, one fewer from four cores up, and the memory: the limits in
+`app.env.example` add up to 6.75 GB, and each build at once adds 1 GB (12 GB and 2 cores: 2, so
+8.75 GB; 24 GB and 4 cores: 3, so 9.75 GB, the fourth core left for the web app, the database and
+the worker's own jobs). Two builds of one paper never run at once, whatever the setting.
 
 The limits leave room for the largest import the app takes (a 100 MB archive holding 300 MB of
 files): the web app needs up to 2 GB for it and the file store 512 MB. On 4 GB the swap covers
