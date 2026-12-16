@@ -119,6 +119,26 @@ describe('typing in a caption (P29a)', () => {
     expect(r.src).toBe(FIGURE);
   });
 
+  test('inline maths in a caption is a formula of its own, whatever its delimiters', () => {
+    // A caption that ends in a formula with a minus sign, as ICML's template has them: each is
+    // one math atom with its LaTeX, drawn as a formula (float.ts), not as words or as raw LaTeX.
+    for (const math of ['$E=-9$', '\\(E=-9\\)', '$-2h+1$']) {
+      const r = replica(FIGURE.replace('A small cat.', `So the fold has energy ${math}.`));
+      const ed = partEditor(r, 'caption');
+      const kinds: string[] = [];
+      ed.state.doc.descendants((n) => void (n.isInline && kinds.push(n.type.name)));
+      expect(kinds, math).toEqual(['text', 'math_inline', 'text']);
+      const atom = ed.state.doc.firstChild!.child(1);
+      expect(atom.attrs.src).toBe(math);
+      expect(ed.state.doc.textContent).toBe('So the fold has energy .');
+      // Typed in at its end (past the atom), only the caption's bytes change; the formula is kept.
+      expect(ed.dispatch(ed.state.tr.insertText(' Low.', ed.state.doc.content.size - 1))).toBe(
+        true,
+      );
+      expect(r.src).toContain(`\\caption{So the fold has energy ${math}. Low.}`);
+    }
+  });
+
   test('a caption that is not running text, or a block that is no float, has none to type in', () => {
     for (const src of [
       '\\begin{figure}\\caption{one\n\ntwo}\\end{figure}\n',
