@@ -12,6 +12,7 @@ import {
   listCharts,
   listFiles,
   safePath,
+  sendEmail,
   withScope,
   type Auth,
 } from '@paperweave/server';
@@ -19,7 +20,6 @@ import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { createHash } from 'node:crypto';
 import { notFound, redirect } from 'next/navigation';
-import nodemailer from 'nodemailer';
 
 // Kept on globalThis so a dev-server reload does not open a second pool.
 const g = globalThis as { __paperweave?: { pool: ReturnType<typeof connect>; auth: Auth } };
@@ -30,18 +30,7 @@ const need = (name: string) => {
   return value;
 };
 
-export async function sendEmail(to: string, subject: string, text: string) {
-  const from = process.env.EMAIL_FROM ?? 'PaperWeave <no-reply@localhost>';
-  // A mail server that does not answer must not hold up the person who asked for the email for
-  // longer than this. (Given with the URL in one object: the options a URL does not set apply.)
-  const transport = nodemailer.createTransport({
-    url: need('SMTP_URL'),
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
-  });
-  await transport.sendMail({ from, to, subject, text });
-}
+export { sendEmail };
 
 function services() {
   if (g.__paperweave) return g.__paperweave;

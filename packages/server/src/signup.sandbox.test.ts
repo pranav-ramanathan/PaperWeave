@@ -3,8 +3,12 @@
 // the same way.
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createAuth } from './auth.ts';
+import { sendEmail } from './email.ts';
+import { approveWaitlist } from './waitlist.ts';
 import { createProject, invite } from './projects.ts';
 import { TEST_ENV, testDb } from './testing.ts';
+
+vi.mock('./email.ts', () => ({ sendEmail: vi.fn() }));
 
 let t: Awaited<ReturnType<typeof testDb>>;
 let owner: { id: string };
@@ -69,11 +73,45 @@ test('an invitation from someone not on the list does not let anyone in', async 
   expect((await ask('friend@outside.example')).sent).toBe(false);
 });
 
-test('a refused address is answered exactly as an accepted one, sent nothing, and logged', async () => {
+test('a refused address gets the same response, a waitlist email without a link, and a log entry', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const refused = await ask('stranger@nowhere.example');
   expect(refused.sent).toBe(false);
   expect(refused.answer).toBe((await ask('new@team.example')).answer);
   expect(warn).toHaveBeenCalledWith('sign-in link not sent to s…@nowhere.example: not invited');
   warn.mockRestore();
+  expect(sendEmail).toHaveBeenCalledWith(
+    'stranger@nowhere.example',
+    'PaperWeave waitlist',
+    "You're on the PaperWeave waitlist; we'll email you when your invitation is ready.",
+  );
+});
+
+test('repeat requests keep one waitlist entry and approval lets the address sign in', async () => {
+  const email = 'waiting@example.org';
+  await ask(email);
+  const entry = async () =>
+    (await t.pool.query('select * from waitlist where email = $1', [email])).rows;
+  const [first] = await entry();
+  expect(first.approved_at).toBeNull();
+  await ask(email.toUpperCase());
+  const again = await entry();
+  expect(again).toHaveLength(1);
+  expect(again[0].first_seen).toEqual(first.first_seen);
+  expect(again[0].last_seen.getTime()).toBeGreaterThan(first.last_seen.getTime());
+  await approveWaitlist(t.pool, email.toUpperCase());
+  expect(sendEmail).toHaveBeenCalledWith(
+    email,
+    'Your PaperWeave invitation',
+    'Your invitation is ready: sign in at https://paperweave.tech/sign-in',
+  );
+  expect((await ask(email)).sent).toBe(true);
+});
+
+test('waitlist mail shares the address limit with sign-in links', async () => {
+  const email = 'limited@outside.example';
+  vi.mocked(sendEmail).mockClear();
+  for (let i = 0; i < 3; i++) expect((await ask(email)).answer).toMatch(/^200 /);
+  expect((await ask(email)).answer).toMatch(/^429 /);
+  expect(sendEmail).toHaveBeenCalledTimes(3);
 });

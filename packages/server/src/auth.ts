@@ -6,6 +6,7 @@ import { magicLink } from 'better-auth/plugins';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import type pg from 'pg';
+import { sendEmail } from './email.ts';
 
 type Env = Record<string, string | undefined>;
 /** `url` is the page that asks the person to confirm; `token` is only ever read by that page's action. */
@@ -143,11 +144,21 @@ export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = proces
           // Someone who may not join is answered as if the link were sent, so that the form does
           // not tell who has an account. Decided after the limits, which answer alike for both.
           const allow = signUpAllow(env);
-          if (allow && !(await mayJoin(pool, email, allow))) {
-            console.warn(`sign-in link not sent to ${hiddenAddress(email)}: not invited`);
-            return;
-          }
           try {
+            if (allow && !(await mayJoin(pool, email, allow))) {
+              console.warn(`sign-in link not sent to ${hiddenAddress(email)}: not invited`);
+              await pool.query(
+                `insert into waitlist (email) values ($1)
+                 on conflict (email) do update set last_seen = now()`,
+                [email.trim().toLowerCase()],
+              );
+              await sendEmail(
+                email,
+                'PaperWeave waitlist',
+                "You're on the PaperWeave waitlist; we'll email you when your invitation is ready.",
+              );
+              return;
+            }
             await sendLink({
               email,
               url: confirmUrl(env.BETTER_AUTH_URL ?? '', token, url),
@@ -197,13 +208,14 @@ const listed = (allow: string[], email: string) => {
 
 /**
  * Whether an address may be sent a sign-in link while sign-up is closed: it has an account, it is
- * on the list, or it holds an unused invitation from someone on the list. Only a listed person's
+ * on the list, approved on the waitlist, or it holds an unused invitation from someone on the list. Only a listed person's
  * invitations count, so that people let in by an invitation cannot let in others in turn.
  */
 export async function mayJoin(pool: pg.Pool, email: string, allow: string[]): Promise<boolean> {
   if (listed(allow, email)) return true;
   const { rows } = await pool.query<{ known: boolean; inviters: string[] }>(
-    `select exists (select 1 from "user" where lower(email) = $1) as known,
+    `select exists (select 1 from "user" where lower(email) = $1)
+       or exists (select 1 from waitlist where email = $1 and approved_at is not null) as known,
        array(select u.email from invitations i join "user" u on u.id = i.invited_by
              where i.email = $1 and i.accepted_at is null and i.expires_at > now()) as inviters`,
     [email.trim().toLowerCase()],
