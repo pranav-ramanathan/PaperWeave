@@ -1,4 +1,5 @@
-import { type Edit, paperOf, route } from '@paperweave/bridge';
+import { type Edit, model, paperOf, projector, route, schema } from '@paperweave/bridge';
+import { parse } from '@paperweave/latex';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -6,7 +7,7 @@ import * as Y from 'yjs';
 import { rng } from '../../../../packages/latex/src/testutil.ts';
 import { matchRects, type Rect } from './crops';
 import type { HardBuild, HardFeed } from './hardfeed';
-import { fileStarts } from './nodes/filemark';
+import { fileStarts, markedBlocks } from './nodes/filemark';
 import type { PagesHandle } from './PagesView';
 import {
   difference,
@@ -432,14 +433,50 @@ test('the one stretch two texts differ by, never through half a character', () =
 
 test('a mark stands where each included file starts, at its first letter', () => {
   const p = paperOf(FILES, 'main.tex');
+  const span = (t: string) => ({ at: p.text.indexOf(t), end: p.text.indexOf(t) + t.length });
   expect(fileStarts(p)).toEqual([
-    { file: 'mid.tex', at: p.text.indexOf('middle') },
-    { file: 'sec.tex', at: p.text.indexOf('Section') },
-    { file: 'deep.tex', at: p.text.indexOf('Deep') },
+    { file: 'mid.tex', ...span('middle words') },
+    { file: 'sec.tex', ...span('Section text.') },
+    { file: 'deep.tex', ...span('Deep text.') },
   ]);
   // A file that begins with a blank line: its mark is at its first letter, not before the blank.
   const q = paperOf({ ...FILES, 'mid.tex': '\n  middle words\n' }, 'main.tex');
-  expect(fileStarts(q)[0]).toEqual({ file: 'mid.tex', at: q.text.indexOf('middle') });
+  const at = q.text.indexOf('middle');
+  expect(fileStarts(q)[0]).toEqual({ file: 'mid.tex', at, end: at + 'middle words'.length });
+});
+
+test('a file read where nothing prints has no mark there: the first block of it that prints does', () => {
+  // A file of table rows read by a command defined in the preamble: TeX sets its rows where the
+  // command is used, in a table late in the paper, but its text is the preamble's. Its mark was
+  // put on the preamble's block, which is drawn at the head of the first column, over the
+  // abstract. A file that opens with a comment has its mark at its first paragraph.
+  const files: Record<string, string> = {
+    'main.tex': [
+      '\\documentclass{article}',
+      '\\newcommand{\\rows}{\\input{rows}}',
+      '\\begin{document}',
+      '\\input{abstract}',
+      '',
+      '\\input{results}',
+      '\\end{document}',
+      '',
+    ].join('\n'),
+    'rows.tex': 'Alpha & 1.0 \\\\\nBeta & 2.0 \\\\\n',
+    'abstract.tex': '% The abstract.\n\nAbstracts are indented.\n',
+    'results.tex':
+      '\\section{Results}\n\nThe table:\n\\begin{tabular}{lr}\n\\rows\n\\end{tabular}\n',
+  };
+  const paper = paperOf(files, 'main.tex');
+  const m = model(parse(paper.text));
+  const doc = projector(schema)(m);
+  const marked = markedBlocks(paper, m, doc).map(({ file, index }) => [
+    file,
+    doc.child(index).textContent,
+  ]);
+  expect(marked).toEqual([
+    ['abstract.tex', 'Abstracts are indented.'],
+    ['results.tex', 'Results'],
+  ]);
 });
 
 test('the pictures of the build are matched to the blocks of every file of the paper', () => {
