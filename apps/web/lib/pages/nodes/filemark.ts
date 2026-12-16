@@ -3,31 +3,66 @@
 // beside the block the file's text starts in, so that the person knows which file they are typing
 // in. The mark is the block's own (an attribute and a generated label): it takes no room and
 // changes nothing that is laid out, measured or saved.
-import { fromSrc, type Paper } from '@paperweave/bridge';
+import { fromSrc, type Model, type Paper } from '@paperweave/bridge';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
 import type { PagesFeature } from '../feature';
+import { unprintedOf } from '../pageone';
 
 /** The paper a page's text is, where it is a paper of several files (paper.ts says so here). */
 export const papers = new WeakMap<Y.Text, () => Paper>();
 
 /**
  * Where each file other than the root starts to be read, as places in the paper's text: its first
- * stretch that has more than white space, at that text's first letter. In the paper's order.
+ * stretch that has more than white space, at that text's first letter, to the end of that text
+ * (`end`). In the paper's order.
  */
-export function fileStarts(paper: Paper): { file: string; at: number }[] {
+export function fileStarts(paper: Paper): { file: string; at: number; end: number }[] {
   const root = paper.runs[0]?.file;
   const seen = new Set<string>();
-  const out: { file: string; at: number }[] = [];
+  const out: { file: string; at: number; end: number }[] = [];
   for (const r of paper.runs) {
     if (r.file === root || seen.has(r.file)) continue;
     const text = paper.text.slice(r.at, r.at + r.to - r.from);
     const lead = text.search(/\S/);
     if (lead < 0) continue;
     seen.add(r.file);
-    out.push({ file: r.file, at: r.at + lead });
+    out.push({ file: r.file, at: r.at + lead, end: r.at + text.trimEnd().length });
+  }
+  return out;
+}
+
+/**
+ * The block each file's mark stands beside, by its index in `doc`: the first block of the file's
+ * first stretch of text that prints where it stands (pageone.ts `unprintedOf`), and that has no
+ * mark yet. None where that text prints nothing where it is: a file read in a definition in the
+ * preamble (`\newcommand{\rows}{\input{rows}}`) is set by TeX where the command is used, and its
+ * text is the preamble's, which has no place on the page (its block is drawn at the head of the
+ * first column, over the abstract).
+ */
+export function markedBlocks(paper: Paper, m: Model, doc: PMNode) {
+  const out: { file: string; index: number }[] = [];
+  const done = new Set<number>();
+  for (const { file, at, end } of fileStarts(paper)) {
+    let from: number;
+    let to: number;
+    try {
+      from = doc.resolve(fromSrc(m, doc, at)).index(0);
+      to = doc.resolve(fromSrc(m, doc, end - 1)).index(0);
+    } catch {
+      // The model is a step ahead of the document (the next transaction brings it): marked then.
+      continue;
+    }
+    for (let i = from; i <= to && i < doc.childCount; i++) {
+      if (unprintedOf(doc.child(i))) continue;
+      if (!done.has(i)) {
+        done.add(i);
+        out.push({ file, index: i });
+      }
+      break;
+    }
   }
   return out;
 }
@@ -57,27 +92,14 @@ export const filemarks: PagesFeature = {
     const marks = (doc: PMNode) => {
       const paper = paperNow();
       if (made && made.doc === doc && made.paper === paper) return made.set;
-      const m = env.bridge.model;
-      const decos: Decoration[] = [];
-      const done = new Set<number>();
-      for (const { file, at } of fileStarts(paper)) {
-        try {
-          const $at = doc.resolve(fromSrc(m, doc, at));
-          const i = $at.index(0);
-          if (i >= doc.childCount || done.has(i)) continue;
-          done.add(i);
-          const from = $at.posAtIndex(i, 0);
-          decos.push(
-            Decoration.node(from, from + doc.child(i).nodeSize, {
-              class: 'pg-filemark',
-              'data-file': file,
-              'data-name': nameOf(file),
-            }),
-          );
-        } catch {
-          // The model is a step ahead of the document (the next transaction brings it): marked then.
-        }
-      }
+      const decos = markedBlocks(paper, env.bridge.model, doc).map(({ file, index }) => {
+        const from = doc.resolve(0).posAtIndex(index);
+        return Decoration.node(from, from + doc.child(index).nodeSize, {
+          class: 'pg-filemark',
+          'data-file': file,
+          'data-name': nameOf(file),
+        });
+      });
       made = { doc, paper, set: DecorationSet.create(doc, decos) };
       return made.set;
     };
