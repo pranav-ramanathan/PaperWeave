@@ -538,7 +538,7 @@ ${R} .pg-cite-break{display:none}
 ${R} .pg-cite-head::after{content:' ';white-space:pre}
 ${R} .pg-hy::before{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 ${R} .pg-galley{width:auto;max-width:44rem;margin:0 auto;padding:1rem;box-sizing:border-box;background:#fff;text-align:left;overflow-wrap:anywhere}
-${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{position:relative!important;left:auto!important;top:auto!important;--pg-col:0!important;width:auto!important;height:auto!important;padding-top:0!important;content-visibility:visible!important}
+${R} .pg-galley .pg-b,${R} .pg-galley .pg-b.pg-x{position:relative!important;left:auto!important;top:auto!important;--pg-col:0!important;--pg-shift:0px!important;width:auto!important;height:auto!important;padding-top:0!important;content-visibility:visible!important}
 ${R} .pg-galley .pg-b:not(li){margin-bottom:.7em}
 ${R} .pg-galley :is(h2,h3,h4,h5,h6).pg-b{margin-top:1em}
 ${R} .pg-l{white-space:pre-wrap;word-spacing:normal!important;margin-left:0!important}

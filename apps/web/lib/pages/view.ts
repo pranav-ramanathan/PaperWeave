@@ -1599,7 +1599,9 @@ function decorate(
   // wrap onto a row of its own.
   const across = split && f.cols > 1 && !whole;
   const left =
-    measured && shift && !across && !list ? `;left:${target(p.slice, f).x + shift}px` : '';
+    measured && shift && !across && !list
+      ? `;left:${target(p.slice, f).x + shift}px;--pg-shift:${shift}px`
+      : '';
   const wide =
     measured && width && laid.node.type.name === 'paragraph' && !across ? `;width:${width}px` : '';
   const out = [
