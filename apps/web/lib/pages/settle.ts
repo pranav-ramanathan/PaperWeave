@@ -7,8 +7,9 @@
 // 2. Hold back: the block with the caret in it while keys are arriving (a key in the last second),
 //    or while an input method composes, keeps what it has. It is pinned once it is left alone
 //    (checked again every second) or by a later build.
-// 3. Apply, in one animation frame: the view swaps the lines of the blocks whose pin changed and
-//    lays the paper out again (view.ts). A pin also says where TeX set each line (its page, left
+// 3. Apply, in one animation frame (in a tab behind others, which draws none, at once: lib/shown.ts
+//    `inFrame`): the view swaps the lines of the blocks whose pin changed and lays the paper out
+//    again (view.ts). A pin also says where TeX set each line (its page, left
 //    edge and baseline), and the layout draws the line there while the pages before it are as
 //    the build made them (DESIGN 4.2, "Vertical glue"; packages/layout/src/settled.ts): blocks
 //    the build saw as they are now (`built`) let it, an edited or new block does not.
@@ -28,6 +29,7 @@
 // hidden, in Pages), through lib/pdfstate.ts: the one place that says whether the PDF is the text.
 import type { BlockLines, LineMap } from '@paperweave/latex';
 import { builds, type Heard, heardBuilds, onPdf } from '../pdfstate';
+import { inFrame } from '../shown';
 import type { BuiltLine } from './anchors';
 import { asBuilt, asBuiltHeadings, carry, type End, type Here, type HereHeading } from './carry';
 import type { Rect } from './crops';
@@ -327,7 +329,7 @@ const browserDeps = (): SettleDeps => ({
     const t = setTimeout(fn, ms);
     return () => clearTimeout(t);
   },
-  frame: (fn) => void requestAnimationFrame(() => fn()),
+  frame: (fn) => void inFrame(fn),
   now: () => performance.now(),
 });
 

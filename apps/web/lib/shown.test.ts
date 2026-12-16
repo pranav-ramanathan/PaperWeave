@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { whileShown } from './shown';
+import { inFrame, whileShown } from './shown';
 
 const page = { hidden: false };
 beforeEach(() => {
@@ -73,4 +73,72 @@ test('now() while hidden or after stop does nothing', async () => {
   stop.now();
   await vi.advanceTimersByTimeAsync(5000);
   expect(w.starts).toEqual([0]);
+});
+
+/** A page whose frames are drawn only when `draw` is called, and whose visibility changes are told. */
+function frames() {
+  const drawn: (() => void)[] = [];
+  const told = new Set<() => void>();
+  vi.stubGlobal('document', {
+    get hidden() {
+      return page.hidden;
+    },
+    addEventListener: (_: string, fn: () => void) => told.add(fn),
+    removeEventListener: (_: string, fn: () => void) => told.delete(fn),
+  });
+  vi.stubGlobal('requestAnimationFrame', (fn: () => void) => drawn.push(fn));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => (drawn[id - 1] = () => {}));
+  return {
+    draw: () => drawn.splice(0).forEach((fn) => fn()),
+    hide: () => {
+      page.hidden = true;
+      for (const fn of [...told]) fn();
+    },
+    listening: () => told.size,
+  };
+}
+
+test('inFrame waits for the next frame while the page is shown', async () => {
+  const f = frames();
+  let ran = 0;
+  inFrame(() => ran++);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ran).toBe(0);
+  f.draw();
+  expect(ran).toBe(1);
+  expect(f.listening()).toBe(0);
+});
+
+test('inFrame does not wait for a frame a hidden page never draws', async () => {
+  page.hidden = true;
+  const f = frames();
+  let ran = 0;
+  inFrame(() => ran++);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ran).toBe(1);
+  f.draw();
+  expect(ran).toBe(1);
+});
+
+test('inFrame asked while shown runs when the page is hidden before the frame, once', async () => {
+  const f = frames();
+  let ran = 0;
+  inFrame(() => ran++);
+  f.hide();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ran).toBe(1);
+  f.draw();
+  expect(ran).toBe(1);
+  expect(f.listening()).toBe(0);
+});
+
+test('inFrame cancelled runs neither in a frame nor when hidden', async () => {
+  const f = frames();
+  let ran = 0;
+  const cancel = inFrame(() => ran++);
+  cancel();
+  f.hide();
+  await vi.advanceTimersByTimeAsync(1000);
+  f.draw();
+  expect(ran).toBe(0);
 });

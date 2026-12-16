@@ -29,6 +29,7 @@ import type { YTextEvent } from 'yjs';
 import { waitedTooLong } from '../../buildstatus';
 import { onFiles } from '../../paperfiles';
 import { builds, onPdf, pdfNow } from '../../pdfstate';
+import { inFrame } from '../../shown';
 import type { Here, HereHeading } from '../carry';
 import {
   type BlockSeen,
@@ -148,7 +149,7 @@ export const settle: PagesFeature = {
     let status: Status | null = null;
     let settling: ReturnType<typeof settler<PMNode>> | null = null;
     const offs: (() => void)[] = [];
-    let frame = 0;
+    let frame: (() => void) | null = null;
     /** Look at the page again, in the next frame (once, whatever asked). */
     let later = () => {};
     /** What is drawn may have changed: look for hidden lines again (`seeAll`). */
@@ -376,8 +377,8 @@ export const settle: PagesFeature = {
         );
         later = () => {
           if (frame) return;
-          frame = requestAnimationFrame(() => {
-            frame = 0;
+          frame = inFrame(() => {
+            frame = null;
             if (!view.isDestroyed) look();
           });
         };
@@ -419,7 +420,7 @@ export const settle: PagesFeature = {
         later();
       },
       destroy() {
-        cancelAnimationFrame(frame);
+        frame?.();
         for (const off of offs) off();
         settling?.stop();
         status?.destroy();
