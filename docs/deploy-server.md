@@ -191,10 +191,11 @@ Then open `https://paper.example.com` in a browser and do the same by hand once.
 
 ## 8. Backups
 
-`backup.sh` dumps the database, then copies the dump and the file store's new objects to the
-off-site bucket, encrypted on the server with `BACKUP_PASSPHRASE` (rclone's `crypt`).
-Database dumps are kept `BACKUP_KEEP_DAYS` days, there and locally; the store's objects are
-never removed (they only ever grow).
+`backup.sh` dumps the database, uploads the dump, and syncs the file store to the off-site
+bucket. rclone encrypts both with `BACKUP_PASSPHRASE`. Database backups are kept locally and
+off-site for 30 days by default. Set `BACKUP_KEEP_DAYS=30` in existing deployments to replace
+the previous example value of 14. The sync moves removed objects into dated directories under
+`offsite:store-deleted/` and prunes directories more than 30 days old.
 
 ### Backblaze B2
 
@@ -209,39 +210,58 @@ never removed (they only ever grow).
 
 Any other S3-compatible store works the same way (Cloudflare R2, Wasabi, Scaleway, AWS S3).
 
-Run one by hand: `~/paperweave/infra/prod/backup.sh`.
+### Backup and disk timers
 
-### Every night
+In `infra/prod/.env`, set `ALERT_TO` to the owner's email address. The alert script uses
+`EMAIL_FROM` on the verified sender domain and `RESEND_API_KEY`. If the server currently
+only has the key in `SMTP_URL`, add the same key as `RESEND_API_KEY` in `.env`.
+
+From the deployment account, install the units after the stack is running:
 
 ```bash
-sudo tee /etc/systemd/system/paperweave-backup.service > /dev/null <<EOF
-[Unit]
-Description=PaperWeave backup
-[Service]
-Type=oneshot
-User=$USER
-ExecStart=$HOME/paperweave/infra/prod/backup.sh
-EOF
-sudo tee /etc/systemd/system/paperweave-backup.timer > /dev/null <<'EOF'
-[Unit]
-Description=PaperWeave backup, nightly
-[Timer]
-OnCalendar=*-*-* 03:30:00
-RandomizedDelaySec=15m
-Persistent=true
-[Install]
-WantedBy=timers.target
-EOF
-sudo systemctl daemon-reload && sudo systemctl enable --now paperweave-backup.timer
+cd ~/paperweave/infra/prod
+for unit in systemd/*.service systemd/*.timer; do
+  sed "s|@DEPLOY_USER@|$(id -un)|g; s|@PROD_DIR@|$(pwd -P)|g" "$unit" |
+    sudo tee "/etc/systemd/system/${unit##*/}" > /dev/null
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now paperweave-backup.timer paperweave-disk-check.timer
+systemctl list-timers paperweave-backup.timer paperweave-disk-check.timer
 ```
 
-`systemctl list-timers paperweave-backup` shows the next run; `journalctl -u paperweave-backup`
-what the last one said. What is lost in the worst case is the day since the last backup.
+Backups run at 03:15 UTC. After downtime systemd catches up on a missed backup. A failed
+backup emails the owner. The disk check runs hourly and emails the owner when usage of
+`/` exceeds 75%.
+
+To run a backup now, use `sudo systemctl start paperweave-backup.service`. Check its
+output with `journalctl -u paperweave-backup.service`. To test email delivery, run
+`./alert.sh 'PaperWeave test alert' 'The backup alert sender is configured.'` from `infra/prod`.
 
 ### Restore, and practise it
 
 `restore.sh` loads a dump and the store into a stack that has no data yet, checks that every
-stored object the database names is there and intact (`check-blobs`), and starts everything:
+stored object the database names is there and intact (`check-blobs`), and starts everything.
+Before loading a dump, copy archived objects into the empty recovery stack so that files
+removed since the dump are available:
+
+```bash
+cd ~/paperweave/infra/prod
+docker compose up -d --wait s3
+docker compose run --rm -T offsite '
+  set -e
+  password=$(rclone obscure "$BACKUP_PASSPHRASE")
+  export RCLONE_CONFIG_OFFSITE_PASSWORD="$password"
+  roots=$(rclone lsf offsite: --dirs-only)
+  if printf "%s\n" "$roots" | grep -qx store-deleted/; then
+    archives=$(rclone lsf offsite:store-deleted/ --dirs-only)
+    for archive in $archives; do
+      rclone copy "offsite:store-deleted/$archive" store:paperweave --size-only
+    done
+  fi
+'
+```
+
+Then load the dump and the current store:
 
 ```bash
 cd ~/paperweave/infra/prod
@@ -249,8 +269,8 @@ cd ~/paperweave/infra/prod
 ./restore.sh db-20261214T033000Z.dump
 ```
 
-On a new server: steps 1 to 5 with the same `.env` from the password manager, then `restore.sh`
-instead of `deploy.sh`, then point the DNS at the new address. Practise it once a month on a
+On a new server, follow steps 1 to 5 with the same `.env` from the password manager, then
+follow the restore steps above and point DNS at the new address. Practise it once a month on a
 spare machine (or a second stack on another `COMPOSE_PROJECT_NAME`), so that you know it works
 before you need it. It refuses to run if the database already holds tables.
 

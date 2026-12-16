@@ -1,0 +1,130 @@
+#!/bin/bash
+# Run from any directory. Uses temporary fixtures and never calls Docker or Resend.
+set -euo pipefail
+prod=$(cd "$(dirname "$0")/.." && pwd)
+cd "$prod"
+
+for script in backup.sh alert.sh disk-check.sh deploy.sh systemd/check.sh; do
+  bash -n "$script"
+done
+if command -v shellcheck >/dev/null; then
+  shellcheck backup.sh alert.sh disk-check.sh deploy.sh systemd/check.sh
+else
+  echo 'ShellCheck unavailable'
+fi
+
+grep -Fx 'OnFailure=paperweave-alert@%n.service' systemd/paperweave-backup.service
+grep -Fx 'OnCalendar=*-*-* 03:15:00 UTC' systemd/paperweave-backup.timer
+grep -Fx 'Persistent=true' systemd/paperweave-backup.timer
+grep -Fx 'OnCalendar=hourly' systemd/paperweave-disk-check.timer
+grep -Fx 'docker image prune -f' deploy.sh
+
+# Exercise the real rclone sync and retention against local directories.
+rclone_bin=$(command -v rclone)
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+export fixture rclone_bin
+mkdir -p "$fixture/bin" "$fixture/dumps" "$fixture/live/paperweave/tmp" \
+  "$fixture/offsite/store" "$fixture/offsite/db" \
+  "$fixture/offsite/store-deleted/"{20261117T031459Z,20261117T031500Z}
+cp backup.sh alert.sh disk-check.sh "$fixture/"
+printf 'keep me\n' > "$fixture/live/paperweave/live"
+printf 'ignore me\n' > "$fixture/live/paperweave/tmp/upload"
+printf 'archive me\n' > "$fixture/offsite/store/deleted"
+printf 'expire me\n' > "$fixture/offsite/store-deleted/20261117T031459Z/old"
+printf 'keep me\n' > "$fixture/offsite/store-deleted/20261117T031500Z/boundary"
+touch -t 202001010000 "$fixture/offsite/store/deleted" "$fixture/dumps/db-old.dump" \
+  "$fixture/offsite/db/db-old.dump"
+cat > "$fixture/.env" <<ENV
+BACKUP_DIR=$fixture/dumps
+BACKUP_S3_ENDPOINT=local
+BACKUP_S3_BUCKET=local
+BACKUP_S3_ACCESS_KEY=test
+BACKUP_S3_SECRET_KEY=test
+BACKUP_PASSPHRASE=test
+RESEND_API_KEY=re_test
+EMAIL_FROM=PaperWeave "Ops" <alerts@example.test> # Sender
+ALERT_TO=owner@example.test
+ENV
+cat > "$fixture/bin/date" <<'STUB'
+#!/bin/sh
+case "$*" in
+  '-u +%Y%m%dT%H%M%SZ') echo 20261217T031500Z ;;
+  '-u -d 30 days ago +%Y%m%d%H%M%S') echo 20261117031500 ;;
+  *) exit 2 ;;
+esac
+STUB
+cat > "$fixture/bin/docker" <<'STUB'
+#!/bin/sh
+set -eu
+if [ "$*" = 'compose exec -T postgres pg_dump -U paperweave -d paperweave --format custom --no-owner' ]; then
+  echo 'fixture dump'
+else
+  [ "$1 $2 $3 $4 $5 $6 $7" = 'compose run --rm -T -e BACKUP_KEEP_DAYS=30 offsite' ]
+  shift 7
+  export BACKUP_KEEP_DAYS=30 BACKUP_PASSPHRASE=test
+  export RCLONE_CONFIG_STORE_TYPE=alias RCLONE_CONFIG_STORE_REMOTE="$fixture/live"
+  export RCLONE_CONFIG_OFFSITE_TYPE=alias RCLONE_CONFIG_OFFSITE_REMOTE="$fixture/offsite"
+  exec sh -c "$@"
+fi
+STUB
+cat > "$fixture/bin/rclone" <<'STUB'
+#!/bin/bash
+set -eu
+if [[ $1 == sync && ${FAIL_SYNC:-0} == 1 ]]; then
+  exit 42
+fi
+args=("${@/#\/backup\//$fixture/dumps/}")
+exec "$rclone_bin" --config /dev/null "${args[@]}"
+STUB
+cat > "$fixture/bin/df" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$*" = '-P /' ]
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nroot 100 %s 24 %s%% /\n' "$USED" "$USED"
+STUB
+cat > "$fixture/bin/curl" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$(cat)" = 'Authorization: Bearer re_test' ]
+while [ "$1" != --data-binary ]; do shift; done
+[ "$3" = https://api.resend.com/emails ]
+printf '%s\n' "$2" > "$fixture/mail"
+exit "${CURL_STATUS:-0}"
+STUB
+chmod +x "$fixture/bin/"*
+export PATH="$fixture/bin:$PATH"
+unset RESEND_API_KEY EMAIL_FROM ALERT_TO
+
+if FAIL_SYNC=1 "$fixture/backup.sh"; then
+  echo 'expected backup failure when sync fails' >&2
+  exit 1
+else
+  test "$?" -eq 42
+fi
+test -e "$fixture/offsite/store-deleted/20261117T031459Z/old"
+test -e "$fixture/dumps/db-old.dump"
+test -e "$fixture/offsite/db/db-old.dump"
+
+"$fixture/backup.sh"
+cmp "$fixture/dumps/db-20261217T031500Z.dump" "$fixture/offsite/db/db-20261217T031500Z.dump"
+test -e "$fixture/offsite/store/live"
+test ! -e "$fixture/offsite/store/tmp/upload"
+test ! -e "$fixture/offsite/store/deleted"
+test -e "$fixture/offsite/store-deleted/20261217T031500Z/deleted"
+test ! -e "$fixture/offsite/store-deleted/20261117T031459Z"
+test -e "$fixture/offsite/store-deleted/20261117T031500Z/boundary"
+test ! -e "$fixture/dumps/db-old.dump"
+test ! -e "$fixture/offsite/db/db-old.dump"
+echo 'Backup archive and retention passed'
+
+USED=75 "$fixture/disk-check.sh"
+test ! -e "$fixture/mail"
+USED=76 "$fixture/disk-check.sh"
+grep -qF '"from":"PaperWeave \"Ops\" <alerts@example.test>","to":["owner@example.test"]' "$fixture/mail"
+grep -qF 'is 76% used' "$fixture/mail"
+if CURL_STATUS=22 "$fixture/alert.sh" 'Backup failed' 'Check the journal.'; then
+  echo 'expected alert failure when the HTTP request fails' >&2
+  exit 1
+fi
+echo 'Disk threshold and alert passed'

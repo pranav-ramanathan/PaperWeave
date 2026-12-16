@@ -1,0 +1,7 @@
+[Unit]
+Description=Email the PaperWeave owner about a failed service
+
+[Service]
+Type=oneshot
+User=@DEPLOY_USER@
+ExecStart="@PROD_DIR@/alert.sh" "PaperWeave backup failed on %H" "%i failed. Run journalctl -u %i for details."
