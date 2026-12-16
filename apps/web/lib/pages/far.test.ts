@@ -82,7 +82,7 @@ test('the first line is shorter by the indent, and an atom takes its own width',
 // ---- the steps between keys (watchFar), on a stand-in for the page: a clock moved by hand
 
 /** A page with one view in it, the clock and the timers in the test's hands. */
-function stage() {
+function stage(hidden = false) {
   let now = 0;
   const timers: { at: number; run: () => void }[] = [];
   const heard = new Map<string, (e?: Event) => void>();
@@ -105,6 +105,7 @@ function stage() {
   vi.stubGlobal('innerHeight', 800);
   vi.stubGlobal('performance', { now: () => now });
   vi.stubGlobal('document', {
+    hidden,
     addEventListener: (type: string, fn: (e?: Event) => void) => heard.set(type, fn),
     removeEventListener: () => {},
   });
@@ -193,6 +194,32 @@ test('a step never gives the breaking less than a millisecond, however long the 
   far.later();
   for (let i = 0; i < 8 && (await s.next()); i++);
   expect(Math.min(...given)).toBe(1);
+  far.destroy();
+  vi.unstubAllGlobals();
+});
+
+test('in a tab behind others, one step breaks all the estimated lines that are left', async () => {
+  const s = stage(true);
+  const given: number[] = [];
+  let rough = 200;
+  const far = watchFar({
+    root: s.root as unknown as HTMLElement,
+    marked: s.root as unknown as HTMLElement,
+    frame: () => frame,
+    near: 3,
+    behind: () => (rough > 0 ? 3 : null),
+    rough: () => rough > 0,
+    flush: (_upTo, budget) => {
+      given.push(budget);
+      rough = budget === Infinity ? 0 : rough - 1;
+    },
+    busy: () => false,
+    lastKey: () => -1000,
+  });
+  far.later();
+  while (await s.next());
+  expect(given).toEqual([Infinity]);
+  expect(s.root.dataset.pending).toBe('false');
   far.destroy();
   vi.unstubAllGlobals();
 });
