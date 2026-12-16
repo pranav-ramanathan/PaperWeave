@@ -17,6 +17,8 @@
 //   then, not at the build pane's next poll, up to 5 s later.
 // - (g) A tab behind others when its line map arrives: the page settles on the build and its
 //   status says what it is, without waiting for the tab to be shown again.
+// - (h) A tab behind others when its faces arrive: its estimated lines are broken and laid out,
+//   and its status gets past "Built. Matching…", without waiting for the tab to be shown again.
 import { expect, type Page, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -392,6 +394,46 @@ A second paragraph, also plain.
   await expect(page.locator(STATUS)).not.toHaveAttribute('data-state', 'built');
 });
 
+/**
+ * Let `window.behind()` put this page behind others, as a browser hides a tab: Playwright keeps
+ * every page shown, so what a hidden tab does is done here. `document.hidden` is true and a
+ * `visibilitychange` is told; no animation frame runs, and no intersection or resize is told
+ * (both are told as a frame is drawn); a timer waits at least a second (Chrome's throttling).
+ */
+async function behindOthers(tab: Page) {
+  await tab.addInitScript(() => {
+    let behind = false;
+    Object.defineProperty(Document.prototype, 'hidden', { get: () => behind });
+    Object.defineProperty(Document.prototype, 'visibilityState', {
+      get: () => (behind ? 'hidden' : 'visible'),
+    });
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => frame((t) => void (behind || fn(t)));
+    const timer = window.setTimeout.bind(window);
+    window.setTimeout = ((fn: TimerHandler, ms = 0, ...a: unknown[]) =>
+      timer(fn, behind ? Math.max(1000, ms) : ms, ...a)) as typeof setTimeout;
+    for (const name of ['IntersectionObserver', 'ResizeObserver'] as const) {
+      const Real = window[name] as unknown as new (
+        fn: (...a: unknown[]) => void,
+        o?: unknown,
+      ) => object;
+      Object.assign(window, {
+        [name]: class extends Real {
+          constructor(fn: (...a: unknown[]) => void, o?: unknown) {
+            super((...a) => void (behind || fn(...a)), o);
+          }
+        },
+      });
+    }
+    Object.assign(window, {
+      behind: () => {
+        behind = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+      },
+    });
+  });
+}
+
 test('(g) a tab behind others settles on the build it has the line map of, and says so', async ({
   browser,
 }) => {
@@ -401,27 +443,11 @@ test('(g) a tab behind others settles on the build it has the line map of, and s
     { path: 'refs.bib', text: readFileSync(join(FIXTURE, 'refs.bib')) },
   ]);
   const b0 = await settled(page);
-  // The paper opened again in a fresh tab that is then put behind others. A hidden page draws no
-  // frames: Playwright keeps every page shown, so the tab is hidden as a browser hides one, its
-  // `document.hidden` true, a `visibilitychange` told, and no animation frame run from then on.
+  // The paper opened again in a fresh tab that is then put behind others (`behindOthers`).
   // The line maps are held until it is hidden, so that they arrive in a tab behind others.
   const tab = await page.context().newPage();
   await tab.setViewportSize({ width: 1280, height: 900 });
-  await tab.addInitScript(() => {
-    let behind = false;
-    Object.defineProperty(Document.prototype, 'hidden', { get: () => behind });
-    Object.defineProperty(Document.prototype, 'visibilityState', {
-      get: () => (behind ? 'hidden' : 'visible'),
-    });
-    const frame = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (fn) => frame((t) => void (behind || fn(t)));
-    Object.assign(window, {
-      behind: () => {
-        behind = true;
-        document.dispatchEvent(new Event('visibilitychange'));
-      },
-    });
-  });
+  await behindOthers(tab);
   let release = () => {};
   const held = new Promise<void>((go) => (release = go));
   await tab.route(/\/builds\/[^/]+\/lines$/, async (route) => {
@@ -439,5 +465,54 @@ test('(g) a tab behind others settles on the build it has the line map of, and s
   await expect(tab.locator(ROOT)).toHaveAttribute('data-settled', b0, { timeout: 30_000 });
   await expect(tab.locator(STATUS)).not.toHaveAttribute('data-waiting', 'lines');
   await expect(tab.locator(STATUS)).toHaveText(MATCHES, { timeout: 30_000 });
+  expect(await tab.evaluate(() => document.hidden)).toBe(true);
+});
+
+test('(h) a tab behind others lays its lines out and reaches its status', async ({ browser }) => {
+  test.setTimeout(360_000);
+  // Long enough that the blocks far from the screen are first laid out on estimated lines, with
+  // a formula in each, so that KaTeX's faces arrive after the first layout; a title block and,
+  // far from the screen, a table, which are drawn from the build.
+  const para = (i: number) =>
+    `Paragraph ${i}: a chain with $h$ hydrophobic residues has at most $2h+1$ contacts, and the ` +
+    `words around the formulas run on long enough to fill a few lines of the column each time.`;
+  const page = await open(browser, 'pages-status-behind-layout', [
+    {
+      path: 'main.tex',
+      text: [
+        String.raw`\documentclass{article}`,
+        String.raw`\title{Contacts in a chain}\author{A. Author}`,
+        String.raw`\begin{document}\maketitle`,
+        ...Array.from({ length: 120 }, (_, i) => para(i + 1)),
+        String.raw`\begin{tabular}{lr}h & contacts \\ 1 & 3 \\ 2 & 5 \end{tabular}`,
+        String.raw`\end{document}`,
+      ].join('\n\n'),
+    },
+  ]);
+  const b0 = await settled(page);
+  // A fresh tab, hidden once it has heard the builds and before its faces have arrived: the faces
+  // and the line maps are held until it is hidden.
+  const tab = await page.context().newPage();
+  await tab.setViewportSize({ width: 1280, height: 900 });
+  await behindOthers(tab);
+  let release = () => {};
+  const held = new Promise<void>((go) => (release = go));
+  const hold = async (route: import('@playwright/test').Route) => {
+    await held;
+    await route.continue();
+  };
+  await tab.route(/\/builds\/[^/]+\/lines$/, hold);
+  await tab.route(/\.woff2?(\?|$)/, hold);
+  await tab.goto(page.url(), { waitUntil: 'commit' });
+  await expect(tab.locator(STATUS)).toHaveAttribute('data-pdf', 'current', { timeout: 60_000 });
+  await tab.evaluate(() => (window as unknown as { behind(): void }).behind());
+  release();
+  // Before, a face that arrived in a hidden tab was laid out for in the next frame, which a hidden
+  // tab never draws: until then the view was busy, its estimated lines were never broken, and the
+  // status waited on the layout ("Built. Matching the page to the PDF…", data-waiting="layout").
+  await expect(tab.locator(ROOT)).toHaveAttribute('data-settled', b0, { timeout: 30_000 });
+  await expect(tab.locator(VIEW)).toHaveAttribute('data-pending', 'false', { timeout: 30_000 });
+  await expect(tab.locator(STATUS)).not.toHaveAttribute('data-waiting', /./, { timeout: 30_000 });
+  await expect(tab.locator(STATUS)).toHaveText(/^(Matches the PDF|Approximate: )/);
   expect(await tab.evaluate(() => document.hidden)).toBe(true);
 });

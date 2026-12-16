@@ -44,6 +44,7 @@ import {
 import type { Mapping } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view';
 import type * as Y from 'yjs';
+import { inFrame } from '../shown';
 import { VISUAL_SHORTCUTS } from '../visual';
 import { requestCompile } from '../workspace-bus';
 import {
@@ -2403,7 +2404,8 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
       afterPress = far.later;
       // Faces that arrived since the last layout, not laid out for yet (`fontsChanged`).
       let fontsDue: 'all' | 'maths' | null = null;
-      let fontsFrame = 0;
+      /** Cancels the layout for faces that arrived, while it is to come. */
+      let fontsFrame: (() => void) | null = null;
       near = far.near;
       farNow = far.now;
       far.later();
@@ -2460,15 +2462,18 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         if (!all && !names.some((name) => name.startsWith('katex_'))) return;
         fontsDue = fontsDue === 'all' || all ? 'all' : 'maths';
         if (fontsFrame) return;
-        fontsFrame = requestAnimationFrame(() => {
-          fontsFrame = window.setTimeout(() => {
+        // In a tab behind others, which draws no frame, at once (lib/shown.ts `inFrame`): busy
+        // until then, its estimated lines were never broken.
+        fontsFrame = inFrame(() => {
+          const after = window.setTimeout(() => {
             const due = fontsDue;
-            fontsFrame = 0;
+            fontsFrame = null;
             fontsDue = null;
             if (view.isDestroyed || !due) return;
             if (due === 'all') layAgain({ remeasure: true });
             else facesOfMaths();
           });
+          fontsFrame = () => clearTimeout(after);
         });
         far.later();
       };
@@ -2500,8 +2505,7 @@ export function mountPages(root: HTMLElement, source: PagesSource, opts: PagesOp
         },
         destroy() {
           clearTimeout(rebreak);
-          cancelAnimationFrame(fontsFrame);
-          clearTimeout(fontsFrame);
+          fontsFrame?.();
           offPolicy();
           far.destroy();
           root.removeEventListener('mousedown', beside);

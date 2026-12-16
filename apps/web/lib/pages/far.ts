@@ -152,8 +152,10 @@ export function watchFar(opts: {
     const t0 = performance.now();
     if (opts.rough()) {
       // The estimated lines first, in order: the places they give are what a step would draw.
-      // At least a millisecond: a layout given a budget always breaks one block more.
-      const given = Math.max(1, BUDGET_MS - over);
+      // At least a millisecond: a layout given a budget always breaks one block more. In a tab
+      // behind others, all that is left, in one step: nothing is drawn there and no key comes,
+      // and its timers wait a second or more each (a paper's worth of steps took minutes).
+      const given = document.hidden ? Infinity : Math.max(1, BUDGET_MS - over);
       opts.flush(near, given);
       after(t0, (took) => (over = 0.5 * over + 0.5 * Math.max(0, took - given)));
     } else {
