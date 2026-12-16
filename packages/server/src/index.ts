@@ -2,6 +2,7 @@ export * from './errors.ts';
 export * from './evidence.ts';
 export * from './critique.ts';
 export * from './assistant.ts';
+export { saveKey, listKeys, deleteKey, redactModelError } from './model-keys.ts';
 export * from './csv.ts';
 export * from './data.ts';
 export * from './db.ts';
