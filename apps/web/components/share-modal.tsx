@@ -190,26 +190,26 @@ export function ShareModal({
     run(
       () => invite(email, inviteRole),
       `Invitation sent to ${email}.`,
-      'Could not send invitation.',
+      'Could not send invitation. Check the email address and try again.',
       () => setInviteEmail(''),
     );
   };
 
   const handleRoleUpdate = (memberId: string, nextRole: string) =>
-    run(() => changeRole(memberId, nextRole), 'Role updated.', 'Could not update role.');
+    run(() => changeRole(memberId, nextRole), 'Role updated.', 'Could not update role. Try again.');
 
   const handleRemove = (memberId: string, email: string) =>
     run(
       () => removeMember(memberId),
       memberId === currentUserId ? 'You left this paper.' : `Removed ${email}.`,
-      'Could not remove collaborator.',
+      'Could not remove collaborator. Try again.',
     );
 
   const handleCancelInvitation = (invitationId: string, email: string) =>
     run(
       () => cancelInvitation(invitationId, email),
       `Invitation to ${email} cancelled.`,
-      'Could not cancel invitation.',
+      'Could not cancel invitation. Try again.',
     );
 
   const defaultTrigger =

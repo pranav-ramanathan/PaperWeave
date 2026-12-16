@@ -129,7 +129,7 @@ export function ExportMenu({
               <DropdownMenuItem asChild>
                 <a href={`/projects/${encodedId}/export`} download>
                   <FileArchive aria-hidden="true" />
-                  <span>Download Source ZIP</span>
+                  <span>Download source ZIP</span>
                 </a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
@@ -148,7 +148,7 @@ export function ExportMenu({
               </a>
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem disabled title="Compile the paper first to download a PDF">
+            <DropdownMenuItem disabled title="Build the paper first to download a PDF">
               <Download aria-hidden="true" />
               <span>Download PDF</span>
               <DropdownMenuShortcut>Not built</DropdownMenuShortcut>
@@ -173,7 +173,7 @@ export function ExportMenu({
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
             <FileText aria-hidden="true" />
-            <span>Word Count</span>
+            <span>Word count</span>
             <DropdownMenuShortcut>
               {wordCount === null ? '—' : `${wordCount.toLocaleString()} words`}
             </DropdownMenuShortcut>
@@ -189,7 +189,7 @@ export function ExportMenu({
         <DropdownMenuItem asChild>
           <Link prefetch={false} href={`/projects/${encodedId}/overview`}>
             <LayoutGrid aria-hidden="true" />
-            <span>Full Paper Overview</span>
+            <span>Full paper overview</span>
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -280,7 +280,7 @@ export function InlineProjectTitle({
         error?: string;
       } | null;
       if (!res.ok) {
-        setError(body?.error ?? 'Could not rename paper.');
+        setError(body?.error ?? 'Could not rename paper. Check the title and try again.');
         return;
       }
       const nextName = body?.name ?? trimmed;

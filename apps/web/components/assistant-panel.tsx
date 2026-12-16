@@ -87,8 +87,8 @@ const QUICK_ACTIONS = [
   },
   {
     id: 'fix',
-    label: 'Fix compile error',
-    prompt: 'Fix the active LaTeX compile error and briefly explain what caused it.',
+    label: 'Fix build error',
+    prompt: 'Fix the current LaTeX build error and briefly explain what caused it.',
     mode: 'send' as const,
     requiresError: true,
   },
@@ -536,7 +536,7 @@ export function AssistantPanel({
     const last = getLastDrawerRequest();
     if (last?.mode === 'assistant') {
       if (last.prompt) return last.prompt;
-      if (last.action === 'fix' && last.diagnostic) return 'Fix this compile error.';
+      if (last.action === 'fix' && last.diagnostic) return 'Fix this build error.';
     }
     return '';
   });
@@ -588,7 +588,7 @@ export function AssistantPanel({
       if (typeof req.prompt === 'string') {
         setPrompt(req.prompt);
       } else if (req.action === 'fix') {
-        setPrompt('Fix this compile error.');
+        setPrompt('Fix this build error.');
       }
       requestAnimationFrame(() => {
         promptRef.current?.focus();
@@ -697,7 +697,7 @@ export function AssistantPanel({
             id: `a-${Date.now()}`,
             role: 'assistant',
             content: '',
-            error: body?.error || 'The assistant could not answer this request.',
+            error: body?.error || 'Could not get a response from the assistant. Try again.',
           },
         ]);
         return;
@@ -753,7 +753,9 @@ export function AssistantPanel({
         [cardKey]: {
           ...prev[cardKey],
           proposing: false,
-          error: body?.error || 'Could not create proposal. Check the connection and try again.',
+          error:
+            body?.error ||
+            'Could not add to Proposed changes. Check your connection and try again.',
         },
       }));
       return;
@@ -837,7 +839,7 @@ export function AssistantPanel({
           )}
         </div>
         <p className="assistant-subtitle">
-          Edits stay in Proposed Changes until reviewed — never written silently.
+          Edits stay in Proposed changes until reviewed — never written silently.
         </p>
       </header>
 
@@ -932,7 +934,7 @@ export function AssistantPanel({
               disabled={disabled}
               title={
                 missingError
-                  ? 'No active build error to fix'
+                  ? 'No build error to fix'
                   : !canReview
                     ? 'Enable AI assistance in Settings first'
                     : action.label
@@ -958,8 +960,8 @@ export function AssistantPanel({
         {messages.length === 0 ? (
           <div className="assistant-empty">
             <p>
-              Ask about structure, proofs, citations, or compile errors. Suggested changes appear as
-              reviewable diff cards.
+              Ask about structure, proofs, citations, or build errors. Suggested changes appear as
+              review cards.
             </p>
           </div>
         ) : (
@@ -1045,7 +1047,7 @@ export function AssistantPanel({
                               ) : state.proposing ? (
                                 'Sending…'
                               ) : (
-                                'Send to Proposed Changes'
+                                'Send to Proposed changes'
                               )}
                             </Button>
 
@@ -1057,8 +1059,8 @@ export function AssistantPanel({
                                 disabled={!editor}
                                 title={
                                   editor
-                                    ? 'Insert replacement LaTeX at current cursor'
-                                    : 'No active editor mounted'
+                                    ? 'Insert LaTeX at the cursor'
+                                    : 'Open an editable file first'
                                 }
                                 onClick={() => handleInsertAtCursor(cardKey, edit)}
                               >

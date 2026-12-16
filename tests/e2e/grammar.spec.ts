@@ -297,7 +297,7 @@ test('a check that gets no answer says so and keeps the findings and their marks
   await owner.page.keyboard.press('ControlOrMeta+End');
   await owner.page.keyboard.type('% a note');
   await expect(panel(owner.page)).toContainText(
-    'The spelling and grammar checker did not answer.',
+    'The spelling and grammar checker did not answer. Try again in a moment.',
     {
       timeout: 15_000,
     },
@@ -339,7 +339,7 @@ test('a check whose answer starts and never ends says so, and throws nothing on 
     await owner.page.keyboard.press('ControlOrMeta+End');
     await owner.page.keyboard.type('% a note');
     await expect(panel(owner.page)).toContainText(
-      'The spelling and grammar checker did not answer.',
+      'The spelling and grammar checker did not answer. Try again in a moment.',
       { timeout: 45_000 },
     );
     await expect(finding(owner.page, 'Spelling: “sentense”')).toBeVisible();

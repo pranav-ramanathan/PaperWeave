@@ -1118,7 +1118,7 @@ test('agreeing to leave with edits the sync service has not confirmed leaves onc
   });
   // The paper's full page is in the editor's Menu.
   await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+  await page.getByRole('menuitem', { name: 'Full paper overview' }).click();
   await expect(page).toHaveURL(/\/projects\/[^/]+\/overview\/?(\?.*)?$/);
   expect(asked).toBe(1);
 });
@@ -1182,7 +1182,7 @@ test('Forward asks too, and staying leaves the page that was ahead where it was'
   const { page, back } = await typedWhileSyncIsAway(browser, 'rec-forward', async (page) => {
     // The paper's full page is in the editor's Menu.
     await page.getByRole('button', { name: 'Menu' }).click();
-    await page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+    await page.getByRole('menuitem', { name: 'Full paper overview' }).click();
     await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible();
     await page.goBack();
     await showSource(page);

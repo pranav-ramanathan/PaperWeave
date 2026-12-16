@@ -276,7 +276,7 @@ export default function BuildPane({
             {
               message: latest.timedOut
                 ? 'The latest build ran out of time.'
-                : 'The build failed without saying where. The build log has the details.',
+                : 'The build failed without saying where. Open Logs for details.',
             },
           ]
       : []
@@ -384,7 +384,7 @@ export default function BuildPane({
           <p role="alert">
             {latest.timedOut
               ? 'The latest build ran out of time.'
-              : 'The build failed without saying where. The build log has the details.'}
+              : 'The build failed without saying where. Open Logs for details.'}
           </p>
         )}
         {loose.length > 0 && (

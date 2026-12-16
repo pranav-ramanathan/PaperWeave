@@ -94,7 +94,8 @@ export function Files({
   const note = (path: string, readonly: string | null) => {
     const f = about.get(path);
     if (readonly === 'binary') return '';
-    if (readonly === 'not-utf8') return 'Not UTF-8 text: kept as it is, cannot be edited here';
+    if (readonly === 'not-utf8')
+      return 'Unsupported text encoding: kept as is, cannot be edited here';
     if (readonly === 'mixed-newlines')
       return 'Mixed line endings: upload the file again to edit it here';
     if (f?.sourceOnly) return 'Definitions: edited in source only';

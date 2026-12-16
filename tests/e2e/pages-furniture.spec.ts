@@ -165,7 +165,7 @@ test('(a) Source’s →/← arrows are not drawn over the paper in Pages', asyn
     { path: 'refs.bib', text: REFS },
   ]);
   await atRestHere(page);
-  const arrows = page.getByRole('group', { name: 'SyncTeX navigation' });
+  const arrows = page.getByRole('group', { name: 'Source and PDF navigation' });
   // Nowhere in Pages: not drawn, so not over the paper, not in the tab order, not read out.
   await expect(arrows).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Jump to PDF' })).toHaveCount(0);
