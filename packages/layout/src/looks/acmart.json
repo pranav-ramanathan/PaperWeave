@@ -72,7 +72,7 @@
     { "name": "LinBiolinumTB", "type": "Type1", "chars": 14, "sizes": [17.22] }
   ],
   "ms": 0,
-  "v": 8,
+  "v": 9,
   "confidence": "high",
   "reasons": [],
   "usable": true,

@@ -69,7 +69,7 @@
     { "name": "CMTI8", "type": "Type1", "chars": 13, "sizes": [7.97] }
   ],
   "ms": 0,
-  "v": 8,
+  "v": 9,
   "confidence": "high",
   "reasons": [],
   "usable": true,

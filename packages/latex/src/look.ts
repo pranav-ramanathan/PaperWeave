@@ -23,7 +23,7 @@ import { DEFAULT_TRANSPARENT, parse, THEOREM_LIKE } from './parse.ts';
 import type { Prelude } from './prelude.ts';
 
 /** Bumped whenever what learnLook makes from the same input changes: old looks are made again. */
-export const LOOK_VERSION = 8;
+export const LOOK_VERSION = 9;
 
 /** TeX points to PDF points. */
 const BP = 72 / 72.27;
@@ -455,7 +455,13 @@ function linesOf(pages: LookPage[], bodyKey: string): Line[] {
 }
 
 /** A centered Abstract heading followed by a narrower, justified block at the body pitch. */
-function abstractOf(lines: Line[], columns: ColumnBox[], size: number, leading: number | null) {
+function abstractOf(
+  lines: Line[],
+  columns: ColumnBox[],
+  size: number,
+  leading: number | null,
+  bodyKey: string,
+) {
   if (columns.length !== 2 || leading === null || leading <= 0 || size <= 0) return;
   const firstPage = lines.filter((l) => l.page === 1);
   const titles = firstPage.filter((l) => /^abstract$/i.test(l.text));
@@ -463,12 +469,22 @@ function abstractOf(lines: Line[], columns: ColumnBox[], size: number, leading: 
   if (titles.length !== 1 || title.body) return;
   const col = columns.find((c) => Math.abs((title.x0 + title.x1 - c.left - c.right) / 2) <= AGREE);
   if (!col) return;
-  const prose = firstPage
-    .filter((l) => l.y < title.y && l.x0 >= col.left - AGREE && l.x1 <= col.right + AGREE)
-    .slice(0, 3);
+  // Its rows, one a baseline, that print body text: a formula's sub- and superscripts and a
+  // radical sit off the baseline, and split a row where they leave a gap.
+  const rows: Line[] = [];
+  for (const l of firstPage) {
+    if (l.y >= title.y || l.x0 < col.left - AGREE || l.x1 > col.right + AGREE) continue;
+    const row = rows.at(-1);
+    if (row && Math.abs(row.y - l.y) <= 0.3) {
+      row.x0 = Math.min(row.x0, l.x0);
+      row.x1 = Math.max(row.x1, l.x1);
+      row.text = `${row.text} ${l.text}`;
+      row.body ||= l.items.some((it) => fontKey(it) === bodyKey);
+    } else rows.push({ ...l, body: l.items.some((it) => fontKey(it) === bodyKey) });
+  }
+  const prose = rows.filter((r) => r.body).slice(0, 3);
   const [first, second, third] = prose;
-  if (!third || title.y - first.y > 2 * leading || prose.some((l) => !l.body || l.text.length < 20))
-    return;
+  if (!third || title.y - first.y > 2 * leading || prose.some((l) => l.text.length < 20)) return;
   if (
     Math.abs(first.y - second.y - leading) > AGREE ||
     Math.abs(second.y - third.y - leading) > AGREE
@@ -879,7 +895,7 @@ export function learnLook(input: LookInput): PaperLook {
 
   // ---- headings: the printed lines that match the source's heading titles
   const headings = matchHeadings(input.headings ?? [], lines, columns, fonts, blockTopY);
-  const abstract = bitmap ? null : (abstractOf(lines, columns, bodySize, lead) ?? null);
+  const abstract = bitmap ? null : (abstractOf(lines, columns, bodySize, lead, bodyKey) ?? null);
   // ---- theorems: the printed lines that start with a head and go on with a theorem's body
   const theorems = matchTheorems(input.theorems ?? [], lines, columns, fonts);
 
