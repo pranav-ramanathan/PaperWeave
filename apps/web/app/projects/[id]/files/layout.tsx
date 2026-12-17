@@ -28,6 +28,7 @@ import { buttonVariants } from '../../../../components/ui/button';
 import { VersionMenu } from '../../../../components/version-menu';
 import { WorkspaceControls } from '../../../../components/workspace-shell';
 import { blobs, db, filesOf, paperOf, requireUser } from '../../../../lib/server';
+import { githubOn } from '../../../../lib/github';
 import { switcherOf, versionsOn } from '../../../../lib/versions';
 import BuildPane from './[fileId]/BuildPane';
 import { Workspace } from './Workspace';
@@ -102,7 +103,11 @@ async function FilesLayout({
   // Menu at the left, before the mark, as in Overleaf; the paper's title is the page's <h1>.
   const bar = (
     <div className="app-bar-row flex flex-wrap items-center gap-x-2 border-b bg-background pl-2">
-      <ExportMenu projectId={id} canExport={canWrite} />
+      <ExportMenu
+        projectId={id}
+        canExport={canWrite}
+        githubPaper={githubOn() ? (switcher?.paper ?? id) : null}
+      />
       <AppBar
         home="/projects"
         className="min-w-0 flex-1 border-b-0 bg-transparent pl-2"

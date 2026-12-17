@@ -27,6 +27,11 @@ export type ExportMenuProps = {
   latestBuildId?: string | null;
   /** Explicit URL for downloading the latest built PDF, if known by the caller. */
   pdfUrl?: string | null;
+  /**
+   * The paper whose GitHub page the menu leads to (the main paper, also from one of its versions).
+   * Unset when GitHub sync is off: then there is no such item.
+   */
+  githubPaper?: string | null;
   /** Callback to open SettingsModal; dispatches `paperweave:open-settings` if omitted. */
   onOpenSettings?: () => void;
   className?: string;
@@ -34,7 +39,8 @@ export type ExportMenuProps = {
 
 /**
  * Overleaf-style top-left project Menu (`DropdownMenu` mounted in `OverlayRoot`):
- * Source ZIP, ZIP with review data, latest PDF, Submit check, History, Word Count, Settings,
+ * Source ZIP, ZIP with review data, latest PDF, Submit check, History, GitHub (when GitHub sync
+ * is on), Word Count, Settings,
  * and Full Paper Overview.
  */
 export function ExportMenu({
@@ -42,6 +48,7 @@ export function ExportMenu({
   canExport = true,
   latestBuildId,
   pdfUrl,
+  githubPaper,
   onOpenSettings,
   className,
 }: ExportMenuProps) {
@@ -154,6 +161,13 @@ export function ExportMenu({
               <span>History</span>
             </Link>
           </DropdownMenuItem>
+          {githubPaper && (
+            <DropdownMenuItem asChild>
+              <Link prefetch={false} href={`/projects/${encodeURIComponent(githubPaper)}/github`}>
+                <span>GitHub</span>
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
             <span>Word count</span>
             <DropdownMenuShortcut>
