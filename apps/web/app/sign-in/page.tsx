@@ -8,12 +8,23 @@ import SignInForm from './SignInForm';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sign in' };
 
+/** What the pages that lead back here say, by the flag they leave in the address. */
+const SAID = {
+  reset: { kind: 'success', words: 'Your password is changed. Sign in with it below.' },
+  confirmed: { kind: 'success', words: 'Your email address is confirmed. Sign in below.' },
+  unconfirmed: {
+    kind: 'error',
+    words:
+      'That confirmation link has expired or is not valid. Choose “Forgot password?” below: resetting the password confirms the address too.',
+  },
+} as const;
+
 export default async function SignIn({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string; link?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; link?: string; said?: string }>;
 }) {
-  const { next, error, link } = await searchParams;
+  const { next, error, link, said } = await searchParams;
   const to = safePath(next);
   // Sign-in sends a link that does not work back here with a code for what was wrong. The
   // code is not shown, nor left in the address: it is swapped for a plain flag.
@@ -25,10 +36,12 @@ export default async function SignIn({
   const token = invitationToken(to);
   const invited = token ? await invitedAddress(db(), token).catch(() => undefined) : undefined;
   const used = 'That sign-in link has been used or has expired. Ask for a new one below.';
+  const flag = SAID[said as keyof typeof SAID] as (typeof SAID)[keyof typeof SAID] | undefined;
   return (
     <SmallPage>
       <SignInForm next={invited === null ? '/projects' : to}>
         {link === 'used' && <Notice kind="error">{used}</Notice>}
+        {flag && <Notice kind={flag.kind}>{flag.words}</Notice>}
         {invited && (
           <p>
             You have been invited to a paper on PaperWeave. The invitation is for{' '}
