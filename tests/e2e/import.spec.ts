@@ -60,7 +60,7 @@ test('drop archives on the empty and populated list, see progress and open the s
   await dataTransfer.dispose();
 
   await dropOn(list, { file: { name: 'text.tex', type: 'text/plain', base64: '' } });
-  await expect(page.getByRole('alert')).toContainText('Drop one .zip');
+  await expect(list.getByRole('alert')).toHaveText('Drop one .zip, .tar.gz, .tgz or .tar file.');
   for (const extension of ['zip', 'tar.gz']) {
     const name = `Dropped ${extension} ${run}`;
     const files = fixtureFiles(`${name}/`);
