@@ -20,11 +20,7 @@ import Panes from './[fileId]/Panes';
 const SYNC_FORWARD_EVENT = 'paperweave:sync-forward';
 /** Asks the PDF to show the editor the place in the middle of its view (PdfView listens). */
 const SYNC_BACKWARD_EVENT = 'paperweave:sync-backward';
-/**
- * A review pane that knows how many open threads and proposed changes there are may say so with
- * `window.dispatchEvent(new CustomEvent(REVIEW_COUNT_EVENT, { detail: n }))`; until then the
- * count is the one the server read.
- */
+/** The Review panel reports the open file's total as its lists change. */
 const REVIEW_COUNT_EVENT = 'paperweave:review-count';
 
 /**
