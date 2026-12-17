@@ -260,11 +260,11 @@ export default function SignInForm({ next, children }: { next: string; children?
   if (state === 'sent') {
     return (
       <>
-        <div role="status" className="grid gap-2">
+        <div role="status" className="head">
           <h1 ref={headingRef} tabIndex={-1}>
             Check your email
           </h1>
-          <p className="break-words">
+          <p className="sheet-text">
             If <strong>{email}</strong> has access, look for a sign-in link
             {supportsCode
               ? ' and a 6-digit code. Both work once and expire in 15 minutes.'
@@ -272,8 +272,8 @@ export default function SignInForm({ next, children }: { next: string; children?
           </p>
         </div>
         {supportsCode && (
-          <form onSubmit={submitCode} className="grid gap-4">
-            <div className="grid gap-1.5">
+          <form onSubmit={submitCode} className="blanks">
+            <div className="field">
               <Label htmlFor="code">6-digit code</Label>
               <Input
                 ref={codeRef}
@@ -294,45 +294,39 @@ export default function SignInForm({ next, children }: { next: string; children?
                 onPaste={pasteCode}
                 aria-invalid={codeError ? true : undefined}
                 aria-describedby={codeError ? 'code-error' : undefined}
-                className="font-mono tracking-[0.2em] tabular-nums"
+                className="code-blank"
               />
             </div>
-            <div>
-              <Button type="submit" className="w-full" disabled={verifying}>
+            <div className="slip-foot">
+              <Button type="submit" disabled={verifying}>
                 {verifying ? 'Signing in…' : 'Sign in'}
               </Button>
-              <div aria-live="polite">
-                {codeError && (
-                  <Notice kind="error" live="off" id="code-error" className="mt-3">
-                    {codeError}
-                  </Notice>
-                )}
-              </div>
+            </div>
+            <div aria-live="polite">
+              {codeError && (
+                <Notice kind="error" live="off" id="code-error">
+                  {codeError}
+                </Notice>
+              )}
             </div>
           </form>
         )}
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
+        <div className="other-way">
+          <div className="ways">
+            <button
               type="button"
-              variant="outline"
-              className="whitespace-normal text-center"
+              className="text-link figures"
               disabled={resending || cooldown > 0}
               onClick={resend}
             >
               {resending ? 'Sending…' : cooldown > 0 ? `Send again in ${cooldown}s` : 'Send again'}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="whitespace-normal text-center"
-              onClick={useDifferentEmail}
-            >
+            </button>
+            <button type="button" className="text-link" onClick={useDifferentEmail}>
               Use a different email
-            </Button>
+            </button>
           </div>
           {resendError && (
-            <Notice kind="error" live="polite" className="mt-3">
+            <Notice kind="error" live="polite">
               {resendError}
             </Notice>
           )}
@@ -347,21 +341,19 @@ export default function SignInForm({ next, children }: { next: string; children?
   return (
     <>
       <h1>Sign in to PaperWeave</h1>
-      <p className="text-muted-foreground">
+      <p className="sheet-text">
         Write LaTeX papers on the page itself. Enter your email address to get a one-time sign-in
         link. Or use your password, if you have set one.
       </p>
       {children}
-      <form method="post" onSubmit={submitPassword} className="grid gap-4">
+      <form method="post" onSubmit={submitPassword} className="blanks">
         <EmailField ref={emailRef} defaultValue={email} onBlur={(e) => setEmail(e.target.value)} />
         <PasswordField autoComplete="current-password" problem={wrong ? 'sign-in-problem' : ''} />
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div className="slip-foot">
           <Button type="submit" disabled={busy}>
             {signingIn ? 'Signing in…' : 'Sign in'}
           </Button>
-          <a href={forgot} className="text-sm">
-            Forgot password?
-          </a>
+          <a href={forgot}>Forgot password?</a>
         </div>
         {wrong && (
           <Notice kind="error" id="sign-in-problem">
@@ -369,25 +361,18 @@ export default function SignInForm({ next, children }: { next: string; children?
           </Notice>
         )}
       </form>
-      <hr className="border-border" />
-      <div className="grid justify-items-start gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="whitespace-normal text-left"
-          disabled={busy}
-          onClick={sendLink}
-        >
+      <div className="other-way">
+        <button type="button" className="text-link" disabled={busy} onClick={sendLink}>
           {state === 'sending' ? 'Sending…' : 'Email me a sign-in link or code instead'}
-        </Button>
-        <p className="text-sm text-muted-foreground">
+        </button>
+        <p className="sheet-note">
           No password needed. If you have only ever signed in this way, &ldquo;Forgot
           password?&rdquo; sets a password for the same account.
         </p>
         {state === 'unsent' && <Notice kind="error">{UNSENT}</Notice>}
         {state === 'refused' && <Notice kind="error">{refused}</Notice>}
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p className="sheet-text">
         New to PaperWeave?{' '}
         <a href={`/sign-up${next === '/projects' ? '' : `?next=${encodeURIComponent(next)}`}`}>
           Create an account

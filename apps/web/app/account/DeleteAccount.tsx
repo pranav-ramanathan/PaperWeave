@@ -22,7 +22,7 @@ export default function DeleteAccount({ email }: { email: string }) {
     <OverlayRoot>
       <Dialog onOpenChange={() => setTyped('')}>
         <DialogTrigger asChild>
-          <Button variant="destructive" className="justify-self-start">
+          <Button variant="destructive" className="danger-rule justify-self-start">
             Delete account
           </Button>
         </DialogTrigger>
@@ -59,7 +59,8 @@ export default function DeleteAccount({ email }: { email: string }) {
                 name="action"
                 value="delete"
                 disabled={typed.trim().toLowerCase() !== email.toLowerCase()}
-                className="bg-destructive text-white hover:bg-destructive/90"
+                variant="destructive"
+                className="border-destructive"
               >
                 Delete account
               </Button>

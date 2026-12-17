@@ -62,21 +62,21 @@ export default function SignUpForm({ next }: { next: string }) {
   if (sent)
     return (
       <>
-        <div role="status" className="grid gap-2">
+        <div role="status" className="head">
           <h1 ref={heading} tabIndex={-1}>
             Check your email
           </h1>
-          <p className="text-muted-foreground">
+          <p className="sheet-text">
             We have written to <strong>{email}</strong>.
           </p>
         </div>
-        <p>
+        <p className="sheet-text">
           If the address may join, the email has a link that confirms it and signs you in. The link
           expires in an hour. If it has no invitation yet, it is now on the waitlist, and we email
           you when the invitation is ready. If it already has an account, the email says how to sign
           in.
         </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="sheet-note">
           Nothing after a few minutes? Look in your spam folder, or{' '}
           <a href="/sign-in">ask for a sign-in link</a> instead.
         </p>
@@ -85,15 +85,15 @@ export default function SignUpForm({ next }: { next: string }) {
 
   return (
     <>
-      <div className="grid gap-2">
+      <div className="head">
         <h1>Create your account</h1>
-        <p className="text-muted-foreground">
+        <p className="sheet-text">
           Write LaTeX papers on the page itself. Already sign in with an emailed link? Then you have
           an account: choose <a href="/reset-password">Forgot password?</a> to give it a password.
         </p>
       </div>
-      <form method="post" onSubmit={submit} className="grid gap-4">
-        <div className="grid gap-1.5">
+      <form method="post" onSubmit={submit} className="blanks">
+        <div className="field">
           <Label htmlFor="name">Name</Label>
           <Input
             id="name"
@@ -103,7 +103,7 @@ export default function SignUpForm({ next }: { next: string }) {
             autoComplete="name"
             aria-describedby="name-hint"
           />
-          <p id="name-hint" className="text-sm text-muted-foreground">
+          <p id="name-hint" className="sheet-note">
             Shown to co-authors beside your comments and edits.
           </p>
         </div>
@@ -116,7 +116,7 @@ export default function SignUpForm({ next }: { next: string }) {
           hint="At least 10 characters. A few unrelated words work well."
           problem={problem.password ? 'sign-up-problem' : ''}
         />
-        <div>
+        <div className="slip-foot">
           <Button type="submit" disabled={!ready || sending}>
             {sending ? 'Creating…' : 'Create account'}
           </Button>
@@ -127,7 +127,7 @@ export default function SignUpForm({ next }: { next: string }) {
           </Notice>
         )}
       </form>
-      <p className="text-sm text-muted-foreground">
+      <p className="sheet-text">
         Have an account?{' '}
         <a href={`/sign-in${next === '/projects' ? '' : `?next=${encodeURIComponent(next)}`}`}>
           Sign in

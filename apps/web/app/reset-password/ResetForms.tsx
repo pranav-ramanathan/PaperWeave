@@ -47,20 +47,20 @@ export function RequestReset({ email: given }: { email: string }) {
   if (sent)
     return (
       <>
-        <div role="status" className="grid gap-2">
+        <div role="status" className="head">
           <h1 ref={heading} tabIndex={-1}>
             Check your email
           </h1>
-          <p className="text-muted-foreground">
+          <p className="sheet-text">
             If <strong>{email}</strong> has an account, we have sent it a link to choose a new
             password.
           </p>
         </div>
-        <p>
+        <p className="sheet-text">
           The link works once and expires in an hour. Until you use it, your password stays as it
           is.
         </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="sheet-note">
           Nothing after a few minutes? Look in your spam folder, or{' '}
           <a href="/sign-in">ask for a sign-in link</a> instead.
         </p>
@@ -69,23 +69,23 @@ export function RequestReset({ email: given }: { email: string }) {
 
   return (
     <>
-      <div className="grid gap-2">
+      <div className="head">
         <h1>Reset your password</h1>
-        <p className="text-muted-foreground">
+        <p className="sheet-text">
           Enter your account&rsquo;s email address and we send a link to choose a new password. An
           account that has only used sign-in links gets its first password this way.
         </p>
       </div>
-      <form method="post" onSubmit={submit} className="grid gap-4">
+      <form method="post" onSubmit={submit} className="blanks">
         <EmailField defaultValue={given} />
-        <div>
+        <div className="slip-foot">
           <Button type="submit" disabled={!ready || sending}>
             {sending ? 'Sending…' : 'Email me a reset link'}
           </Button>
         </div>
         {problem && <Notice kind="error">{problem}</Notice>}
       </form>
-      <p className="text-sm text-muted-foreground">
+      <p className="sheet-text">
         Remembered it? <a href="/sign-in">Back to sign in</a>.
       </p>
     </>
@@ -126,13 +126,13 @@ export function ChoosePassword({ token, spent: wasSpent }: { token: string; spen
   if (spent)
     return (
       <>
-        <div className="grid gap-2">
+        <div className="head">
           <h1>This reset link has expired</h1>
-          <p role="alert" className="text-muted-foreground">
+          <p role="alert" className="warn">
             A reset link works once, for an hour. Your password has not been changed by this one.
           </p>
         </div>
-        <p>
+        <p className="sheet-text">
           <a href="/reset-password">Ask for a new reset link</a>, or{' '}
           <a href="/sign-in">go back to sign in</a>.
         </p>
@@ -141,13 +141,13 @@ export function ChoosePassword({ token, spent: wasSpent }: { token: string; spen
 
   return (
     <>
-      <div className="grid gap-2">
+      <div className="head">
         <h1>Choose a new password</h1>
-        <p className="text-muted-foreground">
+        <p className="sheet-text">
           Saving it signs you out everywhere else. You then sign in with the new password.
         </p>
       </div>
-      <form method="post" onSubmit={submit} className="grid gap-4">
+      <form method="post" onSubmit={submit} className="blanks">
         <PasswordField
           ref={password}
           label="New password"
@@ -158,7 +158,7 @@ export function ChoosePassword({ token, spent: wasSpent }: { token: string; spen
           hint="At least 10 characters. A few unrelated words work well."
           problem={problem.password ? 'reset-problem' : ''}
         />
-        <div>
+        <div className="slip-foot">
           <Button type="submit" disabled={!ready || saving}>
             {saving ? 'Saving…' : 'Save password'}
           </Button>

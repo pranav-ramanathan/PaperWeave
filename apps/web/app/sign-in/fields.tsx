@@ -54,12 +54,22 @@ export function useReady() {
   return ready;
 }
 
+/** The last line of a slip that signs someone in or up: what continuing agrees to. */
+export function Terms() {
+  return (
+    <p className="sheet-note terms">
+      By continuing you agree to the <a href="/terms">Terms</a> and the{' '}
+      <a href="/privacy">Privacy policy</a>.
+    </p>
+  );
+}
+
 export function EmailField({
   label = 'Email address',
   ...props
 }: ComponentProps<typeof Input> & { label?: string }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="field">
       <Label htmlFor="email">{label}</Label>
       <Input
         id="email"
@@ -87,10 +97,11 @@ export function PasswordField({
   const id = props.id ?? 'password';
   const described = [hint && `${id}-hint`, problem].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="grid gap-1.5">
+    <div className="field">
       <Label htmlFor={id}>{label}</Label>
-      {/* Side by side, never one over the other: at any text size neither covers the other. */}
-      <div className="flex items-stretch gap-1">
+      {/* Side by side, never one over the other: at any text size neither covers the other.
+          One rule runs under both: the button stands at the end of the blank. */}
+      <div className="blank-row">
         <Input
           id={id}
           name="password"
@@ -107,14 +118,14 @@ export function PasswordField({
           type="button"
           aria-controls={id}
           onClick={() => setShown(!shown)}
-          className="min-w-14 shrink-0 rounded-md px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          className="blank-quiet"
         >
           {shown ? 'Hide' : 'Show'}
           <span className="sr-only"> password</span>
         </button>
       </div>
       {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+        <p id={`${id}-hint`} className="sheet-note">
           {hint}
         </p>
       )}
