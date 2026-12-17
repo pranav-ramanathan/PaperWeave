@@ -102,7 +102,7 @@ export function askedForEachTime(
 
 /**
  * What a function may answer with in one piece is 4.5 MB (docs/deploy.md). A blob larger than
- * this is not read here: the browser is sent to the store for it, with an address good for five
+ * this is not read here: the browser is sent to the store for it, with an address good for up to five
  * minutes. Only for someone already found to be allowed it.
  */
 export const DIRECT_MAX = 4_000_000;
@@ -115,13 +115,18 @@ export async function sendBlob(request: Request, digest: string, headers: Record
   const size = await blobs().size(digest);
   if (size === null) throw new AppError('not_found', 'No such file.');
   if (size > DIRECT_MAX) {
+    const type = headers['content-type'];
     const to = await blobs().link(digest, {
-      type: headers['content-type'],
+      type,
       disposition: headers['content-disposition'] ?? 'inline',
     });
     return new Response(null, {
       status: 303,
-      headers: { Location: to, 'cache-control': 'no-store' },
+      headers: {
+        Location: to,
+        // Recheck access on every open. Only the PDF bytes at the store can be reused unasked.
+        'cache-control': type === 'application/pdf' ? 'private, no-cache' : 'no-store',
+      },
     });
   }
   const bytes = await blobs().get(digest);

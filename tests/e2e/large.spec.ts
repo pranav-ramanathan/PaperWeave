@@ -200,7 +200,9 @@ test('large uploads go to the store, and large downloads come from it or are str
     maxRedirects: 0,
   });
   expect(buildPdf.status()).toBe(303);
+  expect(buildPdf.headers()['cache-control']).toBe('private, no-cache');
   const shown = await fetch(buildPdf.headers().location);
+  expect(shown.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
   expect(shown.headers.get('content-disposition')).toMatch(/^inline;/);
   expect(Buffer.from(await shown.arrayBuffer()).equals(pdf)).toBe(true);
 

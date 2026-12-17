@@ -167,6 +167,7 @@ export function blobStore(env: Record<string, string | undefined> = process.env)
     seconds: number,
     query: Record<string, string> = {},
     headers: Record<string, string> = {},
+    datetime?: string,
   ) => {
     const u = new URL(address);
     u.searchParams.set('X-Amz-Expires', String(seconds));
@@ -175,7 +176,7 @@ export function blobStore(env: Record<string, string | undefined> = process.env)
     const request = await s3.sign(u.href, {
       method,
       headers,
-      aws: { signQuery: true, allHeaders: true },
+      aws: { signQuery: true, allHeaders: true, datetime },
     });
     return request.url;
   };
@@ -206,11 +207,19 @@ export function blobStore(env: Record<string, string | undefined> = process.env)
       return bytes;
     },
     size: (digest) => head(url(digest)),
-    async link(digest, { type, disposition, seconds = 300 }) {
-      return signed(`${publicBucket}/${path(digest)}`, 'GET', seconds, {
+    async link(digest, { type, disposition, seconds }) {
+      const query: Record<string, string> = {
         'response-content-type': type,
         'response-content-disposition': disposition,
-      });
+      };
+      let datetime: string | undefined;
+      if (type === 'application/pdf' && seconds === undefined) {
+        // Share a cache key for two minutes, leaving at least three of the five to fetch it.
+        const start = new Date(Math.floor(Date.now() / 120_000) * 120_000);
+        datetime = start.toISOString().replace(/[:-]|\.\d{3}/g, '');
+        query['response-cache-control'] = 'private, max-age=31536000, immutable';
+      }
+      return signed(`${publicBucket}/${path(digest)}`, 'GET', seconds ?? 300, query, {}, datetime);
     },
     async uploadUrl(userId, size) {
       await bucketReady();
