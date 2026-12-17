@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }),
+        cache: 'no-store',
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
       });

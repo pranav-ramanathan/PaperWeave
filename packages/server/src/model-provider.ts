@@ -29,7 +29,7 @@ export async function resolveProvider(
       apiKey: key.apiKey,
       baseURL: 'https://api.anthropic.com',
       logLevel: 'off',
-      fetchOptions: { redirect: 'error' },
+      fetchOptions: { cache: 'no-store', redirect: 'error' },
     });
     return { source: 'your-anthropic', client, credentialId: key.id };
   }
@@ -112,6 +112,7 @@ async function generate<S extends z.ZodObject>(
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${target.apiKey}`, 'Content-Type': 'application/json' },
+      cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(120_000),
       body: JSON.stringify({

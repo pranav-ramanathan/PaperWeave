@@ -35,10 +35,12 @@ export async function saveKey(db: Db, userId: string, provider: ModelProvider, a
       headers: anthropic
         ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
         : { Authorization: `Bearer ${apiKey}` },
+      cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     },
   ).catch(() => null);
+  await response?.body?.cancel().catch(() => {});
   if (response?.status === 401 || response?.status === 403)
     throw new AppError('invalid_input', 'The provider rejected this API key.');
   if (!response?.ok) throw new AppError('unavailable', 'Could not verify the API key. Try again.');
