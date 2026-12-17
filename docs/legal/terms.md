@@ -33,13 +33,13 @@ If your content was removed and you believe that was a mistake, reply to our not
 
 ## Beta, provided as is
 
-PaperWeave is a beta. It is provided as is, may change, and may sometimes be unavailable or lose data. Keep your own copies: you can download any paper as a ZIP at any time.
+PaperWeave is a beta. It is provided as is, may change, and may sometimes be unavailable or lose data. Keep your own copies. Owners and editors can download the source files of their papers as a ZIP.
 
 To the extent the law allows, we are not liable for indirect or consequential loss, or for loss of data or profits. Nothing in these terms limits or excludes liability for death or personal injury caused by negligence, for fraud, or for anything else the law does not allow us to limit.
 
 ## Ending
 
-You can stop using PaperWeave and delete your account at /account at any time. We may suspend or end your account if you break these terms, or close the beta. Where we can, we will give you notice so you can download your papers.
+You can stop using PaperWeave at any time. To request account deletion, email privacy@paperweave.tech. We may suspend or end your account if you break these terms, or close the beta. Where we can, we will give you notice so you can download your papers.
 
 ## Changes
 
