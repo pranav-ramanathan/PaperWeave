@@ -8,6 +8,7 @@ export * from './data.ts';
 export * from './db.ts';
 export { withScope } from './scope.ts';
 export * from './auth.ts';
+export { sendEmail } from './email.ts';
 export * from './authz.ts';
 export * from './metrics.ts';
 export * from './projects.ts';

@@ -110,7 +110,7 @@ test(
   },
 );
 
-test('with sign-up closed, an invited address can sign in and a stranger is sent nothing', async ({
+test('with sign-up closed, an invitee signs in and a stranger gets only a waitlist notice', async ({
   browser,
 }) => {
   // The test servers close sign-up to everyone but @example.org (SIGNUP_ALLOW in
@@ -121,7 +121,7 @@ test('with sign-up closed, an invited address can sign in and a stranger is sent
   guest.email = `gate-guest-${run}@invited.example.net`;
   stranger.email = `gate-stranger-${run}@invited.example.net`;
 
-  // A stranger is answered as anyone is, and no email is sent.
+  // A stranger sees the same sign-in confirmation as an invitee.
   await stranger.page.goto('/sign-in');
   await stranger.page.getByLabel('Email address').fill(stranger.email);
   const [answer] = await Promise.all([
@@ -150,11 +150,15 @@ test('with sign-up closed, an invited address can sign in and a stranger is sent
   await joinPaper(guest.page);
   await expect(guest.page.getByText('You are an editor')).toBeVisible();
 
-  // Every email asked for has been sent by now; none went to the stranger.
-  const none = await (
+  // The stranger gets exactly one notice, with no sign-in credentials.
+  const notices = await (
     await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${stranger.email}`)}`)
   ).json();
-  expect(none.messages ?? []).toEqual([]);
+  expect(notices.messages).toHaveLength(1);
+  const notice = await (await fetch(`${MAIL}/api/v1/message/${notices.messages[0].ID}`)).json();
+  expect(notice.Text.trim()).toBe(
+    "You're on the PaperWeave waitlist; we'll email you when your invitation is ready.",
+  );
 });
 
 test('a button pressed twice does its work once', { tag: '@a11y' }, async ({ browser }) => {
