@@ -7,6 +7,8 @@ test-results/
 playwright-report/
 .env*
 !.env.example
+# GitHub sync's client secret (infra/prod/github.env.example).
+github.env
 *.log
 .DS_Store
 next-env.d.ts
