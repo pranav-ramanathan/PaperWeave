@@ -195,6 +195,8 @@ services:
     networks: [internal, edge]
     working_dir: /opt/paperweave/apps/gitsync
     command: node src/main.ts
+    # Time to finish the job under way and end its token at GitHub before Docker kills it.
+    stop_grace_period: 2m
     env_file:
       - path: github.env
         required: false
