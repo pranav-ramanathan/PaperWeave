@@ -249,6 +249,67 @@ test('a comment and a proposed change are started, sent and decided without losi
   expect((await focused(page)).region).toBe('Proposed changes');
 });
 
+test('a comment that another read finds first is drawn when its own send is done, with the keyboard on the button', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page, email } = await person(browser, 'keys-two-reads');
+  const zip = join(mkdtempSync(join(tmpdir(), 'paperweave-e2e-')), `Keys two reads ${run}.zip`);
+  writeFileSync(zip, await writeZip([{ path: 'main.tex', bytes: Buffer.from(MAIN) }]));
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await importZip(page, zip);
+  await page.getByRole('link', { name: 'main.tex' }).first().click();
+  await expect(page.locator('.editor .visual .ProseMirror')).toContainText('Latency');
+  await openReview(page);
+  await selectLine(page, 1, 'Latency');
+  await tabTo(page, 'Comment on the selected text');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Read twice.');
+  await tabTo(page, 'Start thread');
+
+  // A send reads the threads again once the server has taken the comment. Here that read is
+  // held back until another one has been answered with the new thread in it: the build pane's
+  // poll saw the comments change. On a slow server this happens by itself, and the thread was
+  // then drawn under the form, which still had the keyboard.
+  let sent = false;
+  let own = false;
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route(/\/threads(\?|$)/, async (route) => {
+    if (route.request().method() === 'POST') sent = true;
+    else if (sent && !own) {
+      own = true;
+      await held;
+    }
+    await route.continue();
+  });
+  const drawn = await keyboardWhenDrawn(page, 'Read twice.');
+  const other = page.waitForResponse(
+    async (res) =>
+      res.request().method() === 'GET' &&
+      /\/threads\?file=/.test(res.url()) &&
+      (await res.text()).includes('Read twice.'),
+    { timeout: 60_000 },
+  );
+  await page.keyboard.press('Enter');
+  await other;
+  // The page has the other read's answer, and has had two frames to draw it in.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect(page.getByRole('article', { name: /^Thread on/ })).toHaveCount(0);
+  expect(await focused(page)).toMatchObject({ name: 'Start thread', region: 'Comments' });
+
+  letGo();
+  await expect(page.getByRole('article', { name: /^Thread on/ })).toContainText('Read twice.');
+  expect(await drawn()).toMatchObject({ name: 'Comment on the selected text', region: 'Comments' });
+  expect(await focused(page)).toMatchObject({
+    name: 'Comment on the selected text',
+    region: 'Comments',
+  });
+});
+
 test('a reviewer selects words in the visual view with keys alone, comments on them and proposes a change; nothing they type changes the paper', async ({
   browser,
 }) => {
