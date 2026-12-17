@@ -8,6 +8,9 @@ A collaborative writing workspace for small research teams: a visual editor over
 source, a source editor, and the compiled PDF, side by side, with review and an optional
 assistant in a drawer beside them.
 
+It runs at [paperweave.tech](https://paperweave.tech), by invitation: anyone else who asks to
+sign in joins a waitlist.
+
 [![CI](https://github.com/pranav-ramanathan/PaperWeave/actions/workflows/ci.yml/badge.svg)](https://github.com/pranav-ramanathan/PaperWeave/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2022.18-5fa04e?logo=nodedotjs&logoColor=white)
 ![pnpm](https://img.shields.io/badge/pnpm-10-f69220?logo=pnpm&logoColor=white)
@@ -54,7 +57,8 @@ a separate thread of emails.
   typed on directly) and the source of the same file. The PDF has its own toolbar: Recompile with
   options, a badge for the build's diagnostics, Logs, download, and zoom. It says when the PDF on
   screen is older than your latest edits, and you can jump from a place in the PDF to its line in
-  the text.
+  the text. A large PDF is downloaded once and reused, so the PDF view and Pages do not each
+  fetch it.
 - **In the source view:** completion for `\cite{`, `\ref{` and `\begin{` (which adds the
   matching `\end`), error markers from the build, and <kbd>Mod</kbd>+<kbd>S</kbd> to compile.
 - **In Pages:** find and replace, `$…$` for inline maths, and a list of commands when you type
@@ -65,7 +69,10 @@ a separate thread of emails.
   line saying when your edits are saved. **Share** invites people by email and sets their role.
 - **Resizable panes.** From 60rem wide, drag (or use the arrow keys on) the handle between the
   text and the PDF. The sizes are kept in your browser.
-- **Light and dark**, with self-hosted Literata and Atkinson Hyperlegible fonts.
+- **Printed matter, light and dark.** Every screen outside Pages is laid out as a printed sheet:
+  titles and reading text in Latin Modern, buttons and menus in Atkinson Hyperlegible Next, both
+  self-hosted. The direction is written down in
+  [`.claude/design/DESIGN.md`](.claude/design/DESIGN.md).
 
 ### Review
 
@@ -88,8 +95,13 @@ A chat in the drawer that knows the manuscript, for proofreading, tightening pro
 claims and citations, fixing a compile error, or drafting an equation or table. It is **off for
 every paper** until the paper's owner turns it on in Settings, and until then no text, outline
 or bibliography is sent to any model. Every edit it suggests arrives as a **proposed change**,
-flagged when it changes a claim, and waits for a person to accept it. A deployment must also
-name a provider (see [Quick start](#optional-settings)).
+flagged when it changes a claim, and waits for a person to accept it.
+
+Replies and model reviews run on a model account. A person can connect their own in the paper's
+Settings: an Anthropic key, or an OpenRouter account. Their Anthropic key is tried first, then
+OpenRouter, and requests through OpenRouter refuse providers that collect data. A deployment can
+also name a provider of its own, used when the person asking has no working key (see
+[Optional settings](#optional-settings)). Either way the paper's owner has to allow it first.
 
 ### Build and submit
 
@@ -105,14 +117,31 @@ name a provider (see [Quick start](#optional-settings)).
 - **Check before submitting.** Missing files, undefined labels, unresolved citations, compiler
   warnings and stale charts, in one place.
 - **Import and export.** Start from a template (article, IEEE conference paper, AMS article) or
-  import a ZIP, `.tar.gz`, `.tgz` or `.tar` of a LaTeX project. The **Menu** downloads the source
-  as a ZIP (with or without the review data) and the PDF, and opens the check before submitting.
+  import a ZIP, `.tar.gz`, `.tgz` or `.tar` of a LaTeX project, from the import window or by
+  dropping it on the papers list. The **Menu** downloads the source as a ZIP (with or without the
+  review data) and the PDF, and opens the check before submitting.
 
 ### Versions
 
 A **version** is a linked copy of a paper begun at one of its revisions, up to 10 for each paper.
 Owners and editors can start one, work on it with the same review tools, and merge it back.
 They are on by default; set `VERSIONS=0` to turn them off for everyone.
+
+**GitHub sync is coming.** A paper will be linked to a branch of a GitHub repository, with Push
+and Pull done with each person's own GitHub rights; a pull lands in a version. Parts of it are
+merged, but it is switched off (`GITHUB_SYNC=0`, the default) and not ready to use.
+
+### Accounts
+
+- **Sign in** with a link or a six-digit code, both in one email, or with an email address and a
+  password. Signing up with a password sends a confirmation link that asks for the password
+  again; a forgotten password is reset by email.
+- **By invitation.** In production only the addresses a deployment lists (`SIGNUP_ALLOW`), people
+  they invite, and people who already have an account can sign in. Anyone else gets the same
+  answer and joins the waitlist.
+- **Your account** (`/account`): change your display name, sign out of all devices, or delete the
+  account.
+- **Help, privacy and terms** are at `/help`, `/privacy` and `/terms`.
 
 <details>
 <summary><strong>What happens to each kind of paper on import</strong></summary>
@@ -140,7 +169,7 @@ from the papers themselves, so it cannot drift.
   </tr>
 </table>
 
-<sub>Screenshots are of a test paper with no real manuscript content. Parts that change from run to run (addresses, times) are blanked.</sub>
+<sub>Screenshots are of a test paper with no real manuscript content. Parts that change from run to run (addresses, times) are blanked. They were taken before the printed-matter redesign, so the papers list and the editor's frame look different now.</sub>
 
 ## Quick start
 
@@ -171,9 +200,12 @@ pnpm dev
 ```
 
 > [!NOTE]
-> Sign-in links are emailed. Locally they arrive at http://localhost:8025.
+> Sign-in links and codes are emailed, and so is the link that confirms a new password account.
+> Locally they arrive at http://localhost:8025. In development anyone may sign in; a deployment
+> lets in only the addresses in `SIGNUP_ALLOW`.
 
-Signed in, the papers dashboard is the home page. Opening a paper goes straight to its editor.
+Signed out, the home page is the public welcome page. Signed in, it is the papers list. Opening a
+paper goes straight to its editor.
 
 ### Live editing and the PDF
 
@@ -228,15 +260,19 @@ it starts.
 
 ### Optional settings
 
-Two things are off until you decide otherwise. Every setting is listed in
+These are off until you decide otherwise. Every setting is listed in
 [`docs/settings.md`](docs/settings.md).
 
 - **Edit in the PDF.** Set `PAPERWEAVE_PDF_EDIT=1` for the web app and the build worker, and
   `NEXT_PUBLIC_PDF_EDIT=1` when the web app is built. All three places are needed; the worker makes
   an extra build with position markers after each successful pdfLaTeX build.
-- **The Assistant and model reviews.** `MODEL_PROVIDER` (with its key) only makes them possible.
-  Leave it unset until the owner has decided what the provider may keep; even then each paper's
-  owner has to turn it on for that paper.
+- **The Assistant and model reviews.** `MODEL_PROVIDER=anthropic` (with `ANTHROPIC_API_KEY`) gives
+  the deployment a key of its own. Leave it unset until the owner has decided what the provider
+  may keep. `MODEL_KEYS_KEK` lets people save their own Anthropic key or OpenRouter account; it
+  encrypts them. With either, each paper's owner still has to turn it on for that paper.
+- **Checking new passwords against leaked ones.** `PASSWORD_LEAK_CHECK=on`. Unset, there is no
+  check and no call to another service.
+- **GitHub sync.** Not ready: leave `GITHUB_SYNC` unset.
 
 > [!WARNING]
 > The editor workbench from Phase B is at `/spike` when the server is started with `SPIKE=1`. It
@@ -268,6 +304,11 @@ flowchart LR
   workers --> pg
   workers --> s3
   workers --> tex
+  gitsync["apps/gitsync<br/>GitHub sync, off by default"]
+  github["GitHub"]
+  gitsync -.-> pg
+  gitsync -.-> s3
+  gitsync -.-> github
 ```
 
 | Part              | What it is                                                                                                                           |
@@ -275,14 +316,23 @@ flowchart LR
 | `apps/web`        | The web app: Next.js and React, Tailwind CSS v4 and Radix, CodeMirror for source, Tiptap for the visual view, PDF.js for the preview |
 | `apps/sync`       | The sync server. Holds the open files (Yjs) and keeps a lock in the database, so there must be exactly one                           |
 | `apps/workers`    | Build, chart and import workers. They start a Docker container for every build and chart                                             |
+| `apps/gitsync`    | GitHub sync's own process, the only one that holds the GitHub App's secret. Not ready; it runs only when `GITHUB_SYNC=1`             |
 | `packages/server` | Shared server code: access rules, revisions, versions and merging, review, claim flags, migrations                                   |
+| `packages/layout` | Line breaking and hyphenation for Pages                                                                                              |
 | `packages/latex`  | LaTeX parsing that keeps every byte of the source                                                                                    |
 | `packages/bridge` | The link between the visual document and the source                                                                                  |
 | `infra/`          | Local services (`compose.yaml`), the TeX image, backup and restore scripts, systemd units, the one-server deploy (`prod/`)           |
 
-Where it runs in production is the owner's choice. Everything can run on one Linux server with
-Docker Compose and Caddy ([`docs/deploy-server.md`](docs/deploy-server.md), files in
-`infra/prod/`). The web app can also run on Vercel with the rest on one machine you own
+[paperweave.tech](https://paperweave.tech) runs on one Oracle Cloud server with Docker Compose and
+Caddy ([`docs/deploy-server.md`](docs/deploy-server.md), files in `infra/prod/`). The database and
+the file store are backed up every night, encrypted, to Backblaze B2, and a restore from there has
+been practised ([`docs/restore-drill.md`](docs/restore-drill.md)). A failed backup or a disk over
+75% full emails the owner, and a [scheduled workflow](.github/workflows/uptime.yml) checks every
+ten minutes that the site answers and that its certificates are not about to expire. The web app
+sends security headers (a content security policy among them), and Caddy adds HSTS and serves
+`/.well-known/security.txt`.
+
+Where another deployment runs is its owner's choice. The web app can also run on Vercel with the rest on one machine you own
 ([`docs/deploy.md`](docs/deploy.md)), or the sync server, Postgres and the store can run on
 Railway ([`docs/deploy-railway.md`](docs/deploy-railway.md)). Every setting each
 service reads is in [`docs/settings.md`](docs/settings.md).
@@ -324,8 +374,8 @@ pnpm test:sandbox
 pnpm e2e
 ```
 
-[CI](.github/workflows/ci.yml) runs lint, typecheck and the unit tests, the sandbox tests, and the
-browser tests in three shards, plus a dark-mode run.
+[CI](.github/workflows/ci.yml) runs lint, typecheck and the unit tests, the sandbox tests, the
+browser tests in nine shards, the Pages browser tests in ten, and a dark-mode run.
 
 The tests that watch for a slowdown (`*.bench.test.ts`, `*.perf.test.ts`, `bench.sandbox`), the
 prelude check that builds every fixture twice (`prelude.sandbox`) and the grammar benchmark are left
@@ -387,23 +437,26 @@ to pass on slots B and C.
 
 ## Documentation
 
-| Read                                                                                   | For                                                                                                                                                     |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`docs/spec.md`](docs/spec.md)                                                         | The specification                                                                                                                                       |
-| [`docs/plan.md`](docs/plan.md)                                                         | The plan                                                                                                                                                |
-| [`docs/status.md`](docs/status.md)                                                     | Where things stand and what is next                                                                                                                     |
-| [`docs/pdf-edit-mvp.md`](docs/pdf-edit-mvp.md)                                         | Edit in the PDF: what ships, how to turn it on, its limits                                                                                              |
-| [`docs/pdf-edit-spike3.md`](docs/pdf-edit-spike3.md)                                   | Why its marker map is trusted; the earlier spikes are [`pdf-edit-spike.md`](docs/pdf-edit-spike.md) and [`pdf-edit-spike2.md`](docs/pdf-edit-spike2.md) |
-| [`docs/settings.md`](docs/settings.md)                                                 | What each service reads from its environment                                                                                                            |
-| [`docs/import-matrix.md`](docs/import-matrix.md)                                       | What happens to each kind of paper on import                                                                                                            |
-| [`docs/grammar-benchmark.md`](docs/grammar-benchmark.md)                               | How the spelling and grammar checker does on labelled sentences                                                                                         |
-| [`docs/accessibility.md`](docs/accessibility.md)                                       | Accessibility, and what has not been checked                                                                                                            |
-| [`docs/restore-drill.md`](docs/restore-drill.md)                                       | Backing up and restoring, and what a drill showed                                                                                                       |
-| [`docs/benchmarks.md`](docs/benchmarks.md)                                             | How long things take                                                                                                                                    |
-| [`docs/security-review.md`](docs/security-review.md)                                   | Security: what was reviewed, fixed and left open                                                                                                        |
-| [`docs/tectonic-comparison.md`](docs/tectonic-comparison.md)                           | Tectonic compared with the TeX Live toolchain                                                                                                           |
-| [`docs/deploy.md`](docs/deploy.md), [`docs/deploy-railway.md`](docs/deploy-railway.md) | Deploying on Vercel, or on Railway                                                                                                                      |
-| [`docs/upstream.md`](docs/upstream.md)                                                 | Faults in the sync library that are worked around here                                                                                                  |
+| Read                                                                                           | For                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/spec.md`](docs/spec.md)                                                                 | The specification                                                                                                                                       |
+| [`docs/plan.md`](docs/plan.md)                                                                 | The plan                                                                                                                                                |
+| [`docs/status.md`](docs/status.md)                                                             | Where things stand and what is next                                                                                                                     |
+| [`docs/pdf-edit-mvp.md`](docs/pdf-edit-mvp.md)                                                 | Edit in the PDF: what ships, how to turn it on, its limits                                                                                              |
+| [`docs/pdf-edit-spike3.md`](docs/pdf-edit-spike3.md)                                           | Why its marker map is trusted; the earlier spikes are [`pdf-edit-spike.md`](docs/pdf-edit-spike.md) and [`pdf-edit-spike2.md`](docs/pdf-edit-spike2.md) |
+| [`docs/settings.md`](docs/settings.md)                                                         | What each service reads from its environment                                                                                                            |
+| [`docs/import-matrix.md`](docs/import-matrix.md)                                               | What happens to each kind of paper on import                                                                                                            |
+| [`docs/grammar-benchmark.md`](docs/grammar-benchmark.md)                                       | How the spelling and grammar checker does on labelled sentences                                                                                         |
+| [`docs/accessibility.md`](docs/accessibility.md)                                               | Accessibility, and what has not been checked                                                                                                            |
+| [`docs/restore-drill.md`](docs/restore-drill.md)                                               | Backing up and restoring, and what a drill showed                                                                                                       |
+| [`docs/benchmarks.md`](docs/benchmarks.md)                                                     | How long things take                                                                                                                                    |
+| [`docs/security-review.md`](docs/security-review.md)                                           | Security: what was reviewed, fixed and left open                                                                                                        |
+| [`docs/tectonic-comparison.md`](docs/tectonic-comparison.md)                                   | Tectonic compared with the TeX Live toolchain                                                                                                           |
+| [`docs/deploy-server.md`](docs/deploy-server.md)                                               | Deploying on one server: the machine, DNS, mail, backups, alerts, updates                                                                               |
+| [`docs/deploy.md`](docs/deploy.md), [`docs/deploy-railway.md`](docs/deploy-railway.md)         | Deploying on Vercel, or on Railway                                                                                                                      |
+| [`docs/legal/privacy.md`](docs/legal/privacy.md), [`docs/legal/terms.md`](docs/legal/terms.md) | The privacy policy and the terms of use, as drafts                                                                                                      |
+| [`.claude/design/DESIGN.md`](.claude/design/DESIGN.md)                                         | The design direction: every screen as printed matter                                                                                                    |
+| [`docs/upstream.md`](docs/upstream.md)                                                         | Faults in the sync library that are worked around here                                                                                                  |
 
 > [!IMPORTANT]
 > Accessibility has been checked with an automated audit and by keyboard. Nobody has yet listened
