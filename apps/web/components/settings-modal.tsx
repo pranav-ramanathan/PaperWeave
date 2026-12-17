@@ -4,6 +4,7 @@ import { Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import Link from '../app/Go';
+import { SettingsModels } from './settings-models';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -297,6 +298,8 @@ export function SettingsModal({
               </p>
             )}
           </div>
+
+          <SettingsModels />
 
           {errorNotice && (
             <p
