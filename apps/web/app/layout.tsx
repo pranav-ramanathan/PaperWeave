@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
@@ -52,9 +53,28 @@ const WENT_FIRST = `addEventListener('popstate',function(e){var f=window[${JSON.
  */
 const PRESSED_FIRST = `(function(){function p(e){if(e.isTrusted)window[${JSON.stringify(PRESSED)}]=true}addEventListener('pointerdown',p,true);addEventListener('keydown',p,true)})()`;
 
+const SITE_TITLE = 'PaperWeave — Edit your LaTeX paper on the page itself.';
+const SITE_DESCRIPTION =
+  'PaperWeave shows your paper as the PDF it will become, and lets you write, review and share it right there. Your LaTeX stays clean.';
+
 // Every page names itself, and the name is followed by the service's: "Papers — PaperWeave". The
 // title is the first thing a screen reader says of a page that has just opened.
-export const metadata = { title: { default: 'PaperWeave', template: '%s — PaperWeave' } };
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.BETTER_AUTH_URL || 'https://paperweave.tech'),
+  title: { default: SITE_TITLE, template: '%s — PaperWeave' },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    siteName: 'PaperWeave',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
 
 export default async function Layout({ children }: { children: ReactNode }) {
   // Every page is made for its request: its scripts carry that request's number (see proxy.ts),
