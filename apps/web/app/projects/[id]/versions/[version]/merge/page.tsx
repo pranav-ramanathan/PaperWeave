@@ -14,7 +14,6 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppBar } from '../../../../../../components/app-bar';
 import { KitProvider } from '../../../../../../components/kit';
-import { Notice } from '../../../../../../components/notice';
 import { buttonVariants } from '../../../../../../components/ui/button';
 import { OverlayRoot } from '../../../../../../components/ui/overlay-root';
 import { blobs, db, forTitle, paperOf, requireUser } from '../../../../../../lib/server';
@@ -283,6 +282,7 @@ async function Merge({
               defaultValue={c.ours ?? ''}
               rows={4}
               spellCheck={false}
+              className="blank"
             />
           </div>
         </>
@@ -309,6 +309,7 @@ async function Merge({
                 defaultValue=""
                 rows={4}
                 spellCheck={false}
+                className="blank"
               />
             </div>
           )}
@@ -355,11 +356,11 @@ async function Merge({
             {theirsName}.
           </p>
           {loses(f, c) && (
-            <Notice kind="warning" live="off" className="merge-lose">
+            <p className="merge-notice merge-lose">
               This file was renamed differently on both sides and edited on both. The merge keeps
               one name and one side’s edits. The edits of the other side are not carried: they stay
               in revision {plan!.target.number}, the paper as it is before the merge, which is kept.
-            </Notice>
+            </p>
           )}
         </>
       );
@@ -422,143 +423,157 @@ async function Merge({
     <main data-ui="next" className="page merge">
       <KitProvider>
         <OverlayRoot>
-          <AppBar
-            home="/projects"
-            crumbs={[
-              { id: 'paper', label: project.name, href: `/projects/${id}` },
-              { id: 'merge', label: title, heading: true },
-            ]}
-          >
-            <Link
-              prefetch={false}
-              href={`/projects/${id}/history#versions`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          <div className="desk">
+            <AppBar
+              home="/projects"
+              className="desk-bar"
+              crumbs={[{ id: 'paper', label: project.name, href: `/projects/${id}` }]}
             >
-              All versions
-            </Link>
-          </AppBar>
-          <div className="merge-body">
-            {said.length > 0 && <div className="merge-said">{said}</div>}
-            {!writer ? (
-              <Notice kind="info" live="off">
-                Only the owner and the editors of a paper can merge its versions. You can read both
-                the paper and the version, and compare them on the{' '}
-                <Link prefetch={false} href={`/projects/${version}/history`}>
-                  history page
-                </Link>
-                .
-              </Notice>
-            ) : !plan ? (
-              <Notice kind="error" live="off">
-                {refused || 'This merge cannot be made.'}
-              </Notice>
-            ) : (
-              <form action={mergeAction.bind(null, id, version, up)} className="merge-form">
-                <input type="hidden" name="target" value={plan.target.revision} />
-                <input type="hidden" name="source" value={plan.source.revision} />
-                <input type="hidden" name="base" value={plan.base.revision} />
-                <section aria-labelledby="merge-summary">
-                  <h2 id="merge-summary">What the merge does</h2>
-                  <p>
-                    {up
-                      ? `The version “${found.name}” takes in what main changed since it was started or last merged.`
-                      : `Main takes in what the version “${found.name}” changed since it was started or last merged.`}{' '}
-                    This is {theirsName} as revision {plan.source.number} into {oursName} as
-                    revision {plan.target.number}, which both began from revision {plan.base.number}
-                    .{' '}
-                    <Link prefetch={false} href={other.href}>
-                      {other.label}
-                    </Link>
-                    .
-                  </p>
-                  <p>
-                    {nothing
-                      ? 'There is nothing to merge: nothing changed on the other side that this one does not have.'
-                      : `${plural(plan.counts.merged + plan.counts.taken + plan.counts.added + plan.counts.removed, 'file')} merge by themselves, and ${needs === 0 && settingConflicts.length === 0 ? 'none needs you' : `${plural(total, 'decision')} to make`}.`}
-                  </p>
-                  {lostEdits.length > 0 && (
-                    <Notice kind="warning" live="off">
-                      {lostEdits.join(', ')} {lostEdits.length === 1 ? 'was' : 'were'} renamed
-                      differently on both sides and edited on both. Only one side’s edits can be
-                      carried; the other side’s stay in revision {plan.target.number}, the paper as
-                      it is before the merge.
-                    </Notice>
-                  )}
-                </section>
-
-                {listed.length > 0 && (
-                  <section aria-labelledby="merge-files">
-                    <h2 id="merge-files">Files</h2>
-                    <ul className="merge-files">
-                      {listed.map((f) => (
-                        <li key={f.key}>
-                          <span className="merge-path">{f.path}</span>
-                          <span>{fileLine(f, oursName, theirsName)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    {plan.counts.unchanged > 0 && (
-                      <p className="merge-note">
-                        {plural(plan.counts.unchanged, 'file')} the same on both sides.
+              <Link
+                prefetch={false}
+                href={`/projects/${id}/history#versions`}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                All versions
+              </Link>
+            </AppBar>
+            <div className="sheet merge-body">
+              <header className="merge-head">
+                <h1 className="sheet-title">{title}</h1>
+                <p className="sheet-of">{project.name}</p>
+              </header>
+              {said.length > 0 && <div className="merge-said">{said}</div>}
+              {!writer ? (
+                <p className="sheet-text">
+                  Only the owner and the editors of a paper can merge its versions. You can read
+                  both the paper and the version, and compare them on the{' '}
+                  <Link
+                    prefetch={false}
+                    href={`/projects/${version}/history`}
+                    className="sheet-link"
+                  >
+                    history page
+                  </Link>
+                  .
+                </p>
+              ) : !plan ? (
+                <p className="merge-notice">{refused || 'This merge cannot be made.'}</p>
+              ) : (
+                <form action={mergeAction.bind(null, id, version, up)} className="merge-form">
+                  <input type="hidden" name="target" value={plan.target.revision} />
+                  <input type="hidden" name="source" value={plan.source.revision} />
+                  <input type="hidden" name="base" value={plan.base.revision} />
+                  <section aria-labelledby="merge-summary">
+                    <h2 id="merge-summary" className="sheet-section">
+                      What the merge does
+                    </h2>
+                    <p className="sheet-text">
+                      {up
+                        ? `The version “${found.name}” takes in what main changed since it was started or last merged.`
+                        : `Main takes in what the version “${found.name}” changed since it was started or last merged.`}{' '}
+                      This is {theirsName} as revision {plan.source.number} into {oursName} as
+                      revision {plan.target.number}, which both began from revision{' '}
+                      {plan.base.number}.{' '}
+                      <Link prefetch={false} href={other.href} className="sheet-link">
+                        {other.label}
+                      </Link>
+                      .
+                    </p>
+                    <p className="sheet-text">
+                      {nothing
+                        ? 'There is nothing to merge: nothing changed on the other side that this one does not have.'
+                        : `${plural(plan.counts.merged + plan.counts.taken + plan.counts.added + plan.counts.removed, 'file')} merge by themselves, and ${needs === 0 && settingConflicts.length === 0 ? 'none needs you' : `${plural(total, 'decision')} to make`}.`}
+                    </p>
+                    {lostEdits.length > 0 && (
+                      <p className="merge-notice">
+                        {lostEdits.join(', ')} {lostEdits.length === 1 ? 'was' : 'were'} renamed
+                        differently on both sides and edited on both. Only one side’s edits can be
+                        carried; the other side’s stay in revision {plan.target.number}, the paper
+                        as it is before the merge.
                       </p>
                     )}
                   </section>
-                )}
-                {settings.some((s) => s.status === 'taken') && (
-                  <p className="merge-note">
-                    {settings
-                      .filter((s) => s.status === 'taken')
-                      .map(
-                        (s) =>
-                          `The ${s.key === 'root' ? 'root file' : 'compiler'} is taken from ${theirsName}.`,
-                      )
-                      .join(' ')}
-                  </p>
-                )}
 
-                {total > 0 && (
-                  <section aria-labelledby="merge-conflicts">
-                    <h2 id="merge-conflicts">Conflicts: {plural(total, 'decision')} to make</h2>
-                    <p>
-                      Choose one for each. Each is a group of buttons: move between them with the
-                      arrow keys.
+                  {listed.length > 0 && (
+                    <section aria-labelledby="merge-files">
+                      <h2 id="merge-files" className="sheet-section">
+                        Files
+                      </h2>
+                      <ul className="merge-files">
+                        {listed.map((f) => (
+                          <li key={f.key}>
+                            <span className="merge-path">{f.path}</span>
+                            <span>{fileLine(f, oursName, theirsName)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {plan.counts.unchanged > 0 && (
+                        <p className="merge-note">
+                          {plural(plan.counts.unchanged, 'file')} the same on both sides.
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  {settings.some((s) => s.status === 'taken') && (
+                    <p className="merge-note">
+                      {settings
+                        .filter((s) => s.status === 'taken')
+                        .map(
+                          (s) =>
+                            `The ${s.key === 'root' ? 'root file' : 'compiler'} is taken from ${theirsName}.`,
+                        )
+                        .join(' ')}
                     </p>
-                    {plan.files
-                      .filter((f) => f.status === 'conflict')
-                      .flatMap((f) => f.conflicts.map((c) => card(f, c)))}
-                    {settingConflicts.map(settingCard)}
-                  </section>
-                )}
+                  )}
 
-                {!nothing && open && (open.threads > 0 || open.proposals > 0) && (
-                  <section aria-labelledby="merge-review">
-                    <h2 id="merge-review">Comments and proposals</h2>
-                    <p>
-                      {theirsName} has {plural(open.threads, 'open comment thread')} and{' '}
-                      {plural(open.proposals, 'open proposal')} that {oursName} does not. They stay
-                      where they are unless you bring them across. Each is placed on the same words,
-                      with the same author; one whose words are not in the merged text stays behind,
-                      and you are told. Resolved and decided ones are never moved.
-                    </p>
-                    <label className="merge-choice" htmlFor="merge-carry">
-                      <input type="checkbox" id="merge-carry" name="carry" />
-                      <span>Bring open comments and proposals across</span>
-                    </label>
-                  </section>
-                )}
+                  {total > 0 && (
+                    <section aria-labelledby="merge-conflicts">
+                      <h2 id="merge-conflicts" className="sheet-section">
+                        Conflicts: {plural(total, 'decision')} to make
+                      </h2>
+                      <p className="sheet-note">
+                        Choose one for each. Each is a group of buttons: move between them with the
+                        arrow keys.
+                      </p>
+                      {plan.files
+                        .filter((f) => f.status === 'conflict')
+                        .flatMap((f) => f.conflicts.map((c) => card(f, c)))}
+                      {settingConflicts.map(settingCard)}
+                    </section>
+                  )}
 
-                {!nothing && (
-                  <div className="merge-go">
-                    <p>
-                      The paper as it is now is kept as a revision first, so the merge can be undone
-                      by restoring it. Everyone who has {up ? 'the version' : 'the paper'} open is
-                      told.
-                    </p>
-                    <Once>{action}</Once>
-                  </div>
-                )}
-              </form>
-            )}
+                  {!nothing && open && (open.threads > 0 || open.proposals > 0) && (
+                    <section aria-labelledby="merge-review">
+                      <h2 id="merge-review" className="sheet-section">
+                        Comments and proposals
+                      </h2>
+                      <p className="sheet-text">
+                        {theirsName} has {plural(open.threads, 'open comment thread')} and{' '}
+                        {plural(open.proposals, 'open proposal')} that {oursName} does not. They
+                        stay where they are unless you bring them across. Each is placed on the same
+                        words, with the same author; one whose words are not in the merged text
+                        stays behind, and you are told. Resolved and decided ones are never moved.
+                      </p>
+                      <label className="merge-choice" htmlFor="merge-carry">
+                        <input type="checkbox" id="merge-carry" name="carry" />
+                        <span>Bring open comments and proposals across</span>
+                      </label>
+                    </section>
+                  )}
+
+                  {!nothing && (
+                    <div className="merge-go">
+                      <p className="sheet-note">
+                        The paper as it is now is kept as a revision first, so the merge can be
+                        undone by restoring it. Everyone who has {up ? 'the version' : 'the paper'}{' '}
+                        open is told.
+                      </p>
+                      <Once>{action}</Once>
+                    </div>
+                  )}
+                </form>
+              )}
+            </div>
           </div>
         </OverlayRoot>
       </KitProvider>

@@ -36,7 +36,7 @@ export function FileDiffs({
         const [fromPaper, toPaper] = [papers?.from ?? id, papers?.to ?? id];
         const onePaper = f.status === 'removed' ? fromPaper : toPaper;
         return (
-          <section key={f.path} aria-label={f.path}>
+          <section key={f.path} aria-label={f.path} className="file-diff">
             <Heading>
               <code>{f.path}</code> <span className="role">{WHAT[f.status]}</span>
               {f.was && (
@@ -60,7 +60,10 @@ export function FileDiffs({
                         <>
                           {' '}
                           To read {f.more === 1 ? 'it' : 'them'}, download{' '}
-                          <a href={`/projects/${onePaper}/revisions/${one}/zip`}>
+                          <a
+                            className="sheet-link"
+                            href={`/projects/${onePaper}/revisions/${one}/zip`}
+                          >
                             the ZIP of revision {number}
                           </a>
                           .
@@ -77,7 +80,7 @@ export function FileDiffs({
                   <>
                     {' '}
                     To read it, download{' '}
-                    <a href={`/projects/${onePaper}/revisions/${one}/zip`}>
+                    <a className="sheet-link" href={`/projects/${onePaper}/revisions/${one}/zip`}>
                       the ZIP of revision {number}
                     </a>
                     .
@@ -88,11 +91,11 @@ export function FileDiffs({
               <p>
                 Too much of this file changed to show it line by line here. To compare them,
                 download{' '}
-                <a href={`/projects/${fromPaper}/revisions/${other}/zip`}>
+                <a className="sheet-link" href={`/projects/${fromPaper}/revisions/${other}/zip`}>
                   the ZIP of revision {diff.from}
                 </a>{' '}
                 and{' '}
-                <a href={`/projects/${toPaper}/revisions/${rev}/zip`}>
+                <a className="sheet-link" href={`/projects/${toPaper}/revisions/${rev}/zip`}>
                   the ZIP of revision {diff.to}
                 </a>
                 .
@@ -112,14 +115,17 @@ export function FileDiffs({
 }
 
 // Only the changed lines, with a few around each and a count of what is left out. The + and - at
-// the start of each line carry the meaning; the shading only helps. A word that changed is in
-// <del> or <ins>. Lines wrap, but the block keeps a name and a tab stop (see Wide.tsx).
+// the start of each line carry the meaning; the marks only help, and they are a proof reader's:
+// what went is struck through, what came is underlined (`.proof` in app/next/history.css). A word
+// that changed is in <del> or <ins>; a whole line that changed has its text in `.t`, so the mark
+// is on the words and not on the + or -. Lines wrap, but the block keeps a name and a tab stop
+// (see Wide.tsx).
 function Changes({ path, lines: all }: { path: string; lines: NonNullable<FileDiffLines> }) {
   const { hunks, rest } = diffHunks(all);
   if (hunks.length === 0)
     return <p>No line of this file&apos;s text differs: only its line endings or encoding do.</p>;
   return (
-    <pre className="diff" role="region" aria-label={`Changes to ${path}`} tabIndex={0}>
+    <pre className="diff proof" role="region" aria-label={`Changes to ${path}`} tabIndex={0}>
       {hunks.map((h, i) => (
         <Fragment key={i}>
           <span className="gap">
@@ -129,17 +135,21 @@ function Changes({ path, lines: all }: { path: string; lines: NonNullable<FileDi
           {h.rows.map((r, j) => (
             <span key={j} className={r.words ? `${MARK[r.op]} part` : MARK[r.op]}>
               {r.op}{' '}
-              {r.words
-                ? r.words.map((w, k) =>
-                    !w.changed ? (
-                      w.text
-                    ) : r.op === '-' ? (
-                      <del key={k}>{w.text}</del>
-                    ) : (
-                      <ins key={k}>{w.text}</ins>
-                    ),
-                  )
-                : r.text}
+              {r.words ? (
+                r.words.map((w, k) =>
+                  !w.changed ? (
+                    w.text
+                  ) : r.op === '-' ? (
+                    <del key={k}>{w.text}</del>
+                  ) : (
+                    <ins key={k}>{w.text}</ins>
+                  ),
+                )
+              ) : r.op === ' ' ? (
+                r.text
+              ) : (
+                <span className="t">{r.text}</span>
+              )}
               {'\n'}
             </span>
           ))}
