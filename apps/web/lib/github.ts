@@ -23,14 +23,16 @@ export async function beginGithubJob(
   params: Record<string, unknown> = {},
 ): Promise<{ job: string; url: string | null }> {
   const started = await startJob(db(), userId, projectId, kind, params);
-  if (started.verifier) (await cookies()).set(PKCE_COOKIE.name, started.verifier, pkceOptions());
+  if (started.verifier && started.cookie)
+    (await cookies()).set(started.cookie, started.verifier, pkceOptions());
   return { job: started.id, url: started.url };
 }
 
-/** The callback's part: read the verifier and forget it. */
-export async function takeVerifier(): Promise<string | undefined> {
+/** The callback's part: read the verifier kept for the job with this state, and forget it. */
+export async function takeVerifier(state: string): Promise<string | undefined> {
   const store = await cookies();
-  const verifier = store.get(PKCE_COOKIE.name)?.value;
-  store.set(PKCE_COOKIE.name, '', { ...pkceOptions(), maxAge: 0 });
+  const name = PKCE_COOKIE.name(state);
+  const verifier = store.get(name)?.value;
+  if (verifier !== undefined) store.set(name, '', { ...pkceOptions(), maxAge: 0 });
   return verifier;
 }

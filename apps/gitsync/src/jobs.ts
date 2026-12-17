@@ -13,7 +13,6 @@ import {
   exchangeCode,
   failJob,
   ghClient,
-  type GhFetch,
   githubApi,
   type GithubLink,
   GitHubError,
@@ -27,6 +26,7 @@ import {
   requireJobRole,
   revokeToken,
   tokenCacheOn,
+  versionsEnabled,
 } from '@paperweave/server';
 import type pg from 'pg';
 
@@ -41,6 +41,8 @@ export function gitsyncSettings(env: Env = process.env) {
   };
   if (env.GITHUB_SYNC?.trim() !== '1')
     throw new Error('GITHUB_SYNC is not 1: GitHub sync is off, and gitsync has nothing to do');
+  if (!versionsEnabled(env))
+    throw new Error('VERSIONS is 0: GitHub sync needs versions, and gitsync has nothing to do');
   need('DATABASE_URL');
   return {
     clientId: need('GITHUB_APP_CLIENT_ID'),
@@ -94,13 +96,20 @@ export function gitsync(opts: {
 }) {
   const { pool, store, handlers, leaseMs = 30_000, now = Date.now } = opts;
   const settings = gitsyncSettings(opts.env ?? process.env);
+  const client = () => ghClient({ urls: settings.urls, maxWaitMs: opts.maxWaitMs });
   // By job: what the web app handed over, then the token it was traded for.
   const handed = new Map<string, { code: string; verifier: string }>();
   const tokens = new Map<string, Held>();
   // By PaperWeave user, only with GITHUB_TOKEN_CACHE=1.
   const kept = new Map<string, Held>();
-  const timers = new Set<ReturnType<typeof setTimeout>>();
-  const renewals = new Set<ReturnType<typeof setInterval>>();
+  // The jobs this runner holds, running or waiting, each with the number of the claim it holds it
+  // by. Every write to a job names that number: once another runner has taken the job the number
+  // has moved on, the write changes nothing, and this runner knows the job is no longer its own.
+  const mine = new Map<
+    string,
+    { claim: number; lost: boolean; renew: ReturnType<typeof setInterval> }
+  >();
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const running = new Set<Promise<void>>();
   // One job's work at a time: a hostile repository gets one job's memory, not every job's.
   let slot: Promise<void> = Promise.resolve();
@@ -109,13 +118,13 @@ export function gitsync(opts: {
   const lease = `now() + ${Number(leaseMs)} * interval '1 millisecond'`;
 
   /** Take the job, if it is free to take: queued, or held by a runner that has gone quiet. */
-  async function claim(jobId: string, resume: boolean): Promise<Job | null> {
+  async function claim(jobId: string, resume: boolean): Promise<(Job & { claim: number }) | null> {
     const { rows } = await pool.query(
       `update github_jobs
        set state = 'running', lease_until = ${lease}, wait_until = null, attempts = attempts + 1
        where id = $1 and (state = 'queued' or ($2::boolean and state = 'waiting')
          or (state in ('running', 'waiting') and lease_until < now()))
-       returning id, project_id, kind, params, requested_by, commit_pending`,
+       returning id, project_id, kind, params, requested_by, commit_pending, attempts`,
       [jobId, resume],
     );
     const r = rows[0];
@@ -130,47 +139,79 @@ export function gitsync(opts: {
       params: r.params,
       requestedBy: r.requested_by,
       commitPending: r.commit_pending,
+      claim: r.attempts,
     };
   }
 
-  async function release(job: Job, held: Held | undefined, gh: GhFetch) {
+  /** A write to a job this runner holds. False: the job has been taken, and nothing was written. */
+  async function write(job: { id: string; claim: number }, set: string, values: unknown[] = []) {
+    const { rowCount } = await pool.query(
+      `update github_jobs set ${set}
+       where id = $1 and attempts = $2 and state in ('running', 'waiting')`,
+      [job.id, job.claim, ...values],
+    );
+    if (rowCount) return true;
+    const hold = mine.get(job.id);
+    if (hold?.claim === job.claim) hold.lost = true;
+    return false;
+  }
+
+  const revoke = (jobId: string, held: Held) =>
+    // Ended now rather than in 8 hours. If GitHub cannot be reached, it still ends by itself.
+    revokeToken(client(), { ...settings, token: held.token }).catch((err) =>
+      console.error(`job ${jobId}: the token could not be ended at GitHub:`, explainLog(err)),
+    );
+
+  /** The job is over for this runner: its token is ended, or kept for the person's next job. */
+  async function release(
+    job: { id: string; requestedBy: string },
+    held: Held | undefined,
+    keep: boolean,
+  ) {
     tokens.delete(job.id);
     if (!held) return;
-    if (settings.cache && held.until > now()) {
-      kept.set(job.requestedBy, held);
-      return;
-    }
-    // Ended now rather than in 8 hours. If GitHub cannot be reached, it still ends by itself.
-    await revokeToken(gh, { ...settings, token: held.token }).catch((err) =>
-      console.error(`job ${job.id}: the token could not be ended at GitHub:`, explainLog(err)),
-    );
+    if (!(settings.cache && keep && !stopped && held.until > now())) return revoke(job.id, held);
+    const before = kept.get(job.requestedBy);
+    kept.set(job.requestedBy, held);
+    if (before && before.token !== held.token) await revoke(job.id, before);
+  }
+
+  function letGo(jobId: string) {
+    const hold = mine.get(jobId);
+    if (hold) clearInterval(hold.renew);
+    mine.delete(jobId);
   }
 
   async function run(jobId: string, resume = false): Promise<void> {
-    const job = await claim(jobId, resume);
+    let job: (Job & { claim: number }) | null;
+    try {
+      job = await claim(jobId, resume);
+    } catch (err) {
+      handed.delete(jobId);
+      throw err;
+    }
     if (!job) {
-      if (!resume) handed.delete(jobId);
+      handed.delete(jobId);
+      // A wait that ended to find the job taken by another runner: the token goes no further.
+      const held = tokens.get(jobId);
+      tokens.delete(jobId);
+      if (resume && held) await revoke(jobId, held);
       return;
     }
-    const renew = setInterval(
-      () =>
-        void pool
-          .query(
-            `update github_jobs set lease_until = ${lease}
-             where id = $1 and state in ('running', 'waiting')`,
-            [job.id],
-          )
-          .catch(() => undefined),
-      leaseMs / 3,
-    );
-    renewals.add(renew);
-    const endRenewal = () => {
-      clearInterval(renew);
-      renewals.delete(renew);
+    const held0 = job;
+    const hold = {
+      claim: job.claim,
+      lost: false,
+      renew: setInterval(
+        () => void write(held0, `lease_until = ${lease}`).catch(() => undefined),
+        leaseMs / 3,
+      ),
     };
-    const gh = ghClient({ urls: settings.urls, maxWaitMs: opts.maxWaitMs });
+    mine.set(job.id, hold);
+    const gh = client();
     let held = tokens.get(job.id);
     let waiting = false;
+    let keep = true;
     try {
       // The code is traded at once: it lasts 10 minutes, and the job may wait its turn for longer.
       const creds = handed.get(job.id);
@@ -181,41 +222,42 @@ export function gitsync(opts: {
         tokens.set(job.id, held);
       }
       if (!held) throw new AppError('unavailable', RESTARTED);
-      const mine = held;
+      const token = held.token;
+      const current = job;
       const work = slot.then(async () => {
-        const api = githubApi(gh, mine.token);
+        if (hold.lost) throw new Taken();
+        const api = githubApi(gh, token);
         const me = await api.user();
         // Asked again here: the role may have changed since the button was pressed.
-        await requireJobRole(pool, job.requestedBy, job.projectId, job.kind);
-        const link = await linkOf(pool, job.projectId);
+        await requireJobRole(pool, current.requestedBy, current.projectId, current.kind);
+        const link = await linkOf(pool, current.projectId);
         let repo: Repo | null = null;
-        if (link && (job.kind === 'pull' || job.kind === 'push')) {
+        if (link && (current.kind === 'pull' || current.kind === 'push')) {
           const role = (
             await pool.query(
               'select role from project_members where project_id = $1 and user_id = $2',
-              [job.projectId, job.requestedBy],
+              [current.projectId, current.requestedBy],
             )
           ).rows[0]?.role;
           repo = await checkAccess(pool, api, link, {
-            push: job.kind === 'push',
+            push: current.kind === 'push',
             isOwner: !!role && can(role, 'project.settings'),
           });
         }
-        const handler = handlers[job.kind];
+        const handler = handlers[current.kind];
         if (!handler) throw new AppError('unavailable', 'This is not built yet.');
         return handler({
           pool,
           store,
-          job,
+          job: current,
           api,
           me,
           link,
           repo,
-          progress: async (p) =>
-            void (await pool.query('update github_jobs set progress = $2 where id = $1', [
-              job.id,
-              JSON.stringify(p),
-            ])),
+          // Also how a handler finds out that the job is no longer this runner's, and stops.
+          progress: async (p) => {
+            if (!(await write(current, 'progress = $3', [JSON.stringify(p)]))) throw new Taken();
+          },
         });
       });
       slot = work.then(
@@ -223,40 +265,49 @@ export function gitsync(opts: {
         () => undefined,
       );
       const result = await work;
-      await pool.query(
-        `update github_jobs set state = 'done', result = $2, lease_until = null
-         where id = $1 and state = 'running'`,
-        [job.id, JSON.stringify(result)],
-      );
+      await write(job, "state = 'done', result = $3, lease_until = null", [JSON.stringify(result)]);
     } catch (err) {
-      if (err instanceof GitHubWait && held && err.until < held.until && !stopped) {
-        // GitHub's rate limit: the job waits, holding its token, and goes on by itself.
-        waiting = true;
-        await pool.query(
-          `update github_jobs set state = 'waiting', wait_until = to_timestamp($2 / 1000.0)
-           where id = $1 and state = 'running'`,
-          [job.id, err.until],
-        );
-        const timer = setTimeout(
-          () => {
-            timers.delete(timer);
-            endRenewal();
-            start(job.id, true);
-          },
-          Math.max(0, err.until - now()),
-        );
-        timers.add(timer);
-        return;
+      if (err instanceof GitHubError && err.status === 401) {
+        keep = false;
+        kept.delete(job.requestedBy);
       }
-      if (err instanceof GitHubError && err.status === 401) kept.delete(job.requestedBy);
-      const known =
-        err instanceof AppError || err instanceof GitHubError || err instanceof GitHubWait;
-      if (!known) console.error(`job ${job.id} (${job.kind}) failed:`, explainLog(err));
-      await failJob(pool, job.id, explain(err));
+      if (err instanceof Taken || hold.lost) {
+        // Another runner holds the job now, and has said how it ended. Nothing to add.
+        console.error(`job ${job.id} (${job.kind}): taken by another runner; stopped here`);
+      } else if (err instanceof GitHubWait && held && err.until < held.until && !stopped) {
+        // GitHub's rate limit: the job waits, holding its token, and goes on by itself. Marked as
+        // waiting here only once the database says so: until then it is a job that must be let go.
+        if (
+          await write(job, "state = 'waiting', wait_until = to_timestamp($3 / 1000.0)", [err.until])
+        ) {
+          const id = job.id;
+          timers.set(
+            id,
+            setTimeout(
+              () => {
+                timers.delete(id);
+                letGo(id);
+                start(id, true);
+              },
+              Math.max(0, err.until - now()),
+            ),
+          );
+          waiting = true;
+        }
+      } else {
+        const known =
+          err instanceof AppError || err instanceof GitHubError || err instanceof GitHubWait;
+        if (!known) console.error(`job ${job.id} (${job.kind}) failed:`, explainLog(err));
+        await write(job, "state = 'failed', result = $3, lease_until = null, wait_until = null", [
+          JSON.stringify({
+            error: stopped && err instanceof GitHubWait ? RESTARTED : explain(err),
+          }),
+        ]);
+      }
     } finally {
       if (!waiting) {
-        endRenewal();
-        await release(job, held, gh);
+        letGo(job.id);
+        await release(job, held, keep);
       }
     }
   }
@@ -272,21 +323,24 @@ export function gitsync(opts: {
     /** A notification from the web app: a job with its code, or a question whether a token is kept. */
     async heard(payload: string) {
       if (stopped) return;
-      let notice: JobNotice;
+      let notice: JobNotice | null;
       try {
-        notice = JSON.parse(payload) as JobNotice;
+        notice = JSON.parse(payload) as JobNotice | null;
       } catch {
         return;
       }
-      if (typeof notice.job !== 'string') return;
+      if (!notice || typeof notice.job !== 'string') return;
       if (notice.code && notice.verifier) {
         handed.set(notice.job, { code: notice.code, verifier: notice.verifier });
         start(notice.job);
         return;
       }
       if (!settings.cache) return;
+      // Only while the web app is still waiting for the answer: after that the person is on
+      // their way to GitHub, and the job is theirs to bring back.
       const { rows } = await pool.query(
-        "select requested_by from github_jobs where id = $1 and state = 'authorizing'",
+        `select requested_by from github_jobs
+         where id = $1 and state = 'authorizing' and created_at > now() - interval '1 second'`,
         [notice.job],
       );
       const held = kept.get(rows[0]?.requested_by);
@@ -304,7 +358,8 @@ export function gitsync(opts: {
       const { rows } = await pool.query(
         `select id from github_jobs where state in ('running', 'waiting') and lease_until < now()`,
       );
-      for (const r of rows) start(r.id);
+      // Not the ones this runner holds: their renewal is only late, and will catch up.
+      for (const r of rows) if (!mine.has(r.id)) start(r.id);
       await pool.query(
         `update github_jobs set state = 'failed', result = $1, lease_until = null
          where state = 'queued' and lease_until < now()`,
@@ -315,20 +370,39 @@ export function gitsync(opts: {
     async idle() {
       while (running.size) await Promise.all([...running]);
     },
-    /** Stop taking jobs, let the ones under way end, and forget every token. */
+    /**
+     * Stop taking jobs and let the ones under way end (each ends its own token). A job that was
+     * waiting for GitHub is ended here and its token with it, and so is every token kept: none
+     * outlives the process that held it.
+     */
     async stop() {
       stopped = true;
-      for (const t of timers) clearTimeout(t);
+      for (const [id, timer] of timers) {
+        clearTimeout(timer);
+        const hold = mine.get(id);
+        const held = tokens.get(id);
+        tokens.delete(id);
+        if (hold)
+          await write(
+            { id, claim: hold.claim },
+            "state = 'failed', result = $3, lease_until = null, wait_until = null",
+            [JSON.stringify({ error: RESTARTED })],
+          ).catch(() => undefined);
+        letGo(id);
+        if (held) await revoke(id, held);
+      }
       timers.clear();
-      for (const r of renewals) clearInterval(r);
-      renewals.clear();
       while (running.size) await Promise.all([...running]);
+      for (const [user, held] of kept) await revoke(`of ${user}`, held);
       handed.clear();
       tokens.clear();
       kept.clear();
     },
   };
 }
+
+/** The job was taken by another runner while this one worked on it. */
+class Taken extends Error {}
 
 /** One sentence for the person. Never GitHub's body, a code or a token. */
 function explain(err: unknown): string {
