@@ -323,6 +323,39 @@ export async function untilMade<T extends { pending: boolean }>(
   }
 }
 
+/**
+ * The paper's own look as far as it is known (PagesView): `build` is the build whose look was
+ * asked for last, and `learned` what the page is drawn in for it (null: the class's look).
+ * `older`: `build` had no look to give, and `learned` is the look of a build before it.
+ */
+export type OwnLook<L> = { build: string; learned: L | null; older?: true };
+
+/**
+ * The paper's own look once `build` has answered for its look. `got.learned` is what its look
+ * makes of the view (null: a look that cannot be drawn as pages); `got.none`, that the server had
+ * no look to give for it.
+ *
+ * - A look with the same setup as the one the page has (`same`) is the look it has, the same
+ *   object: nothing is drawn again.
+ * - A build with none says nothing of the paper's look: the page keeps the look it has (OVERTAKEN-
+ *   LOOK). The worker reads the look of a paper's latest build only, so a build that a newer one
+ *   overtook before it was read has none for good (`/look` answers 404), and the page asks for it
+ *   in the seconds before it hears of the newer one. Taken for a paper with no look of its own,
+ *   that drew the page again in the class's look, and again in its own when the next build's look
+ *   came: the view taken down twice under a person typing steadily in a long paper, seconds each
+ *   with the page not answering, its text and its scroll elsewhere, and a press landing on other
+ *   text than was aimed at.
+ */
+export function ownLookAfter<L extends { same: string }>(
+  was: OwnLook<L> | undefined,
+  build: string,
+  got: { learned: L | null; none?: boolean },
+): OwnLook<L> {
+  if (got.none && was?.learned) return { build, learned: was.learned, older: true };
+  const kept = was?.learned && got.learned && was.learned.same === got.learned.same;
+  return { build, learned: kept ? was.learned : got.learned };
+}
+
 const browserDeps = (): SettleDeps => ({
   fetch: (url) => fetch(url, { cache: 'no-store' }),
   later: (fn, ms) => {
