@@ -843,6 +843,7 @@ export function AssistantPanel({
               size="xs"
               onClick={() => {
                 setMessages([]);
+                setActiveProvider(null);
                 setCardState({});
               }}
               aria-label="Clear conversation"
@@ -858,7 +859,7 @@ export function AssistantPanel({
         {providerChipLabel && (
           <Badge variant="model" className="mt-0.5 max-w-full whitespace-normal">
             <KeyRound aria-hidden="true" />
-            <span>{providerChipLabel}</span>
+            <span>Last reply · {providerChipLabel}</span>
           </Badge>
         )}
       </header>
