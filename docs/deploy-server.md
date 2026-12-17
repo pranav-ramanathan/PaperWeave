@@ -12,10 +12,22 @@ What you need besides the server:
 - A bucket at another provider for backups, for example [Backblaze B2](https://www.backblaze.com/cloud-storage).
 - A password manager, for the settings file.
 
-What was tried, and where: the whole stack, the smoke test, a backup and a restore into an empty
-stack ran on an arm64 Docker host (Docker's Linux VM on a Mac) with Caddy's own certificates. The
-app image was built for both linux/arm64 and linux/amd64. Not tried yet: an Oracle machine, a
-public certificate, real DNS, Resend, Backblaze. Report what differs.
+Where this runs: the service at [paperweave.tech](https://paperweave.tech) is this stack, as
+written here, on one Oracle Cloud Always Free Arm machine (the A1 shape, Ubuntu). Caddy gets
+public certificates for the three names, sign-in mail goes through Resend, and the database and
+the file store are backed up every night, encrypted, to Backblaze B2. On that server the systemd
+timers of step 8 run the backup and the disk check, the workflow of step 10 checks from outside
+that the site answers, and updates go out with the one line of step 9.
+
+What was tried, and where: a restore from Backblaze B2 into a second stack beside the live one
+was practised on the server on 17 December 2026 and passed
+([`restore-drill.md`](restore-drill.md)). Earlier, the whole stack, the smoke
+test, a backup and a restore into an empty stack ran on an arm64 Docker host (Docker's Linux VM
+on a Mac) with Caddy's own certificates. The app image was built for both linux/arm64 and
+linux/amd64. Not tried yet: `restore.sh` itself on the server (the drill followed its steps by
+hand, because the script starts Caddy and would have met the live one), copying back the
+`store-deleted/` archives, opening the app on a restored copy, an x86-64 server, and any provider
+but Oracle. Report what differs.
 
 ## 1. The machine
 
@@ -281,9 +293,13 @@ cd ~/paperweave/infra/prod
 ```
 
 On a new server, follow steps 1 to 5 with the same `.env` from the password manager, then
-follow the restore steps above and point DNS at the new address. Practise it once a month on a
-spare machine (or a second stack on another `COMPOSE_PROJECT_NAME`), so that you know it works
-before you need it. It refuses to run if the database already holds tables.
+follow the restore steps above and point DNS at the new address. Practise it once a month, so
+that you know it works before you need it. `restore.sh` refuses to run if the database already
+holds tables, and it ends by starting the whole stack, Caddy included, so it is for a spare
+machine or a server that is to become the live one. To practise beside the live stack, follow its
+steps by hand in a second Compose project with a backup folder of its own, as the drill of 17
+December 2026 did: [`restore-drill.md`](restore-drill.md) has the steps, the times and what did
+not work as written.
 
 Edits made after the last backup are not in it. An editor tab that is still open when the
 restored service comes back sends what it has, but nothing else recovers them.
@@ -304,6 +320,17 @@ Going back: `git checkout <the previous commit> && infra/prod/deploy.sh`. Migrat
 forward, so the older code then runs on the newer database. If that fails, restore the
 pre-deploy dump (`docker compose exec -T postgres pg_restore ...` into an emptied database, as
 `restore.sh` does).
+
+## 10. Check from outside that it is up
+
+[`.github/workflows/uptime.yml`](../.github/workflows/uptime.yml) runs in GitHub Actions every ten
+minutes, and by hand from the Actions tab. For each of the three names it asks for a page over
+https and checks the answer's status, and checks that the certificate has more than 14 days
+left. It tries each name up to four times, 20 seconds apart, before the run fails. It needs no
+secret and reads nothing from the server.
+
+The names in it are paperweave.tech's. For another deployment, change the three `probe` lines to
+your own names.
 
 ## Notes
 

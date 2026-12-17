@@ -21,7 +21,7 @@ sign in joins a waitlist.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.png">
-  <img src="docs/images/editor-visual-light.png" alt="The PaperWeave editor: the app bar with Menu, the paper's title, Share, History, Review and Assistant; the file sidebar with an outline; the visual editor; the compiled PDF with its toolbar; and the Review drawer with a proposed change and a comment" width="100%">
+  <img src="docs/images/editor-visual-light.png" alt="The PaperWeave editor: the app bar with Menu, the paper's title, History, Files, Review, Assistant, the version and Share; the file sidebar with an outline; Pages, the paper drawn as its PDF's pages, with its toolbar and the note that it matches the PDF; and the Review drawer with a proposed change and a comment" width="100%">
 </picture>
 
 </div>
@@ -160,7 +160,7 @@ from the papers themselves, so it cannot drift.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/papers-list-light.png" alt="The papers dashboard: a New Paper button, the filters All Papers, Your Papers, Shared with You and Needs Review, a search box, a sort menu, and a table of papers with owner and last modified"></td>
+    <td width="50%"><img src="docs/images/papers-list-light.png" alt="The papers list: the heading Your papers, a New Paper button, the filters All Papers, Your Papers, Shared with You and Needs Review, a search box, a sort menu, and three papers, each with its owner and when it was last edited"></td>
     <td width="50%"><img src="docs/images/chart-light.png" alt="The chart page: a line chart of latency drawn from a CSV file, with the controls for its kind and axes below it"></td>
   </tr>
   <tr>
@@ -169,7 +169,7 @@ from the papers themselves, so it cannot drift.
   </tr>
 </table>
 
-<sub>Screenshots are of a test paper with no real manuscript content. Parts that change from run to run (addresses, times) are blanked. They were taken before the printed-matter redesign, so the papers list and the editor's frame look different now.</sub>
+<sub>Screenshots are of papers made from the built-in templates, with their sample text, in a local database made for the pictures. The chart's numbers are made up, and the address is at example.org.</sub>
 
 ## Quick start
 
