@@ -40,11 +40,11 @@ function services() {
   const pool = connect();
   const auth = createAuth(
     pool,
-    ({ email, url }) =>
+    ({ email, url, otp }) =>
       sendEmail(
         email,
         'Sign in to PaperWeave',
-        `To sign in to PaperWeave, go to this page and press "Sign in":\n\n${url}\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.`,
+        `To sign in to PaperWeave, go to this page and press "Sign in":\n\n${url}\n\nOr enter this code: ${otp} (expires in 15 minutes)\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.`,
       ),
     process.env,
     after,
