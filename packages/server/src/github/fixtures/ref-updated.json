@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/repos/octocat/hello-world/git/refs/heads/spike"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=write; contents=write,workflows=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4903",
+    "x-ratelimit-used": "97",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "ref": "refs/heads/spike",
+    "node_id": "NODE_ID",
+    "url": "https://api.github.com/repos/octocat/hello-world/git/refs/heads/spike",
+    "object": {
+      "sha": "cdfe6ad6f00addb552204731339c7bd2a3e883c4",
+      "type": "commit",
+      "url": "https://api.github.com/repos/octocat/hello-world/git/commits/cdfe6ad6f00addb552204731339c7bd2a3e883c4"
+    }
+  }
+}

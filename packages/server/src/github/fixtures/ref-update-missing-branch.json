@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/repos/octocat/hello-world/git/refs/heads/spike-absent"
+  },
+  "status": 422,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=write; contents=write,workflows=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4899",
+    "x-ratelimit-used": "101",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "message": "Reference does not exist",
+    "documentation_url": "https://docs.github.com/rest/git/refs#update-a-reference",
+    "status": "422"
+  }
+}

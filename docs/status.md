@@ -8114,3 +8114,69 @@ pointing to the new page).
 - **Not checked.** The feature text was read against the components and docs, not run in the
   app. The click rates are the ones in the docs, not re-measured. `Mod+\` was checked only in
   `tests/e2e/editor-shell.spec.ts`.
+
+## GitHub sync: what the real GitHub answered (slice 0)
+
+- **What.** `scripts/github-spike.ts` asked the real GitHub the questions the GitHub sync design
+  rests on, on 17 December 2026. It used the GitHub App "PaperWeave Sync" (Contents: read and
+  write, expiring user tokens, authorisation during installation, webhook off), installed on one
+  private throwaway repository, through `ghClient`, `authorizeUrl`, `exchangeCode`, `revokeToken`
+  and `blobSha` as the product will. Its answers are in `packages/server/src/github/fixtures/`,
+  with every id, login, repository name and token replaced. It ran twice, with three
+  authorisations each time.
+- **Decision D4: re-authorisation is silent.** Six authorisations out of six came straight back
+  to the callback with a code and no GitHub page, in a browser signed in to one GitHub account.
+  The second run took 2.3 s, 1.5 s and 1.0 s from printing the address to the callback, which
+  includes opening the tab. The first of the six was silent too, because installing the App had
+  already authorised it. Each run revoked its token before the next, as a job will, and the next
+  was still silent: revoking a token does not withdraw the authorisation. So a job can authorise
+  each time and the in-memory token fallback is not needed for one account.
+- **Not measured for D4.** Two signed-in GitHub accounts, where GitHub's documents say an account
+  picker appears. A person who has not authorised the App at all, who will see GitHub's page once.
+- **The App installed with no private key generated,** as its owner reports from setting it up.
+  The script uses the client id and secret only.
+- **What the token reaches.** `GET /user/installations` and its repositories listed that one
+  repository and no other, with `permissions.push` true. The script stops before writing if it
+  sees any other.
+- **The token.** The exchange answers 200 with `access_token`, `expires_in` 28800 (8 hours),
+  `refresh_token`, `refresh_token_expires_in` 15724800 (182 days), `token_type` "bearer" and an
+  empty `scope`. A wrong code answers 200 with `error` "bad_verification_code".
+- **Blob ids equal `git hash-object`.** Seven blobs sent as base64 (empty, binary with NUL and
+  0xFF, CRLF, BOM, BOM with CRLF, lone CR, a decomposed accent with no final newline) each came
+  back with the id `blobSha` and `git hash-object --no-filters` give.
+- **Inline `content` is byte-exact.** The five text files sent as `content` in one
+  `POST /git/trees` were stored unchanged: the tree's blob ids equal git's and the raw blobs read
+  back are the same bytes. GitHub does not touch CRLF, a BOM, a lone CR or the accent's form.
+- **A push that is not a fast-forward.** `PATCH /git/refs/heads/<branch>` with `force: false`
+  answers 422, `{"message": "Update is not a fast forward", "documentation_url": …, "status":
+"422"}`. No 409 was seen anywhere. The other refusals, all 422 unless said:
+
+  | Request                                      | `message`                                   |
+  | -------------------------------------------- | ------------------------------------------- |
+  | create a branch that exists                  | Reference already exists                    |
+  | move a branch to an object that is not there | Object does not exist                       |
+  | move a branch that is not there              | Reference does not exist                    |
+  | read a branch or blob that is not there      | 404, Not Found                              |
+  | a tree that deletes a path that is not there | GitRPC::BadObjectState                      |
+  | a tree on a `base_tree` that is not there    | base_tree is not a valid tree oid           |
+  | a commit on a tree that is not there         | Tree SHA does not exist                     |
+  | a tree that adds `.github/workflows/x.yml`   | 403, Resource not accessible by integration |
+
+- **Workflow files are refused early.** With no Workflows permission, GitHub refuses the tree
+  itself, before any commit or branch move. A successful branch move reports
+  `x-accepted-github-permissions: contents=write; contents=write,workflows=write`.
+- **The fake differs in two messages.** `fake.ts` answers "GitHub: <path> does not exist" where
+  GitHub says "GitRPC::BadObjectState", and "Invalid tree info" where GitHub says "base_tree is
+  not a valid tree oid". The statuses agree. The fake was left as it is.
+- **Rate limits on blob creation.** `x-ratelimit-limit` 5000, `x-ratelimit-resource` "core",
+  with `-remaining`, `-used` and `-reset` (epoch seconds). Each request cost one. There was no
+  `retry-after` and no secondary limit at one write a second, across about 20 writes.
+- **Revocation works.** `DELETE /applications/{client_id}/token` answers 204. The token then
+  gets 401 "Bad credentials" at once. Revoking it a second time answers 404.
+- **Not tested: a protected branch.** Setting protection through the API needs the
+  Administration permission, which the App does not have: 403 "Resource not accessible by
+  integration". The body of a refused push to a protected branch is still the fake's guess.
+- **Not tested: an empty repository.** The App reaches one repository, which has a commit, and
+  the spike was not to create another. The 409 "Git Repository is empty." in `fake.ts` is unchecked.
+- **Left behind.** The spike branch is deleted at the end of each run. The blobs, trees and
+  commits it made stay in the throwaway repository with nothing pointing at them.

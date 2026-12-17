@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/repos/octocat/hello-world/branches/spike/protection"
+  },
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "administration=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4894",
+    "x-ratelimit-used": "106",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "message": "Resource not accessible by integration",
+    "documentation_url": "https://docs.github.com/rest/branches/branch-protection#update-branch-protection",
+    "status": "403"
+  }
+}

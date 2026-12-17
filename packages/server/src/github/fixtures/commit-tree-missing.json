@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/repos/octocat/hello-world/git/commits"
+  },
+  "status": 422,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4896",
+    "x-ratelimit-used": "104",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "message": "Tree SHA does not exist",
+    "documentation_url": "https://docs.github.com/rest/git/commits#create-a-commit",
+    "status": "422"
+  }
+}

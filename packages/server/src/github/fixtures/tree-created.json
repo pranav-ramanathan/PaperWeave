@@ -1,0 +1,39 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/repos/octocat/hello-world/git/trees"
+  },
+  "status": 201,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4907",
+    "x-ratelimit-used": "93",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "sha": "150c3195930d3a4d0191722a812cdf9bd5320bb0",
+    "url": "https://api.github.com/repos/octocat/hello-world/git/trees/150c3195930d3a4d0191722a812cdf9bd5320bb0",
+    "tree": [
+      {
+        "path": "README.md",
+        "mode": "1",
+        "type": "blob",
+        "sha": "ec84ca2559f3490acfa2ffd5d561d661921db95c",
+        "size": 79,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/ec84ca2559f3490acfa2ffd5d561d661921db95c"
+      },
+      {
+        "path": "spike",
+        "mode": "1",
+        "type": "tree",
+        "sha": "c8007bbfc573ea3dd0f40eed465284e62c92625a",
+        "url": "https://api.github.com/repos/octocat/hello-world/git/trees/c8007bbfc573ea3dd0f40eed465284e62c92625a"
+      }
+    ],
+    "truncated": false
+  }
+}

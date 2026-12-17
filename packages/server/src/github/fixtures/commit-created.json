@@ -1,0 +1,52 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/repos/octocat/hello-world/git/commits"
+  },
+  "status": 201,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4904",
+    "x-ratelimit-used": "96",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "sha": "cdfe6ad6f00addb552204731339c7bd2a3e883c4",
+    "node_id": "NODE_ID",
+    "url": "https://api.github.com/repos/octocat/hello-world/git/commits/cdfe6ad6f00addb552204731339c7bd2a3e883c4",
+    "html_url": "https://github.com/octocat/hello-world/commit/cdfe6ad6f00addb552204731339c7bd2a3e883c4",
+    "author": {
+      "name": "PaperWeave Spike",
+      "email": "spike@paperweave.invalid",
+      "date": "2026-12-17T04:31:23Z"
+    },
+    "committer": {
+      "name": "PaperWeave Spike",
+      "email": "spike@paperweave.invalid",
+      "date": "2026-12-17T04:31:23Z"
+    },
+    "tree": {
+      "sha": "150c3195930d3a4d0191722a812cdf9bd5320bb0",
+      "url": "https://api.github.com/repos/octocat/hello-world/git/trees/150c3195930d3a4d0191722a812cdf9bd5320bb0"
+    },
+    "message": "A",
+    "parents": [
+      {
+        "sha": "9ccef69867d428ca0fd1e211a5530fbe1940ca58",
+        "url": "https://api.github.com/repos/octocat/hello-world/git/commits/9ccef69867d428ca0fd1e211a5530fbe1940ca58",
+        "html_url": "https://github.com/octocat/hello-world/commit/9ccef69867d428ca0fd1e211a5530fbe1940ca58"
+      }
+    ],
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  }
+}
