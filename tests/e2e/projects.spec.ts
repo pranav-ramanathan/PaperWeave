@@ -992,6 +992,20 @@ test(
     await expect(page.getByRole('main').getByRole('alert')).toContainText('Nothing was deleted');
     await page.goto(`${paper}/overview`);
     await expect(page.getByRole('heading', { name })).toBeVisible();
+    // Each editor opened above asked for a build. One being made holds its row, and deleting
+    // waits three seconds behind it and then says to try again (`deleteProject`): on a busy
+    // build worker that was the answer here. So the paper's builds are let finish first.
+    await expect
+      .poll(
+        async () =>
+          (
+            (await (await page.request.get(`${paper}/builds`)).json()) as {
+              latest: { status: string } | null;
+            }
+          ).latest?.status,
+        { timeout: 30_000 },
+      )
+      .not.toBe('queued');
     await page.getByRole('link', { name: 'Delete this paper…' }).click();
     await page.getByLabel(/To confirm, type the paper/).fill(name);
     await page.getByRole('button', { name: 'Delete this paper for everyone' }).click();
