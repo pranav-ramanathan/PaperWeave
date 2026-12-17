@@ -66,7 +66,8 @@ fi
 
 say "Start"
 docker compose up -d --wait --remove-orphans
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 echo
-docker image prune -f
+docker image prune -f || true
 echo "Deployed. Check it end to end: $(pwd)/smoke.sh <your email address>"

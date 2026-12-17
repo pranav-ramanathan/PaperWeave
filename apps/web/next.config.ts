@@ -14,7 +14,7 @@ const config: NextConfig = {
   serverExternalPackages: ['yjs'],
   agentRules: false,
   // Not compressed here: Caddy compresses what the app sends, and the built files are compressed
-  // once when the image is built (infra/prod/Caddyfile). Without Caddy (development, the browser
+  // once when the image is built (infra/prod/caddy/Caddyfile). Without Caddy (development, the browser
   // tests) answers go uncompressed.
   compress: false,
   // Sent with every answer. HSTS is for whatever terminates TLS in front of this.
