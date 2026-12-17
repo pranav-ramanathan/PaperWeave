@@ -84,6 +84,17 @@ export async function openDrawer(page: Page, mode: 'review' | 'assistant' = 'rev
   // Pressed before the page has come to life, the pill does nothing: pressed again until it
   // takes. (Read each time: the drawer the person left open is put back as the page starts.)
   await expect(async () => {
+    if (!(await pill.isVisible())) {
+      // The bar of a phone-width window has the toggles under More (checked while open).
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      const item = page.getByRole('menuitemcheckbox', {
+        name: mode === 'review' ? /^Review/ : /^Assistant/,
+      });
+      if ((await item.getAttribute('aria-checked')) === 'true') await page.keyboard.press('Escape');
+      else await item.click();
+      await expect(drawer(page)).toBeVisible({ timeout: 1000 });
+      return;
+    }
     if ((await pill.getAttribute('aria-pressed')) !== 'true') await pill.click();
     await expect(pill).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
   }).toPass({ timeout: 15_000 });

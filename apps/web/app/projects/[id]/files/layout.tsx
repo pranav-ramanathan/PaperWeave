@@ -18,6 +18,7 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import Link from '../../../Go';
 import { AppBar } from '../../../../components/app-bar';
+import { AppBarMore } from '../../../../components/app-bar-more';
 import { ExportMenu, InlineProjectTitle } from '../../../../components/export-menu';
 import { FileSidebar } from '../../../../components/file-sidebar';
 import { SettingsModal } from '../../../../components/settings-modal';
@@ -100,7 +101,7 @@ async function FilesLayout({
 
   // Menu at the left, before the mark, as in Overleaf; the paper's title is the page's <h1>.
   const bar = (
-    <div className="flex flex-wrap items-center gap-x-2 border-b bg-card pl-2">
+    <div className="app-bar-row flex items-center gap-x-2 border-b bg-card pl-2">
       <ExportMenu projectId={id} canExport={canWrite} />
       <AppBar
         home="/projects"
@@ -112,6 +113,27 @@ async function FilesLayout({
             label: <InlineProjectTitle projectId={id} name={project.name} isOwner={isOwner} />,
           },
         ]}
+        more={<AppBarMore historyHref={`/projects/${id}/history`} reviewCount={reviewCount} />}
+        wide={
+          <>
+            <Link
+              prefetch={false}
+              href={`/projects/${id}/history`}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              History
+            </Link>
+            <WorkspaceControls reviewCount={reviewCount} />
+            {switcher && (
+              <VersionMenu
+                choices={switcher.choices}
+                page=""
+                paper={switcher.paper}
+                sameFile={switcher.sameFile}
+              />
+            )}
+          </>
+        }
       >
         <ShareModal
           projectId={id}
@@ -121,22 +143,6 @@ async function FilesLayout({
           invitations={invitations}
           isOwner={isOwner}
         />
-        <Link
-          prefetch={false}
-          href={`/projects/${id}/history`}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          History
-        </Link>
-        <WorkspaceControls reviewCount={reviewCount} />
-        {switcher && (
-          <VersionMenu
-            choices={switcher.choices}
-            page=""
-            paper={switcher.paper}
-            sameFile={switcher.sameFile}
-          />
-        )}
         <ThemeSwitch />
       </AppBar>
       <SettingsModal

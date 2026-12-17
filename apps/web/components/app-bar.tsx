@@ -34,15 +34,23 @@ export function AppBar(props: {
    */
   home?: string | null;
   crumbs?: Crumb[];
-  /** The right side. */
+  /** The right side: what stays at every width (the page's one primary action, the theme). */
   children?: ReactNode;
+  /**
+   * The right side's other controls, drawn only from 721 px up, and `more`, the one "More" menu
+   * that holds the same actions below that. With `more` the bar is one row at every width: the
+   * title gives way with an ellipsis and nothing wraps. Without it the bar wraps, as it always did.
+   */
+  wide?: ReactNode;
+  more?: ReactNode;
   className?: string;
 }) {
-  const { home = '/', crumbs, children, className } = props;
+  const { home = '/', crumbs, children, wide, more, className } = props;
   return (
     <header
       className={cn(
-        'flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5',
+        'flex min-h-12 items-center gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5',
+        more ? 'app-bar flex-nowrap max-[720px]:gap-x-2 max-[720px]:px-2' : 'flex-wrap',
         className,
       )}
     >
@@ -54,15 +62,18 @@ export function AppBar(props: {
       ) : (
         <a
           href={home}
-          className="flex items-center gap-2 rounded-sm font-heading text-[1.0625rem] font-semibold tracking-tight"
+          className={cn(
+            'flex items-center gap-2 rounded-sm font-heading text-[1.0625rem] font-semibold tracking-tight',
+            more && 'shrink-0',
+          )}
         >
           <Mark />
-          PaperWeave
+          <span className={more ? 'max-[720px]:sr-only' : undefined}>PaperWeave</span>
         </a>
       )}
       {crumbs && crumbs.length > 0 && (
         <nav aria-label="Where you are" className="min-w-0">
-          <ol className="flex min-w-0 flex-wrap items-center gap-1">
+          <ol className={cn('flex min-w-0 items-center gap-1', !more && 'flex-wrap')}>
             {crumbs.map((c) => (
               <li
                 key={c.id ?? String(c.label)}
@@ -85,7 +96,18 @@ export function AppBar(props: {
           </ol>
         </nav>
       )}
-      {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
+      {(children || wide || more) && (
+        <div
+          className={cn(
+            'ml-auto flex items-center gap-2',
+            more ? 'shrink-0 max-[720px]:gap-1' : 'flex-wrap',
+          )}
+        >
+          {wide && <div className="flex items-center gap-2 max-[720px]:hidden">{wide}</div>}
+          {more && <div className="flex min-[721px]:hidden">{more}</div>}
+          {children}
+        </div>
+      )}
     </header>
   );
 }
