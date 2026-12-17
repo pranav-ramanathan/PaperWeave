@@ -1,0 +1,37 @@
+name: Uptime
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check HTTP status and TLS expiry
+        shell: bash
+        run: |
+          probe() {
+            local url=$1 host=$2 expected=$3 attempt status http_ok tls_ok
+            for attempt in 1 2 3 4; do
+              http_ok=false tls_ok=false
+              if status=$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "$url") &&
+                [[ $status == $expected ]]; then http_ok=true; fi
+              if timeout 8s openssl s_client -connect "$host:443" -servername "$host" </dev/null |
+                openssl x509 -noout -checkend 1209600; then tls_ok=true; fi
+              echo "$host attempt $attempt: HTTP ${status:-unavailable} (expected $expected), TLS expiry check: $tls_ok"
+              if "$http_ok" && "$tls_ok"; then return 0; fi
+              if (( attempt < 4 )); then sleep 20; fi
+            done
+            return 1
+          }
+
+          probe https://paperweave.tech/api/auth/ok paperweave.tech 200 & web=$!
+          probe https://sync.paperweave.tech/ sync.paperweave.tech 200 & sync=$!
+          probe https://files.paperweave.tech/ files.paperweave.tech '[234][0-9][0-9]' & files=$!
+          result=0
+          for pid in "$web" "$sync" "$files"; do wait "$pid" || result=1; done
+          exit "$result"
