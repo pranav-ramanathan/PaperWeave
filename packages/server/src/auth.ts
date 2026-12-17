@@ -144,9 +144,11 @@ export const authOptions = (
           },
         },
         update: {
-          before: async (user) => ({
-            data: 'name' in user ? { ...user, name: cleanName(user.name) } : user,
-          }),
+          before: async (user) => {
+            if (user.image !== undefined)
+              throw new APIError('BAD_REQUEST', { message: 'Profile images cannot be changed.' });
+            return { data: 'name' in user ? { ...user, name: cleanName(user.name) } : user };
+          },
         },
       },
     },

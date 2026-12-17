@@ -136,6 +136,7 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <ul>
         <li>Account details and your work: while your account exists.</li>
+        <li>We remove unapproved waitlist entries 90 days after the first request.</li>
         <li>Backups: 30 days, then deleted.</li>
         <li>Server logs: a rolling 50 MB window.</li>
         <li>IP addresses for rate limits: only as long as the limit lasts.</li>
@@ -151,8 +152,7 @@ export default function Privacy() {
         <li>give you a copy of your data (access);</li>
         <li>correct it (rectification);</li>
         <li>
-          delete it (erasure). To request account deletion, email{' '}
-          <a href="mailto:privacy@paperweave.tech">privacy@paperweave.tech</a>;
+          delete it (erasure). Delete your account at <a href="/account">/account</a>;
         </li>
         <li>limit how we use it (restriction);</li>
         <li>

@@ -74,10 +74,10 @@ export default function Terms() {
 
       <h2>Ending</h2>
       <p>
-        You can stop using PaperWeave at any time. To request account deletion, email{' '}
-        <a href="mailto:privacy@paperweave.tech">privacy@paperweave.tech</a>. We may suspend or end
-        your account if you break these terms, or close the beta. Where we can, we will give you
-        notice so you can download your papers.
+        You can stop using PaperWeave at any time. Delete your account at{' '}
+        <a href="/account">/account</a>. We may suspend or end your account if you break these
+        terms, or close the beta. Where we can, we will give you notice so you can download your
+        papers.
       </p>
 
       <h2>Changes</h2>

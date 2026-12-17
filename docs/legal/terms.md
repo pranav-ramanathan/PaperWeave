@@ -39,7 +39,7 @@ To the extent the law allows, we are not liable for indirect or consequential lo
 
 ## Ending
 
-You can stop using PaperWeave at any time. To request account deletion, email privacy@paperweave.tech. We may suspend or end your account if you break these terms, or close the beta. Where we can, we will give you notice so you can download your papers.
+You can stop using PaperWeave at any time. Delete your account at [/account](/account). We may suspend or end your account if you break these terms, or close the beta. Where we can, we will give you notice so you can download your papers.
 
 ## Changes
 

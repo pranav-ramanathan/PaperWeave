@@ -49,7 +49,7 @@ export async function emailedLink(to: string, containing: string): Promise<strin
  * catcher), the confirm page and its button. For the tests of signing in, of the emails that
  * mention people and of invitations; every other test signs in with `signIn`.
  */
-export async function signInByEmail(page: Page, email: string) {
+export async function signInByEmail(page: Page, email: string, used?: string) {
   await page.getByLabel('Email address').fill(email);
   const [answer] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-in/magic-link')),
@@ -62,6 +62,7 @@ export async function signInByEmail(page: Page, email: string) {
     'the answer to asking for a sign-in link',
   ).toBe('200');
   await expect(page.getByRole('status')).toContainText('Check');
+  if (used) await expect.poll(() => emailedLink(email, '/sign-in/confirm')).not.toBe(used);
   await confirmSignIn(page, await emailedLink(email, '/sign-in/confirm'));
 }
 

@@ -54,6 +54,7 @@ Some processors are in the United States. Where the provider is certified under 
 ## How long we keep it
 
 - Account details and your work: while your account exists.
+- We remove unapproved waitlist entries 90 days after the first request.
 - Backups: 30 days, then deleted.
 - Server logs: a rolling 50 MB window.
 - IP addresses for rate limits: only as long as the limit lasts.
@@ -66,7 +67,7 @@ You can ask us to:
 
 - give you a copy of your data (access);
 - correct it (rectification);
-- delete it (erasure). To request account deletion, email privacy@paperweave.tech;
+- delete it (erasure). Delete your account at [/account](/account);
 - limit how we use it (restriction);
 - give you your data in a reusable form (portability). Owners and editors can download the source files of their papers as a ZIP.
 - stop using it where we rely on legitimate interests (objection).
