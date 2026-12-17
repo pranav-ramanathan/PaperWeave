@@ -101,9 +101,13 @@
   gap: 0 0.75rem;
   padding: 0.5rem 0;
 }
+:root.history {
+  font-variant-numeric: tabular-nums;
+}
 :root.history .history-body {
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
@@ -121,8 +125,9 @@
   font-weight: 600;
 }
 :root.history .history-number {
+  margin-left: 0.25rem;
   color: var(--muted-foreground);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 400;
 }
 :root.history .history-note {
@@ -296,16 +301,19 @@
   color: var(--muted-foreground);
 }
 :root.history .diff .added {
-  background: color-mix(in oklch, var(--added) 45%, transparent);
+  background: color-mix(in oklch, var(--added) 22%, transparent);
 }
 :root.history .diff .removed {
-  background: color-mix(in oklch, var(--removed) 45%, transparent);
+  background: color-mix(in oklch, var(--removed) 22%, transparent);
 }
+/* The words that changed: the same colours as review, only a little deeper; no underline or
+   strike-through to shout over the text. */
 :root.history .diff ins {
-  background: var(--added);
+  background: color-mix(in oklch, var(--added) 60%, transparent);
+  text-decoration: none;
 }
 :root.history .diff del {
-  background: var(--removed);
+  background: color-mix(in oklch, var(--removed) 60%, transparent);
 }
 
 /* Comparing with another version: the same cards as the comparison above it, stacked. */

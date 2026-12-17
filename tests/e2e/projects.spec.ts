@@ -970,6 +970,7 @@ test(
     await expect(status).toHaveText('All edits saved.');
 
     // The owner is shown what goes, and nothing has gone yet.
+    await page.getByText('Advanced', { exact: true }).click();
     await page.getByRole('link', { name: 'Delete this paper…' }).click();
     await expect(page.getByRole('heading', { name: `Delete \u201C${name}\u201D` })).toBeVisible();
     await expect(page.getByRole('main')).toContainText('one file');
@@ -984,6 +985,7 @@ test(
     await expect(page.getByRole('heading', { name })).toBeVisible();
 
     await page.goto(`${paper}/overview`);
+    await page.getByText('Advanced', { exact: true }).click();
     await page.getByRole('link', { name: 'Delete this paper…' }).click();
     await expect(page.getByRole('main')).toContainText('It cannot be undone');
     // Without the paper's exact name nothing is deleted, and the page says why.
@@ -992,6 +994,7 @@ test(
     await expect(page.getByRole('main').getByRole('alert')).toContainText('Nothing was deleted');
     await page.goto(`${paper}/overview`);
     await expect(page.getByRole('heading', { name })).toBeVisible();
+    await page.getByText('Advanced', { exact: true }).click();
     await page.getByRole('link', { name: 'Delete this paper…' }).click();
     await page.getByLabel(/To confirm, type the paper/).fill(name);
     await page.getByRole('button', { name: 'Delete this paper for everyone' }).click();
@@ -1049,6 +1052,7 @@ test('the owner hands the paper to an editor', { tag: '@a11y' }, async ({ browse
   );
   await expect(guest.page.getByRole('button')).toHaveCount(0);
 
+  await owner.page.getByText('Advanced', { exact: true }).click();
   await owner.page.getByRole('link', { name: 'Hand this paper to someone else…' }).click();
   await expect(owner.page.getByRole('main')).toContainText('You cannot take it back');
   await audit(owner.page, 'the page that asks before a paper is handed over');

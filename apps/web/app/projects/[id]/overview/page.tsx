@@ -22,6 +22,7 @@ import {
   olderAutoRevisions,
   REVISIONS_SHOWN,
   listThreads,
+  latestBuilds,
   modelProcessing,
 } from '@paperweave/server';
 import { notFound } from 'next/navigation';
@@ -42,6 +43,8 @@ import { OnThisPage } from '../sections/OnThisPage';
 import { HandOver, People } from '../sections/People';
 import { Review } from '../sections/Review';
 import { RevisionsSection } from '../sections/Revisions';
+import { Advanced, Part, Summary } from './Parts';
+import './overview.css';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,6 +108,7 @@ async function Project({
     languageSettings(db(), user.id, id),
     modelProcessing(db(), user.id, id),
     firstSteps(db(), user.id, id),
+    latestBuilds(db(), user.id, id),
   ]).catch((err) => {
     // Not a member, or no such paper: the two look the same from outside.
     if (err instanceof AppError && err.code === 'not_found') notFound();
@@ -126,6 +130,7 @@ async function Project({
     language,
     allowModel,
     steps,
+    builds,
   ] = loaded;
   // The oldest automatic revision shown, and how many there are before it.
   const heldAway = await heldNow(db(), user.id, id);
@@ -181,6 +186,13 @@ async function Project({
       />
       <RenamedNotice renamed={query.renamed} name={project.name} />
       <Rename id={id} name={project.name} owner={owner} />
+      <Summary
+        build={builds.latest}
+        change={revisions[0]}
+        people={members.length}
+        review={openThreads.length + openProposals.length}
+        id={id}
+      />
 
       <FirstSteps steps={steps} owner={owner} />
       <DescribedNotice described={query.described} />
@@ -194,65 +206,89 @@ async function Project({
       <MovedNotice moved={query.moved} places={query.places} />
       <RelabelledNotice relabelled={query.relabelled} places={query.places} />
 
-      <Files id={id} project={project} files={files} report={report} heldAway={heldAway} />
+      <Part lede="What the paper is built from, and the file the build starts at.">
+        <Files id={id} project={project} files={files} report={report} heldAway={heldAway} />
+      </Part>
 
-      <Labels id={id} labels={labels} canWrite={canWrite} show={showLabels} />
+      <Part lede="Each label the paper defines, and where it is referred to.">
+        <Labels id={id} labels={labels} canWrite={canWrite} show={showLabels} />
+      </Part>
 
-      <Bibliography
-        id={id}
-        cited={cited}
-        checks={checks}
-        reviewer={reviewer}
-        allEntries={query.entries === 'all'}
-        show={showBibliography}
-      />
+      <Part lede="The works the paper cites, and whether each one checks out.">
+        <Bibliography
+          id={id}
+          cited={cited}
+          checks={checks}
+          reviewer={reviewer}
+          allEntries={query.entries === 'all'}
+          show={showBibliography}
+        />
+      </Part>
 
-      <Data
-        id={id}
-        dataFiles={dataFiles}
-        datasets={datasets}
-        charts={charts}
-        heldReads={heldReads}
-        canWrite={canWrite}
-        show={showData}
-      />
+      <Part lede="Tables the paper reads, and the charts drawn from them.">
+        <Data
+          id={id}
+          dataFiles={dataFiles}
+          datasets={datasets}
+          charts={charts}
+          heldReads={heldReads}
+          canWrite={canWrite}
+          show={showData}
+        />
+      </Part>
 
-      <Review id={id} openThreads={openThreads} openProposals={openProposals} show={showReview} />
+      <Part lede="Comments and suggested changes still waiting for an answer.">
+        <Review id={id} openThreads={openThreads} openProposals={openProposals} show={showReview} />
+      </Part>
 
-      <LanguageSection id={id} language={language} canWrite={canWrite} saved={query.language} />
+      <Part lede="How spelling is checked, and the words it should leave alone.">
+        <LanguageSection id={id} language={language} canWrite={canWrite} saved={query.language} />
+      </Part>
 
-      <Assistance id={id} owner={owner} allowModel={allowModel} saved={query.assistance} />
+      <Part lede="Whether passages may be sent to a language model when someone asks.">
+        <Assistance id={id} owner={owner} allowModel={allowModel} saved={query.assistance} />
+      </Part>
 
-      <RevisionsSection
-        id={id}
-        project={project}
-        revisions={revisions}
-        heldBy={heldBy}
-        olderAutos={olderAutos}
-        oldestAuto={oldestAuto}
-        olderThan={olderThan}
-        saved={query.revision}
-        restored={query.restored}
-        building={query.building}
-      />
+      <Part lede="Saved states of the paper, made at each build or by name.">
+        <RevisionsSection
+          id={id}
+          project={project}
+          revisions={revisions}
+          heldBy={heldBy}
+          olderAutos={olderAutos}
+          oldestAuto={oldestAuto}
+          olderThan={olderThan}
+          saved={query.revision}
+          restored={query.restored}
+          building={query.building}
+        />
+      </Part>
 
-      <People
-        id={id}
-        userId={user.id}
-        members={members}
-        owner={owner}
-        saved={query.saved}
-        cancelled={query.cancelled}
-        removed={query.removed}
-        newOwner={query.owner}
-      />
+      <Part lede="Who can open the paper, and what each person may do.">
+        <People
+          id={id}
+          userId={user.id}
+          members={members}
+          owner={owner}
+          saved={query.saved}
+          cancelled={query.cancelled}
+          removed={query.removed}
+          newOwner={query.owner}
+        />
+      </Part>
 
       {owner && (
         <>
-          <HandOver id={id} />
-          <PendingInvitations id={id} pending={pending} />
-          <Invite id={id} invited={query.invited} />
-          <Delete id={id} />
+          <Part>
+            <PendingInvitations id={id} pending={pending} />
+          </Part>
+          <Part lede="They get an email with a link that adds them to this paper.">
+            <Invite id={id} invited={query.invited} />
+          </Part>
+          <Advanced>
+            <HandOver id={id} />
+            <Delete id={id} />
+          </Advanced>
         </>
       )}
     </>

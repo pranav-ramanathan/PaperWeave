@@ -1,0 +1,183 @@
+/*
+ * The paper's overview as a settings page: the title, the paper at a glance, then calm sections
+ * divided by hairlines, each a heading and a line saying what it is for, beside what it holds.
+ * Loaded by overview/page.tsx only, after next.css, whose `:root.paper` rules these refine.
+ */
+main.paper[data-ui='next'] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The title: the paper's name, set as the title of a paper. */
+main.paper[data-ui='next'] .paper-title {
+  padding-top: 40px;
+  padding-bottom: 24px;
+}
+main.paper[data-ui='next'] .paper-title h1 {
+  font-size: 32px;
+  line-height: 1.15;
+  max-width: 30ch;
+}
+@media (min-width: 64rem) {
+  main.paper[data-ui='next'] .paper-title h1 {
+    font-size: 44px;
+    line-height: 1.08;
+  }
+}
+main.paper[data-ui='next'] .paper-title span {
+  font-size: 14px;
+}
+
+/* The paper at a glance: four figures in a row, ruled above and below. */
+main.paper[data-ui='next'] .ov-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 32px;
+  border-block: 1px solid var(--border);
+}
+main.paper[data-ui='next'] .ov-summary > div {
+  padding: 12px 16px 14px 0;
+}
+main.paper[data-ui='next'] .ov-summary > div + div {
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+main.paper[data-ui='next'] .ov-summary > div:nth-child(3) {
+  padding-left: 0;
+  border-left: 0;
+  border-top: 1px solid var(--border);
+}
+main.paper[data-ui='next'] .ov-summary > div:nth-child(4) {
+  border-top: 1px solid var(--border);
+}
+@media (min-width: 48rem) {
+  main.paper[data-ui='next'] .ov-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  main.paper[data-ui='next'] .ov-summary > div:nth-child(n) {
+    border-top: 0;
+  }
+  main.paper[data-ui='next'] .ov-summary > div:nth-child(3) {
+    padding-left: 16px;
+    border-left: 1px solid var(--border);
+  }
+}
+main.paper[data-ui='next'] .ov-summary dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+main.paper[data-ui='next'] .ov-summary dd {
+  margin: 4px 0 0;
+  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+main.paper[data-ui='next'] .ov-summary dd small {
+  font-family: var(--pw-font-sans), system-ui, sans-serif;
+  font-size: 13px;
+}
+
+/* A section: a hairline above, the heading and the line saying what it is for, then what it holds.
+   The line is last in the section, so it is moved up under the heading. */
+main.paper[data-ui='next'] .ov-part {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 0;
+  border-top: 1px solid var(--border);
+}
+main.paper[data-ui='next'] .ov-part:not(:has(> h2)) {
+  display: none;
+}
+main.paper[data-ui='next'] .ov-part > * {
+  min-width: 0;
+}
+main.paper[data-ui='next'] .ov-part > h2:first-child {
+  order: -2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 24px;
+  line-height: 1.25;
+}
+main.paper[data-ui='next'] .ov-part > .ov-lede {
+  order: -1;
+}
+main.paper[data-ui='next'] .ov-lede {
+  margin: 4px 0 16px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.45;
+}
+main.paper[data-ui='next'] .ov-part > :nth-child(2) {
+  margin-top: 0;
+}
+/* A heading within a section (the import report) reads as a sub-heading. */
+main.paper[data-ui='next'] .ov-part > h2:not(:first-child) {
+  margin: 24px 0 8px;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+}
+
+/* Two columns of a form on a wide window: what a field is, then the field. */
+@media (min-width: 64rem) {
+  main.paper[data-ui='next']
+    .ov-part
+    form.stack:not(.card)
+    > label:not(:has(> input[type='checkbox'])) {
+    grid-template-columns: 13rem minmax(0, 30rem);
+    align-items: baseline;
+    column-gap: 24px;
+  }
+  main.paper[data-ui='next'] .ov-part form.stack:not(.card) > :is(small, button, fieldset) {
+    margin-left: calc(13rem + 24px);
+  }
+}
+
+/* Notices sit above the sections they speak of. */
+main.paper[data-ui='next'] .paper-flow > [role='status'],
+main.paper[data-ui='next'] .paper-flow > [role='alert'] {
+  margin-bottom: 16px;
+}
+
+/* Advanced: closed, at the foot of the page, with a hairline above. */
+main.paper[data-ui='next'] .ov-advanced {
+  margin: 0;
+  padding: 24px 0 48px;
+  border-top: 1px solid var(--border);
+}
+main.paper[data-ui='next'] .ov-advanced > summary {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+}
+main.paper[data-ui='next'] .ov-advanced > summary::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+main.paper[data-ui='next'] .ov-advanced[open] > summary::before {
+  transform: rotate(45deg);
+}
+main.paper[data-ui='next'] .ov-advanced > summary:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+main.paper[data-ui='next'] .ov-advanced[open] > summary {
+  background: none;
+}
+main.paper[data-ui='next'] .ov-advanced h2 {
+  margin: 24px 0 4px;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+}
