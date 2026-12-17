@@ -16,7 +16,7 @@ export default function Once({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   /** In the kit: which button it is drawn as (the primary one by default). */
-  variant?: 'default' | 'outline' | 'destructive';
+  variant?: 'default' | 'outline' | 'destructive' | 'link';
 }) {
   const { pending } = useFormStatus();
   const next = useKit();

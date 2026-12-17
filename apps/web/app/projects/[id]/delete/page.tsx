@@ -4,7 +4,9 @@ import Link from '../../../Go';
 import Once from '../../../Once';
 import Result from '../../../Result';
 import { db, requireUser } from '../../../../lib/server';
-import { FormPage, Say } from '../../../../components/form-page';
+import { Foot, FormPage, Say } from '../../../../components/form-page';
+import { Input } from '../../../../components/ui/input';
+import { Label } from '../../../../components/ui/label';
 import { deletePaperAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,14 +37,15 @@ export default async function DeletePaper({
   );
   if (!holds)
     return (
-      <FormPage title="Delete a paper" back={back}>
+      <FormPage title="Delete a paper">
         <Say role="alert">Only the owner of a paper can delete it.</Say>
+        <Foot>{back}</Foot>
       </FormPage>
     );
   return (
-    <FormPage danger title={<>Delete “{holds.name}”</>} back={back}>
+    <FormPage danger title={<>Delete “{holds.name}”</>}>
       {error && <Result alert>{error}</Result>}
-      <p>
+      <p className="warn">
         Deleting this paper takes it away from everyone on it, at once and for good:{' '}
         {count(holds.files, 'file', 'files')}, {count(holds.revisions, 'revision', 'revisions')},
         and every build, comment, proposed change and chart.{' '}
@@ -59,12 +62,29 @@ export default async function DeletePaper({
         </a>{' '}
         first. Nothing has been deleted yet.
       </p>
-      <form action={deletePaperAction.bind(null, id)}>
-        <label>
-          To confirm, type the paper’s name exactly: {holds.name}
-          <input name="name" required autoComplete="off" maxLength={200} />
-        </label>
-        <Once type="submit">Delete this paper for everyone</Once>
+      <form className="blanks" action={deletePaperAction.bind(null, id)}>
+        {/* The sentence is the field's name (the tests and a screen reader find it by it); the
+            small capitals over the blank only say what goes on the line. */}
+        <p id="confirm-name">
+          To confirm, type the paper’s name exactly: <em>{holds.name}</em>
+        </p>
+        <div className="field">
+          <Label htmlFor="name">The paper’s name</Label>
+          <Input
+            id="name"
+            name="name"
+            aria-labelledby="confirm-name"
+            required
+            autoComplete="off"
+            maxLength={200}
+          />
+        </div>
+        <Foot>
+          <Once type="submit" variant="destructive">
+            Delete this paper for everyone
+          </Once>
+          {back}
+        </Foot>
       </form>
     </FormPage>
   );

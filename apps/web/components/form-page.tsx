@@ -5,12 +5,14 @@ import { SmallPage } from './small-page';
 /**
  * The frame of a page that shows what a form would do and asks before it does it: rename or
  * delete a file, rename a label, hand a paper over, delete it, describe a data file, draw a chart,
- * the checks before submitting, two revisions side by side. The <main className="page">
- * and <header className="bar"> (heading, then the way back), on one sheet (components/small-page.tsx),
- * styled by `.form-sheet` in app/next/pages.css.
+ * the checks before submitting, two revisions side by side. A slip (components/small-page.tsx):
+ * the question as its title, a sentence or two, blanks to fill in, and at its foot (`Foot`) the
+ * one thing it does with the way back beside it. Set by next/slips.css; `.form-sheet` also takes
+ * what next/pages.css has for the tables and lists of the longer pages.
  *
- * `danger`: the page asks "are you sure" of something that cannot be undone, so its submit button
- * is the one place a solid red button is allowed (PLAN.md section 4).
+ * `back` is the way back for a page that has no foot: a quiet link at the head, after the title.
+ * `danger`: the page asks "are you sure" of something that cannot be undone. Its button is ruled
+ * and lettered in red, never filled (.claude/design/DESIGN.md).
  */
 export function FormPage({
   title,
@@ -21,7 +23,7 @@ export function FormPage({
   before,
 }: {
   title: ReactNode;
-  back: ReactNode;
+  back?: ReactNode;
   children?: ReactNode;
   wide?: boolean;
   danger?: boolean;
@@ -31,8 +33,8 @@ export function FormPage({
   return (
     <SmallPage wide={wide} className={`form-sheet${danger ? ' danger' : ''}`}>
       {before}
-      <header className="bar flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="min-w-0 flex-[1_1_14rem]">{title}</h1>
+      <header className="bar">
+        <h1>{title}</h1>
         {back}
       </header>
       {children}
@@ -41,9 +43,17 @@ export function FormPage({
 }
 
 /**
+ * The foot of a slip: the one button, then the way back as a link beside it. Inside the form, so
+ * that the button is the form's.
+ */
+export function Foot({ children }: { children: ReactNode }) {
+  return <div className="slip-foot">{children}</div>;
+}
+
+/**
  * What the page says about itself when something is wrong or has changed: the app's notice (the
  * words keep the role, so the tests and "Problem: " find them). `tone` is only the colour of the
- * edge and the icon.
+ * rule at its left.
  */
 export function Say({
   role,
