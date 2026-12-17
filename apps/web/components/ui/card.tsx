@@ -2,8 +2,8 @@ import * as React from 'react';
 import { cn } from '../../lib/utils';
 
 /*
- * shadcn's card with the plan's shape: sheet colour, a hairline edge, 8 px radius and the `rest`
- * shadow (PLAN.md section 3). Cards are for things a person acts on; sections of a page are
+ * shadcn's card in the system of .claude/design/DESIGN.md: sheet colour, a hairline edge, 8 px
+ * radius, flat (no shadow: the paper is the only thing that casts one). Cards are for things a person acts on; sections of a page are
  * ruled headings, not cards.
  */
 function Card({
@@ -16,7 +16,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-lg border border-border bg-card py-(--card-spacing) text-sm text-card-foreground shadow-(--shadow-rest) [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg',
+        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-lg border border-border bg-card py-(--card-spacing) text-sm text-card-foreground [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg',
         className,
       )}
       {...props}
@@ -42,7 +42,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-title"
       className={cn(
-        'font-heading text-base leading-snug font-[650] group-data-[size=sm]/card:text-sm',
+        'font-heading text-lead font-semibold group-data-[size=sm]/card:text-body',
         className,
       )}
       {...props}
@@ -80,10 +80,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-footer"
-      className={cn(
-        'flex items-center rounded-b-lg border-t bg-muted/50 p-(--card-spacing)',
-        className,
-      )}
+      className={cn('flex items-center rounded-b-lg border-t p-(--card-spacing)', className)}
       {...props}
     />
   );

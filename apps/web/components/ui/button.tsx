@@ -4,7 +4,10 @@ import { Slot } from 'radix-ui';
 import { cn } from '../../lib/utils';
 
 /*
- * shadcn's button (radix-nova) with the plan's changes (PLAN.md sections 3 and 4):
+ * shadcn's button (radix-nova) in the system of .claude/design/DESIGN.md: primary is the one
+ * ink-indigo fill; secondary and outline are a hairline on the sheet; ghost is text until hovered;
+ * destructive is red text with a red hairline. Flat: no shadow on any variant. Weight 600, 6 px.
+ * From the plan (PLAN.md sections 3 and 4):
  *  - no soft focus ring: the solid 2 px outline of next.css (:focus-visible) shows, so no
  *    `outline-none` and no `ring-*` here; an invalid button is told by its edge, not a glow;
  *  - 28 px (sm) in toolbars, 32 px (default) in forms, never under 24 px; at least 40 px tall
@@ -13,17 +16,19 @@ import { cn } from '../../lib/utils';
  *    sheet colour, the quiet fills from the tokens.
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding py-0.5 text-sm font-medium whitespace-nowrap transition-colors duration-(--pw-fast) ease-[cubic-bezier(0.2,0,0,1)] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [@media(pointer:coarse)]:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding py-0.5 text-sm font-semibold whitespace-nowrap transition-colors duration-(--pw-fast) ease-[cubic-bezier(0.2,0,0,1)] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [@media(pointer:coarse)]:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default:
+          'bg-primary text-primary-foreground hover:bg-primary/90 aria-expanded:bg-primary/90',
         outline:
           'border-border bg-card text-foreground hover:bg-muted aria-expanded:bg-muted dark:border-input',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_8%)] aria-expanded:bg-secondary',
+          'border-border bg-card text-foreground hover:border-line-strong hover:bg-muted aria-expanded:bg-muted dark:border-input',
         ghost: 'hover:bg-muted hover:text-foreground aria-expanded:bg-muted',
-        destructive: 'bg-transparent text-destructive hover:bg-destructive/10',
+        destructive:
+          'border-destructive/40 bg-transparent text-destructive hover:border-destructive hover:bg-destructive/10',
         link: 'text-primary underline underline-offset-4 hover:no-underline',
       },
       size: {

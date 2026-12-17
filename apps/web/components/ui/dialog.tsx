@@ -13,7 +13,8 @@ import { useOverlayContainer } from './overlay-root';
  *    the new look's tokens and sits inside a landmark;
  *  - no blur behind it (it costs frames and hides the text being worked on): the overlay is the
  *    ink colour at 40 %;
- *  - 34 rem wide at most, 11 px radius (rounded-xl), the `lift` shadow, title in the heading face;
+ *  - 34 rem wide at most, 10 px radius (rounded-xl, --radius-dialog), a hairline edge and the
+ *    one `lift` shadow, 24 px inside, the title in Literata at the heading size (20 px);
  *  - no animation classes: the kit's animate-in utilities come from a package this app does not
  *    have, and nothing moves, so reduced motion is respected by construction.
  * The caller names the field to focus on open with onOpenAutoFocus and the place focus goes back
@@ -72,7 +73,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-lift ring-1 ring-border outline-none sm:max-w-[34rem]',
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover p-6 text-sm text-popover-foreground shadow-lift ring-1 ring-border outline-none sm:max-w-[34rem]',
           className,
         )}
         {...props}
@@ -80,7 +81,7 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button variant="ghost" className="absolute top-2 right-2" size="icon-sm">
+            <Button variant="ghost" className="absolute top-3 right-3" size="icon-sm">
               <XIcon />
               <span className="sr-only">Close</span>
             </Button>
@@ -113,7 +114,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end',
+        '-mx-6 -mb-6 flex flex-col-reverse gap-2 rounded-b-xl border-t px-6 py-4 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}
@@ -132,7 +133,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('font-heading text-lg leading-tight font-[650]', className)}
+      className={cn('font-heading text-heading font-semibold', className)}
       {...props}
     />
   );

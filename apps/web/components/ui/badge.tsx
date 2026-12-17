@@ -5,11 +5,12 @@ import { cn } from '../../lib/utils';
 
 /*
  * shadcn's badge, as the status pill: a tinted wash with the kind's text colour and line (PLAN.md
- * section 3). The kinds are PaperWeave's own variants; colour is never the only sign, so a badge
+ * section 3). Only for a small status (a paper's state, a review's kind); never as decoration
+ * ("New", "Beta") and never as a button. The kinds are PaperWeave's own variants; colour is never the only sign, so a badge
  * always holds words (and, in the app, an icon).
  */
 const badgeVariants = cva(
-  'group/badge inline-flex min-h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-[550] whitespace-nowrap transition-colors [&>svg]:pointer-events-none [&>svg]:size-3 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive',
+  'group/badge inline-flex min-h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-caption font-semibold whitespace-nowrap transition-colors [&>svg]:pointer-events-none [&>svg]:size-3 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive',
   {
     variants: {
       variant: {
