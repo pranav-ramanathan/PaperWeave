@@ -252,7 +252,7 @@
   outline-offset: 0;
   border-left-color: var(--kind);
   box-shadow: inset 2px 0 0 var(--kind);
-  background: color-mix(in oklch, var(--kind-wash) 45%, transparent);
+  background: color-mix(in oklch, var(--kind) 7%, transparent);
 }
 /* No halo round it (motion.css draws one for a card that is a box): a note in the margin casts
    no shadow. The class is said twice so this wins over motion.css, which is read later. */
@@ -409,6 +409,27 @@ strong.review-person {
 }
 /* Buttons stand a word apart wherever two follow one another, in a row of actions or in a line. */
 .review-act:not(:last-child) {
+  margin-inline-end: 0.875rem;
+}
+/* A comment's actions read as one quiet line: Edit and Delete of its last comment, then Show in
+   the text, Resolve and Reply, wrapping as words do. The list and the rows of actions (Threads.tsx)
+   are set inline for that; each earlier comment keeps its own block. */
+.threads article.review-card {
+  display: block;
+}
+.threads article.review-card > * + * {
+  margin-top: 0.5rem;
+}
+.threads article.review-card > ol,
+.threads article.review-card > ol > li:last-child,
+.threads article.review-card > ol ~ .review-actions {
+  display: inline;
+}
+.threads article.review-card > ol > li:not(:last-child) {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.threads article.review-card .review-act {
   margin-inline-end: 0.875rem;
 }
 .review-act-primary {

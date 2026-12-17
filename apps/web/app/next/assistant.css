@@ -596,6 +596,15 @@ ol.assistant-md-list {
   cursor: not-allowed;
 }
 
+/* Until there is something to send, Send is an outline: the filled ink button is for when it
+   can be pressed. */
+.assistant-composer-foot button[type='submit']:disabled {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
 .assistant-composer-foot {
   display: flex;
   flex-wrap: wrap;

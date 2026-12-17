@@ -71,6 +71,8 @@ type SectionId = (typeof SECTIONS)[number]['id'];
 const GROUP = 'grid scroll-mt-12 gap-3 sm:scroll-mt-2';
 const HEAD = 'sheet-subsection outline-none';
 // A setting, written as a sentence with a choice in it.
+/** A blank and the words that introduce it: they wrap together, never apart. */
+const KEPT = 'inline-flex max-w-full min-w-0 items-baseline gap-x-2.5 whitespace-nowrap';
 const SAID =
   'flex flex-wrap items-baseline gap-x-2.5 gap-y-1.5 font-roman text-[1.1875rem] leading-8 [&_select]:font-sans';
 
@@ -278,49 +280,53 @@ export function SettingsModal({
                 Typesetting
               </h3>
               <div className={SAID}>
-                <span>Typeset this paper with</span>
-                <NativeSelect
-                  id={compilerFieldId}
-                  name="compiler"
-                  aria-label="Compiler"
-                  className="pr-7!"
-                  value={compilerDraft}
-                  onChange={(e) => {
-                    setCompilerDraft(e.target.value);
-                    setSavedNotice('');
-                  }}
-                  disabled={!writable || saving}
-                >
-                  {COMPILER_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <span>starting from</span>
-                <NativeSelect
-                  id={rootFieldId}
-                  name="rootFileId"
-                  aria-label="Root file"
-                  value={rootDraft}
-                  onChange={(e) => {
-                    setRootDraft(e.target.value);
-                    setSavedNotice('');
-                  }}
-                  disabled={!writable || saving || texFiles.length === 0}
-                  wrapperClassName="min-w-0 max-w-full"
-                  className="pr-7! font-mono text-[0.8125rem]!"
-                >
-                  {texFiles.length === 0 ? (
-                    <option value="">No editable .tex or .ltx files</option>
-                  ) : (
-                    texFiles.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.path}
+                <span className={KEPT}>
+                  <span>Typeset this paper with</span>
+                  <NativeSelect
+                    id={compilerFieldId}
+                    name="compiler"
+                    aria-label="Compiler"
+                    className="pr-7!"
+                    value={compilerDraft}
+                    onChange={(e) => {
+                      setCompilerDraft(e.target.value);
+                      setSavedNotice('');
+                    }}
+                    disabled={!writable || saving}
+                  >
+                    {COMPILER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
-                    ))
-                  )}
-                </NativeSelect>
+                    ))}
+                  </NativeSelect>
+                </span>
+                <span className={KEPT}>
+                  <span>starting from</span>
+                  <NativeSelect
+                    id={rootFieldId}
+                    name="rootFileId"
+                    aria-label="Root file"
+                    value={rootDraft}
+                    onChange={(e) => {
+                      setRootDraft(e.target.value);
+                      setSavedNotice('');
+                    }}
+                    disabled={!writable || saving || texFiles.length === 0}
+                    wrapperClassName="min-w-0 max-w-full"
+                    className="pr-7! font-mono text-[0.8125rem]!"
+                  >
+                    {texFiles.length === 0 ? (
+                      <option value="">No editable .tex or .ltx files</option>
+                    ) : (
+                      texFiles.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.path}
+                        </option>
+                      ))
+                    )}
+                  </NativeSelect>
+                </span>
               </div>
             </section>
 
