@@ -30,7 +30,7 @@ function NativeSelect({
         data-slot="native-select"
         data-size={size}
         className={cn(
-          'min-h-8 w-full min-w-0 appearance-none rounded-md border border-input bg-card py-1 pr-8 pl-2.5 text-sm text-foreground transition-colors duration-(--pw-fast) placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive data-[size=sm]:min-h-7 data-[size=sm]:py-0.5 [@media(pointer:coarse)]:min-h-10',
+          'min-h-8 w-full min-w-0 appearance-none rounded-[6px] border border-input bg-card py-1 pr-8 pl-2.5 text-sm text-foreground transition-colors duration-(--pw-fast) hover:border-line-strong focus-visible:border-ink placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive data-[size=sm]:min-h-7 data-[size=sm]:py-0.5 [@media(pointer:coarse)]:min-h-10',
           className,
         )}
         {...props}

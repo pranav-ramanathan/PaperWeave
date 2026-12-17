@@ -2,9 +2,9 @@ import * as React from 'react';
 import { cn } from '../../lib/utils';
 
 /*
- * shadcn's card with the plan's shape: sheet colour, a hairline edge, 8 px radius and the `rest`
- * shadow (PLAN.md section 3). Cards are for things a person acts on; sections of a page are
- * ruled headings, not cards.
+ * A card, where one is still used: flat and square, a hairline and nothing else, no shadow and no
+ * band at its foot. It should almost disappear. A screen is a sheet (next/sheet.css) and a group
+ * on it is set apart by a rule or by space, so reach for this last (.claude/design/DESIGN.md).
  */
 function Card({
   className,
@@ -16,7 +16,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-lg border border-border bg-card py-(--card-spacing) text-sm text-card-foreground shadow-(--shadow-rest) [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg',
+        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-none border border-border bg-transparent py-(--card-spacing) text-sm text-card-foreground [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0',
         className,
       )}
       {...props}
@@ -29,7 +29,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card-header"
       className={cn(
-        'group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-lg px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)',
+        'group/card-header @container/card-header grid auto-rows-min items-start gap-1 px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)',
         className,
       )}
       {...props}
@@ -38,16 +38,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="card-title"
-      className={cn(
-        'font-heading text-base leading-snug font-[650] group-data-[size=sm]/card:text-sm',
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <div data-slot="card-title" className={cn('sheet-subsection', className)} {...props} />;
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {
@@ -80,10 +71,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-footer"
-      className={cn(
-        'flex items-center rounded-b-lg border-t bg-muted/50 p-(--card-spacing)',
-        className,
-      )}
+      className={cn('flex items-center border-t p-(--card-spacing)', className)}
       {...props}
     />
   );

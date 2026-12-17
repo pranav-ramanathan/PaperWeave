@@ -1,0 +1,422 @@
+/*
+ * Slips: the pages that ask one question (delete this paper, give it a new owner, rename or delete
+ * a file, rename a label, take up an invitation, sign in, nothing here). A slip is a small sheet on
+ * the desk (sheet.css: `sheet sheet-narrow`, or `sheet` where it shows lines of a file), drawn by
+ * components/small-page.tsx and components/form-page.tsx: the question as its title, a sentence
+ * or two, blanks to fill in, and at its foot the one button with the way back beside it.
+ *
+ * Every rule is prefixed by next.css's :where([data-ui='next']); `:root` is the page's <main>.
+ * A rule starts with `:root .slipsheet` so that it reaches no other page. Bare elements are set as
+ * printed matter; an element that has a class of its own is left to whoever gave it one, so a
+ * page can still set a note or an instrument on the slip in the sans face.
+ */
+
+/* The sheet of a slip: a column no wider than the sheet, with a long word broken, not cut off. */
+:root .slipsheet {
+  --sheet-pad-x: clamp(1.25rem, 6vw, 2.75rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+  padding-top: clamp(2rem, 5vw, 3.25rem);
+  padding-bottom: clamp(2.5rem, 6vw, 4rem);
+  overflow-wrap: break-word;
+}
+:root .slipsheet.sheet:not(.sheet-narrow) {
+  --sheet-pad-x: clamp(1.25rem, 6vw, 4.5rem);
+}
+/* A slip lies a little down the desk, not against the bar. */
+@media (min-width: 40.0625rem) {
+  :root .slipsheet {
+    margin-top: clamp(1.5rem, 7vh, 4.5rem);
+  }
+}
+@media (max-width: 40rem) {
+  :root .slipsheet {
+    padding-top: 1.25rem;
+  }
+}
+
+/* The question: the titling cut, at the size a slip can carry (a paper's name may be in it). */
+:root .slipsheet h1:not([class]) {
+  font-family: var(--font-titling);
+  font-size: clamp(1.75rem, 1.45rem + 1.3vw, 2.25rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+:root .slipsheet.sheet:not(.sheet-narrow) h1:not([class]) {
+  font-size: clamp(1.875rem, 1.4rem + 2vw, 2.625rem);
+}
+/* The name of a file or a label in the question: its own letters, a little smaller. */
+:root .slipsheet h1 code {
+  font-family: var(--font-mono);
+  font-size: 0.74em;
+  letter-spacing: -0.02em;
+}
+:root .slipsheet h2:not([class]) {
+  margin-top: 1rem;
+  font-family: var(--font-roman);
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+:root .slipsheet h3:not([class]) {
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* Reading text, on its measure. */
+:root .slipsheet p:not([class]),
+:root .slipsheet li:not([class]),
+:root .slipsheet .warn,
+:root .slipsheet .said,
+:root .slipsheet [role='alert'],
+:root .slipsheet [role='status'] {
+  max-width: 34rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+:root .slipsheet p code,
+:root .slipsheet li code {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+}
+:root .slipsheet ul:not([class]) {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+:root .slipsheet ol:not([class]) {
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+/* A link on the slip: ink, underlined (sheet.css `sheet-link`). */
+:root .slipsheet a:not([class]) {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .slipsheet a:not([class]):hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/*
+ * What the slip warns of: a sentence with a 2 px rule at its left in the colour of the mark, not
+ * a tinted box.
+ */
+:root .slipsheet .warn {
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--destructive);
+}
+:root .slipsheet em {
+  font-style: italic;
+}
+
+/* A table on a slip, ruled as booktabs rules it: heavy, light under the head, heavy; none between. */
+:root .slipsheet table:not([class]) {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1.5px solid var(--pw-ink);
+  border-bottom: 1.5px solid var(--pw-ink);
+}
+:root .slipsheet table:not([class]) :is(th, td) {
+  padding: 0.375rem 1.25rem 0.375rem 0;
+  border: 0;
+  text-align: left;
+  vertical-align: top;
+}
+:root .slipsheet table:not([class]) td {
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+:root .slipsheet table:not([class]) thead th {
+  border-bottom: 1px solid color-mix(in oklch, var(--pw-ink) 55%, transparent);
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+}
+
+/* The head of a form page: the question, then (on a page with no foot) the way back, quiet. */
+:root .slipsheet .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 0.25rem;
+}
+:root .slipsheet .bar h1 {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+:root .slipsheet .bar a {
+  font-size: 0.875rem;
+}
+
+/*
+ * The foot: the one button, then the way back as a link beside it. A rule above it where it ends
+ * a form that showed something (the lines of a file), so the foot is not lost under them.
+ */
+:root .slipsheet .slip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+:root .slipsheet .slip-foot a {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+/* A second way to send the form, said as a sentence: a link, and it may wrap. */
+:root .slipsheet .slip-foot button[data-variant='link'],
+:root .slipsheet .slip-foot button.underline {
+  min-height: 0;
+  padding: 0;
+  font-weight: 400;
+}
+
+/* A form on a slip: the sentence that asks, the blank, the foot. */
+:root .slipsheet form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1rem;
+}
+:root .slipsheet .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem;
+  width: 100%;
+  max-width: 34rem;
+}
+/*
+ * A blank on a form page. sheet.css draws it; next/pages.css boxes every field of a form page
+ * with a longer selector, so the blank is said again here, long enough to stand over that.
+ */
+:root .form-sheet .blanks [data-slot='label'] {
+  display: block;
+  width: auto;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}
+:root
+  .form-sheet
+  .blanks
+  :is(input, select):not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.125rem;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 1rem;
+}
+:root .form-sheet .blanks select:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  padding-right: 2rem;
+}
+:root
+  .form-sheet
+  .blanks
+  :is(input, select):not([type='checkbox']):not([type='radio']):not([type='hidden']):hover {
+  border-bottom-color: var(--pw-ink);
+}
+:root
+  .form-sheet
+  .blanks
+  :is(input, select):not([type='checkbox']):not([type='radio']):not([type='hidden']):focus-visible {
+  outline: none;
+  border-bottom-color: var(--pw-ink);
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+
+/*
+ * The page that asks "are you sure" of what cannot be undone. Its button is still the one thing
+ * the slip does, but it is not ink and never a red block: red letters in a red rule.
+ */
+:root .form-sheet.danger form button[type='submit'] {
+  border-color: var(--destructive);
+  background: transparent;
+  color: var(--destructive);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .form-sheet.danger form button[type='submit']:hover {
+    background: color-mix(in oklch, var(--destructive) 9%, transparent);
+  }
+}
+
+/*
+ * The lines a change would touch, on the slip: no box round them. The name of the file as a
+ * small-capital head would lose its letters' case, so it stays in its own letters over a hairline,
+ * and the lines hang under it. The + and - carry the meaning (functional.css); the tint is the
+ * mark of a line added or taken away.
+ */
+:root .slipsheet section[aria-label] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+:root .slipsheet section[aria-label] > h2 {
+  margin: 0.5rem 0 0;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--pw-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+:root .slipsheet section[aria-label] > h2 code {
+  font-size: 1em;
+}
+:root .slipsheet .lines {
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+:root .slipsheet .lines > span {
+  padding-left: calc(0.25rem + 2ch);
+  padding-right: 0.25rem;
+}
+/* A line taken away and the line put in its place: each its own row, hung under its sign. */
+:root .slipsheet .lines > span:has(> span) {
+  padding: 0;
+  text-indent: 0;
+}
+:root .slipsheet .lines > span > span {
+  display: block;
+  padding: 0 0.25rem 0 calc(0.25rem + 2ch);
+  text-indent: -2ch;
+}
+
+/*
+ * The longer form pages (a data file, a chart, the checks before submitting): what pages.css
+ * boxes is ruled here. A field that is not a blank is an instrument: a hairline, 6 px, ink when it
+ * has the keyboard. A group of choices has no box round it. A table is ruled as booktabs rules it.
+ */
+:root .form-sheet label:not([data-slot]) {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+:root
+  .form-sheet
+  :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  border-radius: 6px;
+}
+:root .form-sheet input[type='checkbox'] {
+  accent-color: var(--pw-ink);
+}
+:root .form-sheet fieldset {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+:root .form-sheet legend {
+  padding-inline: 0;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}
+:root .form-sheet .wide {
+  border: 0;
+  border-radius: 0;
+}
+:root .form-sheet th,
+:root .form-sheet td {
+  padding-inline: 0 1.25rem;
+  border-bottom: 0;
+}
+:root .form-sheet thead th {
+  border-bottom: 1px solid color-mix(in oklch, var(--pw-ink) 55%, transparent);
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+}
+:root .form-sheet img.chart {
+  border-radius: 0;
+}
+
+/*
+ * The longer forms as blanks too (a chart, a data file): each plain label is small capitals over
+ * its ruled line, on a measure, not a column of boxes the width of the sheet. What is typed on the
+ * line is in the sans face, as in every field.
+ */
+:root .form-sheet .blanks label:not([data-slot]):not(:has(> input[type='checkbox'])) {
+  max-width: 28rem;
+  gap: 0.125rem;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}
+:root
+  .form-sheet
+  .blanks
+  :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground);
+}
+:root .form-sheet .blanks label:has(> input[type='checkbox']) {
+  align-items: baseline;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+:root .form-sheet .blanks textarea {
+  border-radius: 0;
+  border-color: var(--line-strong);
+  background: transparent;
+}
+:root .form-sheet .blanks td :is(input, select) {
+  min-height: 1.75rem;
+}
+:root .form-sheet .blanks small {
+  margin-top: -0.5rem;
+}
+
+/*
+ * Help under a field, on a slip whose form is the page's own (signing in, a new account): a note
+ * in the sans face, small and quiet (sheet.css `sheet-note`), not reading text.
+ */
+:root .slipsheet:not(.form-sheet) form p:not([class]) {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+/*
+ * `.slip` is next/landing.css's name for its own small sheet (a page that is not there, a page
+ * that could not be shown); the frame here is `.slipsheet`, so that neither sets the other's text.
+ */

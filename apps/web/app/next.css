@@ -39,6 +39,7 @@
 @import './next/assistant.css';
 @import './next/sheet.css';
 @import './next/landing.css';
+@import './next/slips.css';
 
 /*
  * Dark is on the scope element or on any element above it (<html data-theme='dark'>, which the

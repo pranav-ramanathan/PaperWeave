@@ -4,7 +4,7 @@ import Link from '../../../../../Go';
 import Once from '../../../../../Once';
 import { notFound } from 'next/navigation';
 import { blobs, db, requireUser } from '../../../../../../lib/server';
-import { FormPage, Say } from '../../../../../../components/form-page';
+import { Foot, FormPage, Say } from '../../../../../../components/form-page';
 import { renameFileAction } from '../../../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,21 +35,21 @@ export default async function RenameFile({
   );
   if (typeof proposal === 'string')
     return (
-      <FormPage title="Rename a file" back={back}>
+      <FormPage title="Rename a file">
         <Say role="alert">{proposal}</Say>
+        <Foot>{back}</Foot>
       </FormPage>
     );
   const files = [...new Set(proposal.changes.map((c) => c.path))];
   const lines = proposal.changes.length;
   return (
     <FormPage
-      wide
+      wide={lines > 0}
       title={
         <>
           Rename <code>{proposal.from}</code> to <code>{proposal.to}</code>
         </>
       }
-      back={back}
     >
       {error && <Result alert>{error}</Result>}
       {lines === 0 ? (
@@ -72,7 +72,7 @@ export default async function RenameFile({
             <code>{path}</code>
           </h2>
           {/* The - and + at the start of each line carry the meaning; the shading only helps. */}
-          <pre className="diff">
+          <pre className="diff lines">
             {proposal.changes
               .filter((c) => c.path === path)
               .map((c) => (
@@ -93,16 +93,19 @@ export default async function RenameFile({
       <form action={renameFileAction.bind(null, id, fileId)}>
         <input type="hidden" name="to" value={proposal.to} />
         <input type="hidden" name="digest" value={proposal.digest} />
-        <Once type="submit" name="how" value="all">
-          {lines === 0
-            ? 'Rename'
-            : `Rename and update ${lines === 1 ? 'that line' : `those ${lines} lines`}`}
-        </Once>{' '}
-        {lines > 0 && (
-          <Once type="submit" name="how" value="only" variant="outline">
-            Rename only. The paper will not build until those lines are fixed.
+        <Foot>
+          <Once type="submit" name="how" value="all">
+            {lines === 0
+              ? 'Rename'
+              : `Rename and update ${lines === 1 ? 'that line' : `those ${lines} lines`}`}
           </Once>
-        )}
+          {lines > 0 && (
+            <Once type="submit" name="how" value="only" variant="link">
+              Rename only. The paper will not build until those lines are fixed.
+            </Once>
+          )}
+          {back}
+        </Foot>
       </form>
     </FormPage>
   );

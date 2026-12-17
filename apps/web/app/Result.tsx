@@ -1,6 +1,5 @@
 'use client';
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
-import { CircleCheck, Icon, TriangleAlert } from '../components/icon';
 import { useKit } from '../components/kit';
 import { pressedYet } from '../lib/pressed';
 import { cn } from '../lib/utils';
@@ -12,7 +11,8 @@ const isServer = () => false;
 /**
  * What a form on the page said, taken from the address. It has the keyboard when it appears or
  * says something new, so the next Tab goes on from the form that was sent. Next leaves focus alone
- * on a navigation. Where the page has the kit it is drawn as a notice (components/notice.tsx): the words are
+ * on a navigation. Where the page has the kit it is drawn as a notice (components/notice.tsx): a
+ * problem is a line with a 2 px rule at its left, anything else is plain quiet text. The words are
  * still the live region, and the one that has the keyboard.
  *
  * A line that comes with the page is on the screen before the page's scripts start, and the person
@@ -41,18 +41,14 @@ export default function Result(props: { children: ReactNode; alert?: boolean }) 
       className={
         next
           ? cn(
-              'rounded-md border border-l-4 px-3 py-2 text-foreground shadow-rest [overflow-wrap:anywhere]',
-              props.alert ? 'border-l-finding-line bg-finding-wash' : 'border-l-ok-line bg-ok-wash',
+              'said py-1 outline-hidden [overflow-wrap:anywhere]',
+              props.alert
+                ? 'border-l-2 border-l-finding-line pl-3 text-foreground'
+                : 'text-muted-foreground',
             )
           : undefined
       }
     >
-      {next && (
-        <Icon
-          icon={props.alert ? TriangleAlert : CircleCheck}
-          className="mr-2 inline align-text-bottom"
-        />
-      )}
       {props.children}
     </p>
   );

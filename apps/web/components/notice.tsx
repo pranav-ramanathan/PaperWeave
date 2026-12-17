@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../lib/utils';
-import { CircleCheck, Icon, Info, TriangleAlert } from './icon';
 
 export type NoticeKind = 'info' | 'warning' | 'error' | 'success';
 
@@ -17,17 +16,20 @@ export type NoticeKind = 'info' | 'warning' | 'error' | 'success';
  */
 export type NoticeLive = 'alert' | 'status' | 'polite' | 'off';
 
+// A problem has a 2 px rule at its left in its mark's colour; what is not a problem has none.
 const KINDS = {
-  info: { icon: Info, edge: 'border-l-proposal-line', wash: 'bg-card' },
-  warning: { icon: TriangleAlert, edge: 'border-l-comment-line', wash: 'bg-comment-wash' },
-  error: { icon: TriangleAlert, edge: 'border-l-finding-line', wash: 'bg-finding-wash' },
-  success: { icon: CircleCheck, edge: 'border-l-ok-line', wash: 'bg-ok-wash' },
+  info: 'text-muted-foreground',
+  success: 'text-foreground',
+  warning: 'border-l-2 border-l-comment-line pl-3 text-foreground',
+  error: 'border-l-2 border-l-finding-line pl-3 text-foreground',
 } as const;
 
 /**
- * A notice in the new look: sheet or wash fill, a 4 px coloured edge, an icon, and always the
- * words (the colour is never the message). `actions` are the things a person can do about it, in
- * a group named `actionsLabel`.
+ * A notice: a line that says what happened. Plain text, with a 2 px rule at its left in the
+ * mark's colour when it reports a problem (an error, a warning) and nothing at all when it does
+ * not. No box, no wash, no icon: the words are the message, never the colour. `actions` are the
+ * things a person can do about it, in a group named `actionsLabel`. It keeps the height it had as
+ * a box, so that nothing beside it in the editor moves.
  */
 export function Notice({
   kind = 'info',
@@ -45,18 +47,15 @@ export function Notice({
   actionsLabel?: string;
 } & Omit<ComponentProps<'div'>, 'role' | 'aria-live'>) {
   const how = live ?? (kind === 'error' ? 'alert' : 'status');
-  const k = KINDS[kind];
   return (
     <div
       {...rest}
       className={cn(
-        'flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md border border-l-4 px-3 py-2 text-foreground shadow-rest [overflow-wrap:anywhere]',
-        k.wash,
-        k.edge,
+        'flex flex-wrap items-baseline gap-x-4 gap-y-1 py-[calc(0.5rem+1px)] [overflow-wrap:anywhere]',
+        KINDS[kind],
         className,
       )}
     >
-      <Icon icon={k.icon} className="relative top-0.5 self-start" />
       <span
         className="min-w-0 flex-1"
         role={how === 'alert' || how === 'status' ? how : undefined}
