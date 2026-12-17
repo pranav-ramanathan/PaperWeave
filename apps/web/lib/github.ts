@@ -1,7 +1,7 @@
 // What the pages offer about GitHub sync, in one place. Everything is behind `GITHUB_SYNC`
 // (docs/settings.md), off by default: with it off no page shows a trace and every route and
 // action answers as for a page that does not exist.
-import { githubEnabled, type JobKind, PKCE_COOKIE, startJob } from '@paperweave/server';
+import { githubEnabled, githubUrls, type JobKind, PKCE_COOKIE, startJob } from '@paperweave/server';
 import { cookies } from 'next/headers';
 import { baseUrl, db } from './server';
 
@@ -35,4 +35,18 @@ export async function takeVerifier(state: string): Promise<string | undefined> {
   const verifier = store.get(name)?.value;
   if (verifier !== undefined) store.set(name, '', { ...pkceOptions(), maxAge: 0 });
   return verifier;
+}
+
+/**
+ * GitHub's own pages the GitHub page links to: where a repository and a commit are shown, and
+ * where the person installs the App on an account or adds a repository to it (`GITHUB_APP_SLUG`;
+ * without it no such link is offered).
+ */
+export function githubPlaces(): { web: string; install: string | null } {
+  const { web } = githubUrls();
+  const slug = process.env.GITHUB_APP_SLUG?.trim();
+  return {
+    web,
+    install: slug ? `${web}/apps/${encodeURIComponent(slug)}/installations/new` : null,
+  };
 }

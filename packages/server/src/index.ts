@@ -89,3 +89,15 @@ export {
   syncedCommit,
   waitingPull,
 } from './github/pull.ts';
+  confirmPublic,
+  type GithubStatus,
+  githubStatus,
+  link,
+  type LinkableRepo,
+  type LinkParams,
+  linkParams,
+  listRepos,
+  PUBLIC_WARNING,
+  type SyncedCommit,
+  unlink,
+} from './github/link.ts';
