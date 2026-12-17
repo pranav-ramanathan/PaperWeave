@@ -73,6 +73,22 @@ test('the client is path-style by default and virtual-hosted when S3_PATH_STYLE 
   }
 });
 
+test('a PDF keeps its private cache entry across opens, then gets a new signed address', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const digest = sha256(new Uint8Array([1]));
+  const pdf = { type: 'application/pdf', disposition: 'inline; filename="Paper.pdf"' };
+  const link = () => store(8333).link(digest, pdf);
+  vi.setSystemTime('2026-12-16T23:58:01Z');
+  const first = await link();
+  vi.setSystemTime('2026-12-16T23:59:59Z');
+  expect(await link()).toBe(first);
+  const params = new URL(first).searchParams;
+  expect(params.get('response-cache-control')).toBe('private, max-age=31536000, immutable');
+  expect(params.get('X-Amz-Expires')).toBe('300');
+  vi.setSystemTime('2026-12-17T00:00:00Z');
+  expect(await link()).not.toBe(first);
+});
+
 test('a store that was not there once is asked again, not remembered as failed', async () => {
   // A port nobody listens on.
   const probe = tcp();

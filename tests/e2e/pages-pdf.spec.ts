@@ -1,9 +1,55 @@
 // The PDF button of Pages and its overlay (design 3.5). Runs only where the web server was started
 // with the switch on.
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { audit, newPaper, PAGES_STATUS, person, run, signIn } from './helpers';
+import { settledPaper } from './pages-drawn';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
+
+test('reopening the PDF overlay reuses a large build from the store', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const fixture = (file: string) =>
+    readFileSync(join(import.meta.dirname, '../../fixtures/article-basic', file), 'utf8');
+  // An uncompressed, unreferenced PDF stream makes the build large without changing the page.
+  const main = fixture('main.tex').replace(
+    '\\begin{document}',
+    '\\pdfcompresslevel=0\\immediate\\pdfobj stream file {padding.dat}\n\\begin{document}',
+  );
+  const { page } = await settledPaper(browser, {
+    name: 'large-pdf',
+    files: [
+      { path: 'main.tex', text: main },
+      { path: 'refs.bib', text: fixture('refs.bib') },
+      { path: 'padding.dat', text: Buffer.alloc(4_500_000) },
+    ],
+  });
+
+  // Routing disables the HTTP cache. Observe Chromium directly, starting cold after Pages drew.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.clearBrowserCache');
+  const opens: { signed: string | null; cached: boolean }[] = [];
+  cdp.on('Network.responseReceived', ({ response }) => {
+    if (response.mimeType !== 'application/pdf' || !response.url.includes('/sha256/')) return;
+    opens.push({
+      signed: new URL(response.url).searchParams.get('X-Amz-Date'),
+      cached: !!response.fromDiskCache,
+    });
+  });
+  const dialog = page.getByRole('dialog', { name: 'Compiled PDF' });
+  // Three opens include a pair in the same signing window even across a boundary.
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'PDF', exact: true }).click();
+    await expect(dialog.locator('.pdf-page canvas').first()).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+  expect(opens).toHaveLength(3);
+  expect(opens.some((o) => o.cached)).toBe(true);
+  expect(opens.filter((o) => !o.cached)).toHaveLength(new Set(opens.map((o) => o.signed)).size);
+});
 
 test('the PDF button opens the latest PDF in an overlay; Esc closes it and focus returns to the text', async ({
   browser,
