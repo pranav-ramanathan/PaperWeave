@@ -16,7 +16,7 @@ export function Assistance({
   saved?: string;
 }) {
   return (
-    <>
+    <div className="matter">
       <h2 id="assistance" tabIndex={-1}>
         Writing assistance
       </h2>
@@ -44,6 +44,6 @@ export function Assistance({
             : 'The owner of this paper has not allowed it, so nothing is sent.'}
         </p>
       )}
-    </>
+    </div>
   );
 }

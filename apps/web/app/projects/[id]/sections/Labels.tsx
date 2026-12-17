@@ -32,7 +32,7 @@ export function Labels({
   return (
     <>
       {show && (
-        <>
+        <div className="matter">
           <h2 id="labels" tabIndex={-1}>
             Labels and references
           </h2>
@@ -89,7 +89,7 @@ export function Labels({
               <button type="submit">See what would change</button>
             </form>
           )}
-        </>
+        </div>
       )}
     </>
   );

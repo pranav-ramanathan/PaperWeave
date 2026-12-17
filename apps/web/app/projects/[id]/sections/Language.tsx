@@ -19,7 +19,7 @@ export function LanguageSection({
   saved?: string;
 }) {
   return (
-    <>
+    <div className="matter">
       <h2 id="language" tabIndex={-1}>
         Language
       </h2>
@@ -31,8 +31,9 @@ export function LanguageSection({
         {language.off.map((rule) => (
           <input key={rule} type="hidden" name="shownOff" value={rule} />
         ))}
-        <label>
+        <label className="choice">
           Spelling
+          <span className="leaders" aria-hidden="true" />
           <select name="language" defaultValue={language.language} disabled={!canWrite}>
             <option value="en-GB">British English</option>
             <option value="en-US">American English</option>
@@ -68,6 +69,6 @@ export function LanguageSection({
         )}
         {canWrite && <Once type="submit">Save language settings</Once>}
       </form>
-    </>
+    </div>
   );
 }

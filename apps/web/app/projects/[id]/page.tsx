@@ -1,23 +1,9 @@
 import { AppError, withScope } from '@paperweave/server';
 import { notFound, redirect } from 'next/navigation';
 import { filesOf, forTitle, paperOf, requireUser } from '../../../lib/server';
+import { openingFile } from './sections/opening';
 
 export const dynamic = 'force-dynamic';
-
-/** A file the editor opens: one that is text (an image or a PDF is read-only). */
-type Openable = { id: string; path: string; readonly: unknown };
-
-/**
- * The file the paper opens on: its root file, else its first TeX file, else its first text file.
- * Null when it has none the editor can open.
- */
-function openingFile(files: Openable[], root: string | null | undefined): string | null {
-  const text = files.filter((f) => !f.readonly);
-  const tex = (f: Openable) => /\.(tex|ltx)$/i.test(f.path);
-  const chosen =
-    (root ? text.find((f) => f.path === root) : undefined) ?? text.find(tex) ?? text[0];
-  return chosen?.id ?? null;
-}
 
 /**
  * The paper's address opens its editor, on the root file, as Overleaf does. The paper's full
