@@ -51,7 +51,8 @@ export default function Privacy() {
           50 MB window, so older entries are overwritten within days.
         </li>
         <li>
-          <strong>The session cookie</strong> that keeps you signed in (see Cookies below).
+          <strong>Cookies</strong> for sign-in, theme choice and connecting OpenRouter (see Cookies
+          below).
         </li>
       </ul>
       <p>We do not sell your data, show adverts or use tracking or analytics cookies.</p>
@@ -105,11 +106,15 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Anthropic</strong> receives text only when a paper’s owner has turned on AI
-          writing assistance, and then only the passage you ask about.
+          writing assistance. The assistant can send your question, recent messages, the active file
+          name and ID, selected and surrounding text or part of the active file, and build errors.
+          With paper context enabled it can also send file names, the outline, bibliography entries
+          and glossary terms. AI reviews can send the passage, instructions and glossary terms.
         </li>
         <li>
           <strong>OpenRouter or Anthropic, through your own account</strong>: if you connect your
-          own AI account, the passages you ask about go to that provider under your own agreement
+          own AI account, we verify your API key with the provider and store it encrypted. When your
+          account is used, the same types of information go to that provider under your agreement
           with it.
         </li>
         <li>
@@ -146,13 +151,13 @@ export default function Privacy() {
         <li>give you a copy of your data (access);</li>
         <li>correct it (rectification);</li>
         <li>
-          delete it (erasure): delete your account at <a href="/account">/account</a>, or email{' '}
+          delete it (erasure). To request account deletion, email{' '}
           <a href="mailto:privacy@paperweave.tech">privacy@paperweave.tech</a>;
         </li>
         <li>limit how we use it (restriction);</li>
         <li>
-          give you your data in a reusable form (portability): you can download any paper as a ZIP
-          at any time;
+          give you your data in a reusable form (portability). Owners and editors can download the
+          source files of their papers as a ZIP.
         </li>
         <li>stop using it where we rely on legitimate interests (objection).</li>
       </ul>
@@ -172,8 +177,10 @@ export default function Privacy() {
         <code>better-auth.session_token</code> (with a <code>__Secure-</code> prefix on HTTPS), plus
         a short-lived companion, <code>better-auth.session_data</code>, that caches the same session
         for 60 seconds. They keep you signed in and are removed when you sign out. Because they are
-        strictly necessary, we do not ask for consent and there is no cookie banner. We set no other
-        cookies.
+        strictly necessary, we do not ask for consent and there is no cookie banner. If you choose a
+        light or dark theme, <code>pw_theme</code> remembers it for a year. Connecting OpenRouter
+        uses <code>paperweave-openrouter</code> (prefixed with <code>__Host-</code> on HTTPS) for up
+        to ten minutes to verify the connection.
       </p>
 
       <h2>Children</h2>
