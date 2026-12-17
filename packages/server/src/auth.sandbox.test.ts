@@ -233,7 +233,7 @@ test('with no trusted address header, five requests by one caller do not refuse 
   const { links, send } = sink();
   // The library limits by client only in production; run this file with NODE_ENV=production to
   // see the old behaviour fail (a shared bucket: five a minute, then everyone is refused).
-  expect(authOptions(t.pool, send, TEST_ENV).rateLimit.enabled).toBe(false);
+  expect(authOptions(t.pool, async () => {}, TEST_ENV).rateLimit.enabled).toBe(false);
   const auth = createAuth(t.pool, send, TEST_ENV);
   for (let i = 0; i < 8; i++) expect((await ask(auth, `anon${i}@example.org`)).status).toBe(200);
   expect((await ask(auth, 'unrelated@example.org')).status).toBe(200);
@@ -308,4 +308,89 @@ test('a name with line breaks or other control characters is cleaned before it i
   expect((await t.pool.query('select name from "user" where id = $1', [me.id])).rows[0].name).toBe(
     'Line Break',
   );
+});
+
+const useCode = (auth: typeof t.auth, email: string, otp: string) =>
+  auth.handler(
+    new Request(`${TEST_ENV.BETTER_AUTH_URL}/api/auth/sign-in/email-otp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, otp }),
+    }),
+  );
+
+test('one message carries a link and a single-use six-digit code for a 30-day session', async () => {
+  const email = 'code@example.org';
+  const { send, links } = sink();
+  const auth = createAuth(t.pool, send, TEST_ENV);
+  expect((await ask(auth, email)).ok).toBe(true);
+  expect(links).toHaveLength(1);
+  const [{ url, otp }] = links;
+  expect(new URL(url).pathname).toBe('/sign-in/confirm');
+  expect(otp).toMatch(/^\d{6}$/);
+  const signedIn = await useCode(auth, email, otp);
+  expect(signedIn.status).toBe(200);
+  expect(signedIn.headers.getSetCookie().join()).toContain('session_token=');
+  expect(await signedIn.json()).toMatchObject({ user: { email } });
+  expect((await useCode(auth, email, otp)).ok).toBe(false);
+  const { rows } = await t.pool.query(
+    `select round(extract(epoch from (s."expiresAt" - s."createdAt")))::int seconds
+       from session s join "user" u on u.id=s."userId" where u.email=$1`,
+    [email],
+  );
+  expect(rows).toEqual([{ seconds: 30 * 24 * 60 * 60 }]);
+});
+
+test('five wrong codes lock out the right code and a new one expires after 15 minutes', async () => {
+  const email = 'locked@example.org';
+  await ask(t.auth, email);
+  const { otp } = t.links.at(-1)!;
+  for (let i = 0; i < 5; i++)
+    expect((await useCode(t.auth, email, otp === '000000' ? '111111' : '000000')).status).toBe(400);
+  const locked = await useCode(t.auth, email, otp);
+  const missing = await useCode(t.auth, 'no-code@example.org', otp);
+  expect(locked.status).toBe(400);
+  expect(await locked.text()).toBe(await missing.text());
+  await ask(t.auth, email);
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 901_000 });
+  expect((await useCode(t.auth, email, t.links.at(-1)!.otp)).ok).toBe(false);
+});
+
+test('neither credential creates an account after sign-up closes', async () => {
+  const email = 'closed@example.org';
+  await ask(t.auth, email);
+  const { otp, token } = t.links.at(-1)!;
+  const gated = createAuth(t.pool, sink().send, { ...TEST_ENV, SIGNUP_ALLOW: '' });
+  expect((await useCode(gated, email, otp)).status).toBe(403);
+  await expect(
+    gated.api.magicLinkVerify({ query: { token }, headers: new Headers() }),
+  ).rejects.toThrow();
+  expect((await t.pool.query('select id from "user" where email=$1', [email])).rows).toEqual([]);
+});
+
+test('the standalone OTP sender cannot bypass the sign-in mail limits', async () => {
+  const res = await t.auth.handler(
+    new Request(`${TEST_ENV.BETTER_AUTH_URL}/api/auth/email-otp/send-verification-otp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'sign-in', email: 'direct@example.org' }),
+    }),
+  );
+  expect(res.status).toBe(404);
+});
+
+test('the same trusted client limit applies to code sign-in as to link requests', async () => {
+  const auth = createAuth(t.pool, sink().send, { ...TEST_ENV, TRUSTED_IP_HEADER: 'X-Real-IP' });
+  const codes = [];
+  for (let i = 0; i < 6; i++) {
+    const res = await auth.handler(
+      new Request(`${TEST_ENV.BETTER_AUTH_URL}/api/auth/sign-in/email-otp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-real-ip': '192.0.2.41' },
+        body: JSON.stringify({ email: `missing${i}@example.org`, otp: '000000' }),
+      }),
+    );
+    codes.push(res.status);
+  }
+  expect(codes).toEqual([400, 400, 400, 400, 400, 429]);
 });

@@ -36,6 +36,7 @@ async function ask(email: string, auth = gated) {
       body: JSON.stringify({ email }),
     }),
   );
+  expect(res.headers.get('X-PaperWeave-Email-OTP')).toBe('1');
   return {
     answer: `${res.status} ${await res.text()}`,
     sent: sent.some((to) => to.toLowerCase() === email.toLowerCase()),

@@ -1,8 +1,8 @@
 // Sign-in. Better Auth owns the user, session, account and verification tables.
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
-import { magicLink } from 'better-auth/plugins';
+import { emailOTP, magicLink } from 'better-auth/plugins';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import type pg from 'pg';
@@ -12,7 +12,8 @@ import { recordWaitlist } from './waitlist.ts';
 type DeferMail = (send: () => Promise<void>) => void;
 type Env = Record<string, string | undefined>;
 /** `url` is the page that asks the person to confirm; `token` is only ever read by that page's action. */
-export type SendLink = (to: { email: string; url: string; token: string }) => Promise<void>;
+type Link = { email: string; url: string; token: string };
+export type SendLink = (to: Link & { otp: string }) => Promise<void>;
 
 /**
  * Only ever send people to a path on this site. Browsers drop tab, newline and return from an
@@ -82,7 +83,7 @@ export const cleanName = (name: unknown): string =>
 
 export const authOptions = (
   pool: pg.Pool,
-  sendLink: SendLink,
+  queueLink: (link: Link) => Promise<void>,
   env: Env = process.env,
   deferMail: DeferMail = (send) => void send(),
 ) =>
@@ -114,9 +115,34 @@ export const authOptions = (
           isIP(req.headers.get(trustedHeader(env) ?? '')?.trim() ?? '') ? rule : false,
       },
     },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-in/magic-link') ctx.setHeader('X-PaperWeave-Email-OTP', '1');
+        // Expiration or lockout would reveal which addresses received a code.
+        const error = ctx.context.returned;
+        if (
+          ctx.request &&
+          ctx.path === '/sign-in/email-otp' &&
+          isAPIError(error) &&
+          ['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS'].includes(error.body?.code ?? '')
+        )
+          return Response.json(
+            { code: 'INVALID_OTP', message: 'Invalid or expired code.' },
+            { status: 400 },
+          );
+      }),
+    },
     databaseHooks: {
       user: {
-        create: { before: async (user) => ({ data: { ...user, name: cleanName(user.name) } }) },
+        create: {
+          before: async (user) => {
+            // An invitation can expire between sending the email and using either credential.
+            const allow = signUpAllow(env);
+            if (allow && !(await mayJoin(pool, user.email, allow)))
+              throw new APIError('FORBIDDEN', { message: 'Sign-in is unavailable.' });
+            return { data: { ...user, name: cleanName(user.name), image: null } };
+          },
+        },
         update: {
           before: async (user) => ({
             data: 'name' in user ? { ...user, name: cleanName(user.name) } : user,
@@ -125,6 +151,8 @@ export const authOptions = (
       },
     },
     session: {
+      expiresIn: 30 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
       // Pages and actions are read with the session as the browser last kept it, for up to
       // this many seconds, without asking the database who is signed in. It costs this: a
       // session ended on another device goes on working in this browser for pages and actions
@@ -136,8 +164,27 @@ export const authOptions = (
     },
     // The library's own link signs in on a plain GET. It is not reachable through the handler;
     // the confirm page's action calls `magicLinkVerify` directly.
-    disabledPaths: ['/magic-link/verify'],
+    // Only the combined email can issue a code. The other OTP flows are unused.
+    disabledPaths: [
+      '/magic-link/verify',
+      '/email-otp/send-verification-otp',
+      '/email-otp/check-verification-otp',
+      '/email-otp/verify-email',
+      '/email-otp/request-password-reset',
+      '/forget-password/email-otp',
+      '/email-otp/reset-password',
+      '/email-otp/request-email-change',
+      '/email-otp/change-email',
+    ],
     plugins: [
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 15 * 60,
+        allowedAttempts: 5,
+        storeOTP: 'hashed',
+        rateLimit: { window: 60, max: 5 },
+        sendVerificationOTP: async () => {},
+      }),
       magicLink({
         // The link is the credential: store only its hash.
         storeToken: 'hashed',
@@ -171,19 +218,10 @@ export const authOptions = (
               });
             return;
           }
-          deferMail(async () => {
-            try {
-              await sendLink({
-                email,
-                url: confirmUrl(env.BETTER_AUTH_URL ?? '', token, url),
-                token,
-              });
-            } catch {
-              console.error('Could not send a sign-in link.');
-              await forgetSignInLink(pool, email).catch(() =>
-                console.error('Could not release a sign-in mail reservation.'),
-              );
-            }
+          await queueLink({
+            email,
+            url: confirmUrl(env.BETTER_AUTH_URL ?? '', token, url),
+            token,
           });
         },
       }),
@@ -194,8 +232,26 @@ export const createAuth = (
   pool: pg.Pool,
   sendLink: SendLink,
   env: Env = process.env,
-  deferMail?: DeferMail,
-) => betterAuth(authOptions(pool, sendLink, env, deferMail));
+  deferMail: DeferMail = (send) => void send(),
+) => {
+  const queueLink = async (link: Link): Promise<void> => {
+    const otp = await auth.api.createVerificationOTP({
+      body: { email: link.email, type: 'sign-in' },
+    });
+    deferMail(async () => {
+      try {
+        await sendLink({ ...link, otp });
+      } catch {
+        console.error('Could not send a sign-in link.');
+        await forgetSignInLink(pool, link.email).catch(() =>
+          console.error('Could not release a sign-in mail reservation.'),
+        );
+      }
+    });
+  };
+  const auth = betterAuth(authOptions(pool, queueLink, env, deferMail));
+  return auth;
+};
 export type Auth = ReturnType<typeof createAuth>;
 
 /** Links to one address: a burst of this many, then one more each `SIGN_IN_SPACING_MINUTES`. */

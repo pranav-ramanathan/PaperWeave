@@ -129,6 +129,8 @@ test('with sign-up closed, an invitee signs in and a stranger gets only a waitli
     stranger.page.getByRole('button', { name: 'Email me a sign-in link' }).click(),
   ]);
   expect(answer.status()).toBe(200);
+  expect(answer.headers()['x-paperweave-email-otp']).toBe('1');
+  await expect(stranger.page.getByLabel('6-digit code')).toBeVisible();
   await expect(stranger.page.getByRole('status')).toContainText('Check');
 
   await owner.page.goto('/sign-in');
@@ -323,10 +325,36 @@ test("the sign-in form works for someone quicker than the page's script", async 
   await expect(page.getByRole('status')).toContainText('Check');
   await expect(page.getByRole('status')).toContainText(visitor.email);
   await expect(page.getByRole('status')).toContainText(
-    `If ${visitor.email} has access, look for a sign-in link. It works once and expires in 15 minutes.`,
+    `If ${visitor.email} has access, look for a sign-in link and a 6-digit code. Both work once and expire in 15 minutes.`,
   );
-  await expect(page.getByLabel('6-digit code')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+  await expect(page.getByLabel('6-digit code')).toBeFocused();
+});
+
+test('the code in the same email signs in without opening the link', async ({ browser }) => {
+  const { page, email } = await person(browser, 'email-code');
+  await page.goto('/sign-in?next=%2Fprojects%3Ffrom%3Dcode');
+  await page.getByLabel('Email address').fill(email);
+  const [answer] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-in/magic-link')),
+    page.getByRole('button', { name: 'Email me a sign-in link' }).click(),
+  ]);
+  expect(answer.headers()['x-paperweave-email-otp']).toBe('1');
+  await expect(page.getByLabel('6-digit code')).toBeFocused();
+  const link = await emailedLink(email, '/sign-in/confirm');
+  const inbox = await (
+    await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)
+  ).json();
+  expect(inbox.messages).toHaveLength(1);
+  const { Text } = await (await fetch(`${MAIL}/api/v1/message/${inbox.messages[0].ID}`)).json();
+  expect(Text).toContain(link);
+  const match = /Or enter this code: ([0-9]{6}) \(expires in 15 minutes\)/.exec(Text);
+  expect(match).not.toBeNull();
+  await page.getByLabel('6-digit code').fill(match![1]);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(`${ORIGIN}/projects?from=code`);
+  await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 });
 
 test('sign-in never sends people to another site', async ({ browser }) => {
