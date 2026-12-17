@@ -10,6 +10,8 @@ import { tarFiles } from '../../packages/server/src/tarbuild';
 import {
   address,
   audit,
+  dropOn,
+  EDITOR,
   emailedLink,
   person,
   run,
@@ -36,6 +38,88 @@ function fixtureFiles(prefix: string) {
   walk(FIXTURE);
   return out;
 }
+
+test('drop archives on the empty and populated list, see progress and open the saved papers', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'drop-import');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const list = page.getByRole('region', { name: 'Your papers' });
+  const dataTransfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File([''], 'paper.zip', { type: 'application/zip' }));
+    return data;
+  });
+  await list.dispatchEvent('dragover', { dataTransfer });
+  const prompt = page.getByText('Drop to import');
+  await expect(prompt).toBeVisible();
+  await expect(list.locator('.papers-drop')).toHaveCSS('border-top-style', 'dashed');
+  await list.dispatchEvent('dragleave', { dataTransfer });
+  await expect(prompt).toHaveCount(0);
+  await dataTransfer.dispose();
+
+  await dropOn(list, { file: { name: 'text.tex', type: 'text/plain', base64: '' } });
+  await expect(page.getByRole('alert')).toContainText('Drop one .zip');
+  for (const extension of ['zip', 'tar.gz']) {
+    const name = `Dropped ${extension} ${run}`;
+    const files = fixtureFiles(`${name}/`);
+    const zip = extension === 'zip';
+    const bytes = zip ? await writeZip(files) : gzipSync(tarFiles(files));
+    const file = {
+      name: `${name}.${extension}`,
+      type: zip ? 'application/zip' : 'application/gzip',
+      base64: Buffer.from(bytes).toString('base64'),
+    };
+    const request = page.waitForRequest('**/api/projects/import');
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      '**/api/projects/import',
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      expect(await dropOn(list, { file })).toEqual({ over: true, drop: true });
+      expect((await request).resourceType()).toBe('xhr');
+      await expect(page.getByRole('progressbar', { name: 'Uploaded so far' })).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(page).toHaveURL(EDITOR);
+    await page.goto('/projects');
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+});
+
+test('a failed archive upload keeps the file ready to retry from the dialog', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'import-retry');
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  const name = `Retry ${run}`;
+  await page.route('**/api/projects/import', (route) => route.abort(), { times: 1 });
+  await page.getByRole('button', { name: 'Import project' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Archive file').setInputFiles({
+    name: `${name}.zip`,
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await writeZip(fixtureFiles(`${name}/`))),
+  });
+  const submit = dialog.getByRole('button', { name: 'Import ZIP or tar' });
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('The import failed');
+  await expect(dialog.getByRole('progressbar')).toHaveCount(0);
+  await submit.click();
+  await expect(page).toHaveURL(EDITOR);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+  await page.goto('/projects');
+  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
+});
 
 test('import a ZIP, read the report, and download the same bytes', async ({ browser }) => {
   const owner = await person(browser, 'importer');

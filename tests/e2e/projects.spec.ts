@@ -1046,9 +1046,19 @@ test(
     await page.goto('/sign-in');
     await signInByEmail(page, owner.email);
 
-    // No papers yet: starter cards, each opening the New paper dialog on its template.
+    // No papers yet: both ways to start are in reach without opening the menu.
     await expect(page.getByRole('heading', { name: 'Start your first paper' })).toBeVisible();
+    const welcome = page.getByRole('region', { name: 'Start your first paper' });
+    await expect(
+      welcome.getByText(
+        'Start a paper from a template, or import a .zip from Overleaf or your computer.',
+      ),
+    ).toBeVisible();
+    await expect(welcome.getByRole('button')).toHaveCount(2);
     await audit(page, 'the papers page with no papers');
+    await welcome.getByRole('button', { name: 'Import project' }).click();
+    await expect(page.getByRole('dialog').getByLabel('Archive file')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: /Blank Article/ }).click();
     let dialog = page.getByRole('dialog', { name: 'New paper — Blank Article' });
     await expect(dialog.getByLabel('Name of a new paper')).toBeFocused();
@@ -1100,6 +1110,9 @@ test(
     const table = page.getByRole('table', { name: 'Papers' });
     const titles = table.locator('.papers-title-link');
     const views = page.getByRole('navigation', { name: 'Paper views' });
+    const current = views.locator('[aria-current="page"]');
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAccessibleName(/^All Papers/);
     // Newest first, by default.
     await expect(titles).toHaveText([gamma, beta, alpha]);
     await expect(page.getByText('3 papers', { exact: true })).toBeVisible();
@@ -1143,6 +1156,8 @@ test(
     await expect(page.getByText('2 of 3 papers')).toBeVisible();
     await views.getByRole('button', { name: /^Shared with You/ }).click();
     await expect(page.getByRole('heading', { name: 'Shared with you', level: 1 })).toBeVisible();
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveAccessibleName(/^Shared with You/);
     await expect(titles).toHaveText([gamma]);
     await views.getByRole('button', { name: /^Needs Review/ }).click();
     await expect(page.getByText('No papers match your current view or search.')).toBeVisible();
@@ -1189,6 +1204,43 @@ test(
     await expect(page).toHaveURL(new RegExp(`/projects/${alphaId}/files/[0-9a-f-]{36}$`));
   },
 );
+
+test('a long title stays on one compact row and clicking the edit time opens that paper', async ({
+  browser,
+}) => {
+  const { page, email } = await person(browser, 'papers-row');
+  await page.goto('/sign-in');
+  await signInByEmail(page, email);
+  const name = `Long ${'title'.repeat(30)} ${run}`;
+  const id = await newPaper(page, name);
+  await page.goto('/projects');
+  const row = page.getByRole('row', { name: /Long title/ });
+  const title = row.getByRole('link', { name, exact: true });
+  await expect(title).toHaveAttribute('title', name);
+  await expect(row.locator('time')).toHaveText(/^Edited (just now|\d+ minutes? ago)$/);
+  await expect(row.getByRole('button', { name: `More actions for ${name}` })).toBeVisible();
+  await expect(title.locator('button, a')).toHaveCount(0);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const height = await row.evaluate((el) => el.getBoundingClientRect().height);
+    expect(height).toBeGreaterThanOrEqual(52);
+    expect(height).toBeLessThanOrEqual(60);
+    expect(
+      await title
+        .locator('span')
+        .evaluate(
+          (el) =>
+            el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis',
+        ),
+    ).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+  const time = await row.locator('time').boundingBox();
+  await page.mouse.click(time!.x + time!.width / 2, time!.y + time!.height / 2);
+  await expect(page).toHaveURL(new RegExp(`/projects/${id}/overview$`));
+});
 
 test('a paper’s address opens its editor on the root file; with nothing to edit, or a query, its overview', async ({
   browser,

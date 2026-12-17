@@ -6,11 +6,6 @@ import { OverlayRoot } from '../../components/ui/overlay-root';
 import SignOut from '../SignOut';
 import PapersClient from './PapersClient';
 
-/**
- * Overleaf-style home dashboard (`/projects`): collapsible left navigation rail with `+ New Paper`
- * dropdown & filter views, search/sort controls, dense sortable project table, and starter
- * template cards when the user has zero papers.
- */
 export default function NextPapers(props: {
   email: string;
   projects: Awaited<ReturnType<typeof listProjects>>;
