@@ -32,60 +32,65 @@
   top: 0;
   z-index: 2;
   display: grid;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--card);
-  border-block: 1px solid var(--border);
+  gap: 0.375rem;
+  padding: 0.625rem 0.875rem 0;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
 }
 .review-title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.5rem;
+  gap: 0.25rem 0.625rem;
   margin: 0;
 }
+/* The panel's name, as a \subsection of the sheet. */
 .review-title > :first-child {
-  font-family: var(--font-heading);
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 .review-total {
   font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
-/* The filter: pressed buttons in a group (as the View buttons are), each scrolls to its list. */
+/* The filter: a line of words, as the views of the papers list are. The one shown is ink with an
+   ink rule under it, on the head's own hairline. */
 .review-filter {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  background: var(--muted);
-  border-radius: 8px;
+  gap: 0 1rem;
+  margin-bottom: -1px;
 }
 .review-filter button {
-  flex: 1 1 auto;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  min-height: 1.75rem;
-  padding-inline: 0.25rem;
-  border-radius: 6px;
+  align-items: baseline;
+  gap: 0.3125rem;
+  min-height: 2rem;
+  padding: 0.25rem 0 0.3125rem;
+  border-bottom: 1.5px solid transparent;
+  border-radius: 0;
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--muted-foreground);
+  transition: color var(--pw-fast) var(--ease-pw);
 }
-.review-filter button:hover {
-  color: var(--foreground);
+@media (hover: hover) and (pointer: fine) {
+  .review-filter button:hover {
+    color: var(--foreground);
+  }
 }
 .review-filter button[aria-pressed='true'] {
-  background: var(--card);
-  color: var(--foreground);
-  box-shadow: var(--shadow-rest);
+  color: var(--pw-ink);
+  font-weight: 600;
+  border-bottom-color: var(--pw-ink);
 }
 .review-count {
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 400;
+  color: var(--muted-foreground);
 }
 @media (pointer: coarse) {
   .review-filter button {
@@ -95,14 +100,14 @@
 /* The three lists. Their headings are the lists' own, as ruled headings. */
 .review > section {
   display: grid;
-  gap: 0.625rem;
+  gap: 0.75rem;
   align-content: start;
-  padding-inline: 0.75rem;
+  padding-inline: 0.875rem;
   scroll-margin-top: 6.5rem;
 }
+/* Space, not a rule, between the lists: each has its own heading. */
 .review > section + section {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+  padding-top: 1rem;
 }
 /* The filter shows one list (data-shown on the panel, the others are [hidden]): no rule above it. */
 .review > section[hidden] {
@@ -110,13 +115,13 @@
 }
 .review:not([data-shown='all']) > section {
   padding-top: 0;
-  border-top: 0;
 }
 .review > section > h2 {
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: 1rem;
-  font-weight: 600;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 .review > section > * {
   min-width: 0;
@@ -130,7 +135,7 @@
 .review button {
   max-width: 100%;
   white-space: normal;
-  text-align: center;
+  text-align: start;
 }
 .review ul,
 .review ol {
@@ -140,7 +145,7 @@
 }
 .review > section > ul {
   display: grid;
-  gap: 0.625rem;
+  gap: 1.125rem;
 }
 .review p.note:empty {
   display: none;
@@ -148,13 +153,18 @@
 .review summary {
   cursor: pointer;
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.review .note {
+  font-size: 0.8125rem;
+  line-height: 1.45;
   color: var(--muted-foreground);
 }
 .review details > ul {
   display: grid;
-  gap: 0.625rem;
-  margin-top: 0.5rem;
+  gap: 1.125rem;
+  margin-top: 0.625rem;
 }
 
 /* Beside the text, on a page without the workspace's drawer (the panel is put in the drawer
@@ -198,31 +208,84 @@
 }
 
 /* ===== T23: the cards ===== */
-/* A person: the initials in a round mark and the short name (review-card.tsx); the whole address
-   is in the tooltip. Never wider than the card. */
-.review-person {
-  max-width: 100%;
-  color: var(--foreground);
-  font-weight: 600;
-}
-.review-person > strong {
-  min-width: 0;
-}
+/*
+ * A card is a mark made on the paper, so this is where colour belongs: a note in the margin, with
+ * a 2 px rule in its kind's colour at the left and nothing else round it. No box, no shadow. The
+ * card the workspace points at has a stronger rule and a faint wash of its kind.
+ */
 .review-card {
+  --kind: var(--comment);
+  --kind-line: var(--comment-line);
+  --kind-wash: var(--comment-wash);
   position: relative;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
   list-style: none;
+  border-left: 2px solid var(--kind-line);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.review-card-proposal {
+  --kind: var(--proposal);
+  --kind-line: var(--proposal-line);
+  --kind-wash: var(--proposal-wash);
+}
+.review-card-model {
+  --kind: var(--model);
+  --kind-line: var(--model-line);
+  --kind-wash: var(--model-wash);
+}
+.review-card-finding {
+  --kind: var(--finding);
+  --kind-line: var(--finding-line);
+  --kind-wash: var(--finding-wash);
 }
 .review-card[aria-current='true'],
 .threads article.review-card[aria-current='true'] {
-  outline: 3px solid var(--ring);
-  outline-offset: 2px;
+  /* A hairline in the kind's colour round it as well: threads.spec reads the outline, and the
+     card is told from the rest by more than a tint. */
+  outline: 1px solid color-mix(in oklch, var(--kind-line) 55%, transparent);
+  outline-offset: 0;
+  border-left-color: var(--kind);
+  box-shadow: inset 2px 0 0 var(--kind);
+  background: color-mix(in oklch, var(--kind-wash) 45%, transparent);
 }
+/* No halo round it (motion.css draws one for a card that is a box): a note in the margin casts
+   no shadow. The class is said twice so this wins over motion.css, which is read later. */
+.review-card.review-card[aria-current='true']::after {
+  content: none;
+}
+/* A person: the short name in small capitals (review-card.tsx); the whole address is in the
+   tooltip. Never wider than the card. */
+.review-person {
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.review-person > strong,
+strong.review-person {
+  font-family: var(--font-caps);
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+}
+strong.review-person {
+  color: var(--muted-foreground);
+}
+/* The kind, in small capitals in its colour. */
 .review-kind {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  display: block;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--kind);
 }
 .review-kind::after {
   content: 'Comment';
@@ -236,24 +299,15 @@
 .review-kind[data-kind='finding']::after {
   content: 'Language';
 }
-.review-kind[data-kind='comment'] {
-  color: var(--comment);
-}
-.review-kind[data-kind='proposal'] {
-  color: var(--proposal);
-}
 .review-kind[data-kind='model'] {
   color: var(--model);
-}
-.review-kind[data-kind='finding'] {
-  color: var(--finding);
 }
 .review-card p {
   margin: 0;
 }
 .review-card ol {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 .review-card ol p:not(.note) {
   white-space: pre-wrap;
@@ -263,18 +317,39 @@
   font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
+.review-card time {
+  font-variant-numeric: tabular-nums lining-nums;
+}
 .review-card q {
   quotes: '“' '”';
 }
 .review-card mark {
-  background: var(--comment-wash);
+  background: var(--kind-wash);
   color: inherit;
 }
-/* What a proposal takes away and puts in: the old words struck on the removed tint, the new on the
-   added one. Each line says which it is in words, so colour is never the only sign. */
+/* The words a comment or a finding is about: the paper's own, in the paper's type. */
+.review-quote {
+  margin: 0;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+.review-quote::before {
+  content: '“';
+}
+.review-quote::after {
+  content: '”';
+}
+/* What a proposal takes away and puts in, as a proof is corrected: the old words struck, the new
+   underlined, both in the kind's colour. Each line says which it is in words, so colour is never
+   the only sign. */
 .review-card .change {
-  font-family: var(--font-serif);
-  font-size: 0.9375rem;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.4;
   white-space: pre-wrap;
 }
 .review-card .change > span:first-child {
@@ -283,105 +358,168 @@
   color: var(--muted-foreground);
 }
 .review-card del {
-  padding-inline: 0.125rem;
-  border-radius: 2px;
-  background: var(--removed);
-  color: var(--foreground);
+  color: var(--muted-foreground);
   text-decoration: line-through;
+  text-decoration-color: var(--kind);
+  text-decoration-thickness: 1.5px;
 }
 .review-card ins {
-  padding-inline: 0.125rem;
-  border-radius: 2px;
-  background: var(--added);
   color: var(--foreground);
-  font-weight: 600;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--kind);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.18em;
 }
-/* What a change would alter about a claim, and LaTeX that would not read as written. */
+/* What a change would alter about a claim, and LaTeX that would not read as written: a line of
+   text with a rule at its left, not a tinted box. */
 .review-card .flags {
   display: grid;
   gap: 0.25rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--comment-line);
-  border-left-width: 4px;
-  border-radius: 6px;
-  background: var(--comment-wash);
+  padding-left: 0.625rem;
+  border-left: 2px solid var(--comment-line);
   color: var(--foreground);
+  font-size: 0.8125rem;
 }
 .review-card .flags ul {
   list-style: disc;
   padding-inline-start: 1.125rem;
 }
-/* The forms inside a card. */
-.review-card label {
-  font-size: 0.8125rem;
-  font-weight: 550;
-}
-.review-card .review-form label {
-  display: grid;
-  gap: 0.25rem;
-}
-.review-card textarea,
-.review-card input:not([type]) {
-  display: block;
-  width: 100%;
-  margin-top: 0.25rem;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--input);
-  border-radius: 6px;
-  background: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  font-weight: 400;
-}
-.review-card fieldset {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.review-card legend {
-  padding: 0;
-  font-size: 0.8125rem;
-  font-weight: 550;
-}
-.review-card fieldset label {
-  font-weight: 400;
-}
-.review-card [role='group'][data-ask] {
+
+/* The buttons of a card: small text buttons. The one the card is for is ink, underlined; the
+   rest are quiet, and come to full strength when the card is pointed at or holds the keyboard. */
+.review-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
 }
-/* The same forms where they stand outside a card (the one that starts a thread or a proposal). */
+.review-act {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: color var(--pw-fast) var(--ease-pw);
+}
+/* Buttons stand a word apart wherever two follow one another, in a row of actions or in a line. */
+.review-act:not(:last-child) {
+  margin-inline-end: 0.875rem;
+}
+.review-act-primary {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+}
+.review-act-secondary {
+  color: var(--foreground);
+}
+.review-card:focus-within .review-act,
+.review-act:focus-visible {
+  color: var(--foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .review-card:hover .review-act {
+    color: var(--foreground);
+  }
+  .review-act:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+}
+.review-act:active {
+  scale: 0.98;
+}
+.review-act:disabled,
+.review-act[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .review-act {
+    min-height: 2.5rem;
+  }
+}
+/* Outside a card (what starts a thread or a proposal): the list's one thing to do, as a link on
+   the sheet. */
+.review > section > .review-act,
+.review > section > .review-actions > .review-act {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+}
+
+/* The forms, in a card and where they stand outside one (the one that starts a thread or a
+   proposal): labels in small capitals, ruled fields, no box round the form. */
+.review-form,
 .review > section > form {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  gap: 0.625rem;
+  min-width: 0;
 }
-.review > section > form label {
+.review-card label,
+.review > section > form label,
+.review-label {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 550;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
 }
+.review-card textarea,
+.review-card input:not([type]),
 .review > section > form textarea,
-.review > section > form input:not([type]) {
+.review > section > form input:not([type]),
+.review-field {
   display: block;
   width: 100%;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--input);
-  border-radius: 6px;
-  background: var(--card);
+  min-width: 0;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
   color: var(--foreground);
-  font: inherit;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
   font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
 }
+.review-card input:not([type]),
+.review > section > form input:not([type]),
+input.review-field {
+  min-height: 2rem;
+  padding: 0.25rem 0.125rem;
+  border-width: 0 0 1px;
+}
+.review-card :is(textarea, input:not([type])):focus-visible,
+.review > section > form :is(textarea, input:not([type])):focus-visible,
+.review-field:focus-visible {
+  outline: none;
+  border-color: var(--pw-ink);
+  box-shadow: 0 0 0 1px var(--pw-ink);
+}
+.review-card input:not([type]):focus-visible,
+.review > section > form input:not([type]):focus-visible,
+input.review-field:focus-visible {
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+.review-card fieldset,
 .review > section > form fieldset {
   display: grid;
   gap: 0.25rem;
@@ -389,9 +527,44 @@
   padding: 0;
   border: 0;
 }
+.review-card legend,
+.review > section > form legend {
+  padding: 0;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}
+.review-card fieldset label,
 .review > section > form fieldset label {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  font-weight: 400;
+  gap: 0.4375rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground);
+}
+.review :is(input[type='radio'], input[type='checkbox']) {
+  accent-color: var(--pw-ink);
+  margin: 0;
+}
+.review-card [role='group'][data-ask] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.875rem;
+}
+
+/* In the workspace's drawer the drawer's own bar already names the panel: the name here is kept
+   for the screen reader and not drawn twice. */
+.workspace-drawer .review-title > :first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -14,15 +14,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { cn } from '../lib/utils';
-import { buttonVariants } from './ui/button';
 import {
   type DrawerRequest,
   type EditorSelectionContext,
   onOpenDrawer,
   type ReviewTab,
 } from '../lib/workspace-bus';
-import { Icon, MessageSquare, Pencil, Sparkles, TriangleAlert } from './icon';
 
 export type CardKind = 'comment' | 'proposal' | 'model' | 'finding';
 export type Counted = Exclude<ReviewTab, 'all'>;
@@ -37,61 +34,43 @@ export function useReviewCount(kind: Counted, n: number | null) {
   }, [report, kind, n]);
 }
 
-const EDGE: Record<CardKind, string> = {
-  comment: 'border-l-comment-line',
-  proposal: 'border-l-proposal-line',
-  model: 'border-l-model-line',
-  finding: 'border-l-finding-line',
-};
-
-/** The class names of an `article` card of this kind. */
+/**
+ * The class names of an `article` card of this kind: a note in the margin. A 2 px rule in the
+ * kind's colour at its left and nothing else round it (review.css draws it, and the stronger rule
+ * and faint wash of the current card).
+ */
 export function cardClass(kind: CardKind) {
-  return cn(
-    'review-card grid gap-2 rounded-lg border border-l-4 bg-card p-3 text-sm text-card-foreground shadow-rest [overflow-wrap:anywhere]',
-    EDGE[kind],
-  );
+  return `review-card review-card-${kind}`;
 }
 
-/** The class names of a button in a card: one `primary` to a card, then `secondary`, then `quiet`. */
+/**
+ * The class names of a button in a card: small text buttons, quiet until the card is pointed at
+ * or holds the keyboard. `primary` is the one the card is for (ink, underlined); `secondary` is
+ * ink; `quiet` stays muted.
+ */
 export function cardButton(variant: 'primary' | 'secondary' | 'quiet' = 'quiet') {
-  return buttonVariants({
-    size: 'sm',
-    variant: variant === 'primary' ? 'default' : variant === 'secondary' ? 'outline' : 'ghost',
-  });
+  return `review-act review-act-${variant}`;
 }
 
 /** Where a card's buttons go: a row that wraps. */
-export const cardActions = 'review-actions flex flex-wrap items-center gap-1.5';
-/** The quoted words of a comment or a finding, on the kind's wash. */
+export const cardActions = 'review-actions';
+/** The quoted words of a comment or a finding: the paper's own words, in the paper's type. */
 export function quoteClass(kind: 'comment' | 'finding') {
-  return cn(
-    'm-0 rounded-sm px-2 py-1 font-serif text-[0.9375rem] whitespace-pre-wrap [overflow-wrap:anywhere]',
-    kind === 'comment' ? 'bg-comment-wash' : 'bg-finding-wash',
-  );
+  return `review-quote review-quote-${kind}`;
 }
-/** A form in a card: fields as the forms of the new look have them. */
-export const cardForm = 'review-form grid gap-2';
-export const cardField =
-  'block w-full rounded-md border border-input bg-card px-2.5 py-1.5 text-sm text-foreground';
-export const cardLabel = 'grid gap-1 text-[0.8125rem] font-[550]';
+/** A form in a card: ruled fields, labels in small capitals. */
+export const cardForm = 'review-form';
+export const cardField = 'review-field';
+export const cardLabel = 'review-label';
 
-const KIND_ICON = {
-  comment: MessageSquare,
-  proposal: Pencil,
-  model: Sparkles,
-  finding: TriangleAlert,
-};
 /**
- * The icon at the head of a card. The kind's words ("Comment", "Proposed change", "Model review",
- * "Spelling") come from the style sheet (review.css), so that they are drawn and not in the text
- * the tests and the screen reader read: the card's name already says what it is.
+ * The head of a card: the kind's words ("Comment", "Proposed change", "Model review",
+ * "Language"), in small capitals in the kind's colour. They come from the style sheet
+ * (review.css), so that they are drawn and not in the text the tests and the screen reader read:
+ * the card's name already says what it is.
  */
 export function CardKindMark({ kind }: { kind: CardKind }) {
-  return (
-    <span className="review-kind" data-kind={kind} aria-hidden="true">
-      <Icon icon={KIND_ICON[kind]} />
-    </span>
-  );
+  return <span className="review-kind" data-kind={kind} aria-hidden="true" />;
 }
 
 /** The part of an email address before the `@`: what a person is called in the cards. */
@@ -100,7 +79,7 @@ export function shortName(email: string) {
   return at > 0 ? email.slice(0, at) : email;
 }
 
-/** One or two letters for a person's avatar, from the parts of the name before the `@`. */
+/** One or two letters for a person, from the parts of the name before the `@`. */
 export function initials(email: string) {
   const parts = shortName(email)
     .split(/[^\p{L}\p{N}]+/u)
@@ -110,8 +89,8 @@ export function initials(email: string) {
 }
 
 /**
- * A person in a card: a round avatar of initials and the short name, with the whole address in
- * the tooltip, so that long addresses do not wrap down the narrow drawer.
+ * A person in a card: the short name in small capitals, with the whole address in the tooltip, so
+ * that long addresses do not wrap down the narrow drawer.
  */
 export function Person({
   email,
@@ -122,17 +101,8 @@ export function Person({
 }) {
   if (!email) return <strong className="review-person">{gone}</strong>;
   return (
-    <span
-      className="review-person inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle"
-      title={email}
-    >
-      <span
-        aria-hidden="true"
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[0.625rem] leading-none font-semibold text-muted-foreground"
-      >
-        {initials(email)}
-      </span>
-      <strong className="truncate">{shortName(email)}</strong>
+    <span className="review-person" title={email}>
+      <strong>{shortName(email)}</strong>
     </span>
   );
 }

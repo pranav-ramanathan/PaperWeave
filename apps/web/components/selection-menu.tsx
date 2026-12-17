@@ -183,7 +183,7 @@ export function SelectionMenu({
   const resolvedPosition = position?.key === rectKey ? position : null;
   const buttonClass = cn(
     buttonVariants({ variant: 'ghost', size: 'sm' }),
-    'px-2 text-xs font-medium text-popover-foreground hover:bg-accent hover:text-accent-foreground',
+    'px-2 text-[0.8125rem] font-medium text-popover-foreground hover:bg-muted hover:text-foreground',
   );
 
   return (
@@ -193,7 +193,7 @@ export function SelectionMenu({
       aria-label="Selection actions"
       aria-orientation="horizontal"
       data-slot="selection-menu"
-      className="fixed z-50 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lift"
+      className="fixed z-50 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 font-sans text-popover-foreground shadow-lift"
       style={
         resolvedPosition
           ? { left: `${resolvedPosition.left}px`, top: `${resolvedPosition.top}px` }
