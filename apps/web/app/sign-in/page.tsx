@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { Notice } from '../../components/notice';
 import { SmallPage } from '../../components/small-page';
 import { currentSession, db, safePath } from '../../lib/server';
+import { Terms } from './fields';
 import SignInForm from './SignInForm';
 
 export const dynamic = 'force-dynamic';
@@ -38,25 +39,26 @@ export default async function SignIn({
   const used = 'That sign-in link has been used or has expired. Ask for a new one below.';
   const flag = SAID[said as keyof typeof SAID] as (typeof SAID)[keyof typeof SAID] | undefined;
   return (
-    <SmallPage>
+    <SmallPage className="auth">
       <SignInForm next={invited === null ? '/projects' : to}>
         {link === 'used' && <Notice kind="error">{used}</Notice>}
         {flag && <Notice kind={flag.kind}>{flag.words}</Notice>}
         {invited && (
-          <p>
+          <p className="sheet-text">
             You have been invited to a paper on PaperWeave. The invitation is for{' '}
             <strong>{invited}</strong>: sign in with that address, and the next page lets you join
             the paper.
           </p>
         )}
         {invited === null && (
-          <p>
+          <p className="sheet-text">
             This invitation is not valid any more. It may have been used already or have expired. If
             you have already joined the paper, sign in to open it; if not, ask the paper&rsquo;s
             owner for a new invitation.
           </p>
         )}
       </SignInForm>
+      <Terms />
     </SmallPage>
   );
 }

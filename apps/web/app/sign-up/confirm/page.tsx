@@ -4,7 +4,7 @@ import Once from '../../Once';
 import { Notice } from '../../../components/notice';
 import { SmallPage } from '../../../components/small-page';
 import { safePath } from '../../../lib/server';
-import { PasswordField } from '../../sign-in/fields';
+import { PasswordField, Terms } from '../../sign-in/fields';
 import { confirmEmailAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,16 +35,16 @@ export default async function Confirm({
   const who = confirmationAddress(token);
   const problem = SAID[said as keyof typeof SAID] as string | undefined;
   return (
-    <SmallPage>
+    <SmallPage className="auth">
       <h1>Confirm your email address</h1>
       {who ? (
-        <p id="who" className="text-muted-foreground">
+        <p id="who" className="sheet-text">
           Enter the password you chose when you created the account. This confirms{' '}
           <strong>{who}</strong> and signs you in. If you did not create a PaperWeave account, close
           this page: nothing has been confirmed.
         </p>
       ) : (
-        <p className="text-muted-foreground">
+        <p className="sheet-text">
           Enter the password you chose when you created the account, to confirm your address and
           sign in on this device.
         </p>
@@ -54,7 +54,7 @@ export default async function Confirm({
           {problem}
         </Notice>
       )}
-      <form action={confirmEmailAction} className="grid gap-4">
+      <form action={confirmEmailAction} className="blanks">
         <input type="hidden" name="token" value={token} />
         <input type="hidden" name="next" value={safePath(next)} />
         <PasswordField
@@ -62,10 +62,13 @@ export default async function Confirm({
           autoFocus
           problem={problem ? 'confirm-problem' : undefined}
         />
-        <Once type="submit" aria-describedby={who ? 'who' : undefined}>
-          Confirm and sign in
-        </Once>
+        <div className="slip-foot">
+          <Once type="submit" aria-describedby={who ? 'who' : undefined}>
+            Confirm and sign in
+          </Once>
+        </div>
       </form>
+      <Terms />
     </SmallPage>
   );
 }

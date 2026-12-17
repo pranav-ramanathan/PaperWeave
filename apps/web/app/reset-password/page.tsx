@@ -1,6 +1,7 @@
 import { resetLinkGood } from '@paperweave/server';
 import { SmallPage } from '../../components/small-page';
 import { auth } from '../../lib/server';
+import { Terms } from '../sign-in/fields';
 import { ChoosePassword, RequestReset } from './ResetForms';
 
 export const dynamic = 'force-dynamic';
@@ -19,14 +20,16 @@ export default async function ResetPassword({
   const { token, email } = await searchParams;
   if (!token)
     return (
-      <SmallPage>
+      <SmallPage className="auth">
         <RequestReset email={typeof email === 'string' ? email.slice(0, 254) : ''} />
+        <Terms />
       </SmallPage>
     );
   const good = await resetLinkGood(auth(), token).catch(() => false);
   return (
-    <SmallPage>
+    <SmallPage className="auth">
       <ChoosePassword token={token} spent={!good} />
+      <Terms />
     </SmallPage>
   );
 }

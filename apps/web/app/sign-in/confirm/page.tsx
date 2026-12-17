@@ -3,6 +3,7 @@ import Once from '../../Once';
 import { signInLinkAddress } from '@paperweave/server';
 import { SmallPage } from '../../../components/small-page';
 import { auth, safePath } from '../../../lib/server';
+import { Terms } from '../fields';
 import { confirmSignInAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export default async function Confirm({
   // another person's link cannot sign a person in as them without seeing whose it is.
   const who = await signInLinkAddress(auth(), token).catch(() => null);
   return (
-    <SmallPage>
+    <SmallPage className="auth">
       <h1>Sign in to PaperWeave</h1>
       {who ? (
         <p id="who">
@@ -41,6 +42,7 @@ export default async function Confirm({
           Sign in
         </Once>
       </form>
+      <Terms />
     </SmallPage>
   );
 }
