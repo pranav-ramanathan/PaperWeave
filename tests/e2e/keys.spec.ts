@@ -268,23 +268,22 @@ test('a comment that another read finds first is drawn when its own send is done
   await page.keyboard.type('Read twice.');
   await tabTo(page, 'Start thread');
 
-  // A send reads the threads again once the server has taken the comment. Here that read is
-  // held back until another one has been answered with the new thread in it: the build pane's
-  // poll saw the comments change. On a slow server this happens by itself, and the thread was
-  // then drawn under the form, which still had the keyboard.
-  let sent = false;
-  let own = false;
+  // The server takes the comment, and its answer is slow to reach the page. Before it does, the
+  // build pane's poll sees that the comments have changed and the threads are read: that read is
+  // answered with the new thread in it while the send is still under way. Then the send is
+  // answered and reads the threads itself, and that read is held back too. On a slow server
+  // this happens by itself, and the thread was then drawn under the form, which still had the
+  // keyboard.
+  //
+  // Which read is the send's own cannot be told from the request, only from when it is asked
+  // for: the send asks once it has its answer. So the answer is kept here until the other read
+  // is done, and every read asked for after it is held. (Holding the first read after the POST
+  // left the page held the poll's instead, whenever the poll came before the answer.)
+  let answered = false;
   let letGo = () => {};
   const held = new Promise<void>((resolve) => (letGo = resolve));
-  await page.route(/\/threads(\?|$)/, async (route) => {
-    if (route.request().method() === 'POST') sent = true;
-    else if (sent && !own) {
-      own = true;
-      await held;
-    }
-    await route.continue();
-  });
-  const drawn = await keyboardWhenDrawn(page, 'Read twice.');
+  let ownAsked = () => {};
+  const own = new Promise<void>((resolve) => (ownAsked = resolve));
   const other = page.waitForResponse(
     async (res) =>
       res.request().method() === 'GET' &&
@@ -292,14 +291,36 @@ test('a comment that another read finds first is drawn when its own send is done
       (await res.text()).includes('Read twice.'),
     { timeout: 60_000 },
   );
+  await page.route(/\/threads(\?|$)/, async (route) => {
+    if (route.request().method() === 'POST') {
+      const response = await route.fetch();
+      await other;
+      answered = true;
+      return route.fulfill({ response });
+    }
+    if (answered) {
+      ownAsked();
+      await held;
+    }
+    await route.continue();
+  });
+  const drawn = await keyboardWhenDrawn(page, 'Read twice.');
+  const twoFrames = () =>
+    page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  const notDrawn = async () => {
+    await twoFrames();
+    await expect(page.getByRole('article', { name: /^Thread on/ })).toHaveCount(0);
+    expect(await focused(page)).toMatchObject({ name: 'Start thread', region: 'Comments' });
+  };
   await page.keyboard.press('Enter');
-  await other;
   // The page has the other read's answer, and has had two frames to draw it in.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  await expect(page.getByRole('article', { name: /^Thread on/ })).toHaveCount(0);
-  expect(await focused(page)).toMatchObject({ name: 'Start thread', region: 'Comments' });
+  await other;
+  await notDrawn();
+  // Nor is it drawn once the send has its answer and is reading the threads itself.
+  await own;
+  await notDrawn();
 
   letGo();
   await expect(page.getByRole('article', { name: /^Thread on/ })).toContainText('Read twice.');
