@@ -57,7 +57,7 @@ export function AppBar(props: {
       )}
     >
       {home === null ? (
-        <span className="flex items-center gap-2 font-heading text-[1.0625rem] font-semibold tracking-tight">
+        <span className="flex items-center gap-2 font-roman text-[1.25rem] leading-none">
           <Mark />
           PaperWeave
         </span>
@@ -65,7 +65,7 @@ export function AppBar(props: {
         <a
           href={home}
           className={cn(
-            'flex items-center gap-2 rounded-sm font-heading text-[1.0625rem] font-semibold tracking-tight',
+            'flex items-center gap-2 rounded-sm font-roman text-[1.25rem] leading-none',
             more && 'max-[720px]:shrink-0',
           )}
         >

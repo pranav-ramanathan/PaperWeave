@@ -20,8 +20,8 @@ export default function NextPapers(props: {
     <main data-ui="next" className="page">
       <KitProvider>
         <OverlayRoot>
-          <div className="min-h-dvh">
-            <AppBar home={null}>
+          <div className="desk">
+            <AppBar home={null} className="desk-bar">
               <span className="text-muted-foreground [overflow-wrap:anywhere]">{email}</span>
               <a href="/account">Account</a>
               <SignOut variant="ghost" />
