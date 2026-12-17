@@ -11,7 +11,8 @@ x-logging: &logging
   driver: json-file
   options: { max-size: 10m, max-file: '5' }
 
-# The web app, the sync server, the worker and the migrations: one image, four commands.
+# The web app, the sync server, the worker and the migrations: one image, four commands. (GitHub
+# sync's process, gitsync below, is a fifth, with an environment of its own.)
 x-app: &app
   image: ${PAPERWEAVE_IMAGE:-paperweave-app}
   restart: unless-stopped
@@ -178,6 +179,42 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+  # GitHub sync's one process (apps/gitsync), and the only one that holds the GitHub App's client
+  # secret. It exists only with the profile `github` (COMPOSE_PROFILES in .env), which the owner
+  # adds when turning GitHub sync on. It reads repositories other people control, so it gets none
+  # of `.env`: only what is named here, and the secret from github.env (mode 0600, named by no
+  # other service). No Docker socket, not root. scripts/check-compose-env.ts holds it to this.
+  gitsync:
+    image: ${PAPERWEAVE_IMAGE:-paperweave-app}
+    profiles: [github]
+    restart: unless-stopped
+    init: true
+    logging: *logging
+    user: node
+    networks: [internal, edge]
+    working_dir: /opt/paperweave/apps/gitsync
+    command: node src/main.ts
+    env_file:
+      - path: github.env
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://paperweave:${POSTGRES_PASSWORD:?}@postgres:5432/paperweave
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: paperweave
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      # Where GitHub sends people back to; the same address the web app gives GitHub.
+      BETTER_AUTH_URL: https://${APP_DOMAIN:?}${URL_PORT:-}
+      GITHUB_SYNC: ${GITHUB_SYNC:-0}
+      GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
+      GITHUB_TOKEN_CACHE: ${GITHUB_TOKEN_CACHE:-0}
+      VERSIONS: ${VERSIONS:-}
+    mem_limit: ${MEM_GITSYNC:-512m}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      s3: { condition: service_healthy }
 
   # TLS (Let's Encrypt), the three public names, compression, cache headers. The aliases let the
   # smoke test, run inside the stack, reach the public names through Caddy itself.

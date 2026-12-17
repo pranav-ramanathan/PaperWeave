@@ -1,0 +1,15 @@
+{
+  "name": "@paperweave/gitsync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../web/.env.local src/main.ts"
+  },
+  "dependencies": {
+    "@paperweave/server": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

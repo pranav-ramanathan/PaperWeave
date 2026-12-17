@@ -68,3 +68,16 @@ export {
   type MergePlanRef,
   type Merged,
 } from './merge-apply.ts';
+// GitHub sync (docs/settings.md, GITHUB_SYNC): off until the owner turns it on.
+export * from './github/jobs.ts';
+export * from './github/access.ts';
+export {
+  authorizeUrl,
+  exchangeCode,
+  githubApi,
+  revokeToken,
+  type Repo,
+  type Tree,
+  type TreeEntry,
+} from './github/api.ts';
+export { ghClient, GitHubError, githubUrls, GitHubWait, type GhFetch } from './github/fetch.ts';
