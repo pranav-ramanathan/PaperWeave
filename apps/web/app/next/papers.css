@@ -235,16 +235,11 @@
   color: var(--foreground);
 }
 
+/* A row is 52 to 60 px tall at every width (projects.spec.ts measures it). */
 .papers-table tbody :is(th, td) {
-  padding: 0.5625rem 0;
+  padding: 0.8125rem 0;
   font-weight: 400;
   vertical-align: baseline;
-}
-.papers-table tbody tr:first-child :is(th, td) {
-  padding-top: 0.875rem;
-}
-.papers-table tbody tr:last-child :is(th, td) {
-  padding-bottom: 0.875rem;
 }
 
 /* The title, and the leaders that run from it to the rest of its line. */
@@ -281,8 +276,21 @@
   text-underline-offset: 0.2em;
   transition: text-decoration-color var(--pw-fast) var(--ease-pw);
 }
+/* The whole row opens the paper: the link is stretched over it, under the row's other controls. */
+.papers-table tbody tr {
+  position: relative;
+}
+.papers-title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.papers-review-link,
+.papers-row-actions {
+  position: relative;
+}
 @media (hover: hover) and (pointer: fine) {
-  .papers-title-link:hover {
+  .papers-table tbody tr:hover .papers-title-link {
     text-decoration-color: currentColor;
   }
 }
@@ -348,11 +356,10 @@
     display: grid;
     grid-template-columns: 1fr auto auto;
     column-gap: 0.75rem;
-    padding: 0.625rem 0;
+    align-items: baseline;
+    padding: 0.375rem 0;
   }
-  .papers-table tbody tr :is(th, td),
-  .papers-table tbody tr:first-child :is(th, td),
-  .papers-table tbody tr:last-child :is(th, td) {
+  .papers-table tbody tr :is(th, td) {
     padding: 0;
   }
   .papers-cell-title {
@@ -375,14 +382,17 @@
   .papers-title-link {
     font-size: 1.1875rem;
   }
-  .papers-title-link > span {
-    white-space: normal;
-  }
   .papers-time {
     font-size: 0.9375rem;
   }
+  /* The button is taller than the title's line; it must not make the row taller. */
   .papers-row-actions {
+    margin-block: -0.25rem;
     translate: none;
+  }
+  .papers-owner-wrap,
+  .papers-time {
+    line-height: 1.25;
   }
 }
 
