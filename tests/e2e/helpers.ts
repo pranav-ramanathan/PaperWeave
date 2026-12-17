@@ -892,6 +892,30 @@ export const sticksOut = (page: Page) =>
   });
 
 /**
+ * Wait until React has taken this element over from the server's markup: its handlers answer
+ * from then on, and not before. The page is drawn, and `load` has fired, before that. For a
+ * test that sends one event of its own making (`dispatchEvent`) straight after a page opens;
+ * Playwright's own clicks and typing wait, and a person's drag sends its event again.
+ *
+ * React says so only in what it keeps on the element: the fiber it made for it. That is there
+ * from the moment React starts on the element, some frames before the handlers answer; they do
+ * once the tree the fiber is in is the one the root shows (`root.current`), and that is asked.
+ */
+export async function hydrated(target: Locator) {
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        type Fiber = { return: Fiber | null; stateNode?: { current?: Fiber } };
+        const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
+        let fiber = key ? (el as unknown as Record<string, Fiber>)[key] : null;
+        while (fiber?.return) fiber = fiber.return;
+        return !!fiber && fiber.stateNode?.current === fiber;
+      }),
+    )
+    .toBe(true);
+}
+
+/**
  * A drop as the browser makes it: a dragover and then a drop, at the middle of the element (or,
  * with `at: 'end'`, just after its last word, so that a drop on a paragraph lands after its text
  * however wide the paragraph is drawn), carrying a file (given as base64) and/or words. Says
