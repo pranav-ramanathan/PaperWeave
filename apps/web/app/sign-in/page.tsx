@@ -27,24 +27,23 @@ export default async function SignIn({
   const used = 'That sign-in link has been used or has expired. Ask for a new one below.';
   return (
     <SmallPage>
-      <h1>Sign in to PaperWeave</h1>
-      {link === 'used' && <Notice kind="error">{used}</Notice>}
-      {invited && (
-        <p>
-          You have been invited to a paper on PaperWeave. The invitation is for{' '}
-          <strong>{invited}</strong>: sign in with that address, and the next page lets you join the
-          paper.
-        </p>
-      )}
-      {invited === null && (
-        <p>
-          This invitation is not valid any more. It may have been used already or have expired. If
-          you have already joined the paper, sign in to open it; if not, ask the paper&rsquo;s owner
-          for a new invitation.
-        </p>
-      )}
-      <p>Enter your email address and we will send you a link. There is no password.</p>
-      <SignInForm next={invited === null ? '/projects' : to} />
+      <SignInForm next={invited === null ? '/projects' : to}>
+        {link === 'used' && <Notice kind="error">{used}</Notice>}
+        {invited && (
+          <p>
+            You have been invited to a paper on PaperWeave. The invitation is for{' '}
+            <strong>{invited}</strong>: sign in with that address, and the next page lets you join
+            the paper.
+          </p>
+        )}
+        {invited === null && (
+          <p>
+            This invitation is not valid any more. It may have been used already or have expired. If
+            you have already joined the paper, sign in to open it; if not, ask the paper&rsquo;s
+            owner for a new invitation.
+          </p>
+        )}
+      </SignInForm>
     </SmallPage>
   );
 }
