@@ -113,6 +113,14 @@ describe('POST /projects/[id]/review', () => {
     expect(await res.json()).toEqual({ error: 'Review instruction must be text.' });
   });
 
+  test('redacts provider keys from review errors', async () => {
+    const error = new AppError('unavailable', 'Rejected sk-or-v1-example.');
+    mocks.reviewPassage.mockRejectedValueOnce(error);
+    const response = await POST(makeRequest({ file: FILE_ID }), { params });
+    expect(response.status).toBe(error.status);
+    expect(await response.json()).toEqual({ error: 'Rejected [redacted].' });
+  });
+
   test('maps permission_denied and conflict AppErrors accurately', async () => {
     mocks.reviewPassage.mockRejectedValueOnce(new AppError('permission_denied', 'Not allowed.'));
     const denied = await POST(makeRequest({ file: FILE_ID }), { params });

@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Db } from './db.ts';
-import { resolveProvider } from './model-provider.ts';
+import { z } from 'zod';
+import { askModel, resolveProvider } from './model-provider.ts';
 import { getKey, redactModelError, saveKey } from './model-keys.ts';
 
 const apiKey = 'sk-ant-test_only-4321';
@@ -76,6 +77,25 @@ test('validation failures never replace a key or echo provider errors', async ()
   });
   expect(query).not.toHaveBeenCalled();
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+test('OpenRouter chat excludes providers that collect manuscript data', async () => {
+  request.mockResolvedValueOnce(
+    Response.json({
+      model: 'test-model',
+      choices: [{ message: { content: '{}' }, finish_reason: 'stop' }],
+    }),
+  );
+  await askModel(
+    { query: vi.fn() } as Db,
+    'request',
+    { source: 'your-openrouter', apiKey, credentialId: 'credential' },
+    z.object({}),
+    { system: 'Review', messages: [{ role: 'user', content: 'Example' }] },
+  );
+  expect(JSON.parse(String(request.mock.calls[0][1]?.body)).provider).toEqual({
+    data_collection: 'deny',
+  });
 });
 
 test('redacts every supported key prefix from error text', () => {

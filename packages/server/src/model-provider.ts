@@ -117,6 +117,7 @@ async function generate<S extends z.ZodObject>(
       signal: AbortSignal.timeout(120_000),
       body: JSON.stringify({
         model: OPENROUTER_MODEL,
+        provider: { data_collection: 'deny' },
         max_tokens: 16000,
         messages: [{ role: 'system', content: system }, ...messages],
         response_format: {
