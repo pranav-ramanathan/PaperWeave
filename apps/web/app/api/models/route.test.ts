@@ -41,6 +41,7 @@ beforeEach(() => {
   mocks.currentUser.mockReset().mockResolvedValue({ id: 'alice' });
   mocks.query.mockReset().mockImplementation(async (query: string) => ({
     rows: query.includes('select provider') ? [metadata] : [],
+    rowCount: 1,
   }));
 });
 afterEach(() => {
@@ -89,6 +90,8 @@ async function begin() {
   expect(cookie).toMatch(/Max-Age=600/);
   return { cookie: cookie.split(';')[0], url: new URL(redirect.headers.get('location')!) };
 }
+const saves = () =>
+  mocks.query.mock.calls.filter(([query]) => query.includes('insert into model_credentials'));
 const finish = (cookie: string) =>
   callback(
     new NextRequest(models + '/openrouter/callback?code=example', {
@@ -117,7 +120,7 @@ test('OpenRouter exchanges the S256 verifier once and saves the validated key wi
     url.searchParams.get('code_challenge'),
   );
   expect(request.mock.calls[1][0]).toBe('https://openrouter.ai/api/v1/key');
-  expect(mocks.query.mock.calls[0][1].slice(0, 3)).toEqual(['alice', 'openrouter', '-key']);
+  expect(saves()[0][1].slice(0, 3)).toEqual(['alice', 'openrouter', '-key']);
 });
 
 test('a missing cookie, changed account or failed exchange cannot save a key', async () => {
@@ -130,5 +133,19 @@ test('a missing cookie, changed account or failed exchange cannot save a key', a
   const redirect = await finish(cookie);
   expect(redirect.headers.get('location')).toBe(origin + '/projects?models=error');
   expect(redirect.headers.get('set-cookie')).toContain('Max-Age=0');
-  expect(mocks.query).not.toHaveBeenCalled();
+  expect(saves()).toEqual([]);
+});
+
+test('past the hourly limit on key checks, no provider is asked and nothing is saved', async () => {
+  mocks.query.mockImplementation(async (query: string) => ({
+    rows: [],
+    rowCount: query.includes('model_key_checks') ? 0 : 1,
+  }));
+  const refused = await put();
+  expect(refused.status).toBe(422);
+  expect((await refused.json()).message).toMatch(/too many/);
+  const redirect = await finish((await begin()).cookie);
+  expect(redirect.headers.get('location')).toBe(origin + '/projects?models=error');
+  expect(request).not.toHaveBeenCalled();
+  expect(saves()).toEqual([]);
 });

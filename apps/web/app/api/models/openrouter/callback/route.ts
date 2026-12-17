@@ -1,4 +1,4 @@
-import { saveKey } from '@paperweave/server';
+import { reserveKeyCheck, saveKey } from '@paperweave/server';
 import { type NextRequest, NextResponse } from 'next/server';
 import { baseUrl, currentUser, db } from '../../../../../lib/server';
 import { verifierCookie } from '../pkce';
@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
     code.length <= 2048
   ) {
     try {
+      // The exchange sends OpenRouter whatever code the address carried: not without limit.
+      await reserveKeyCheck(db(), user.id);
       const exchange = await fetch('https://openrouter.ai/api/v1/auth/keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

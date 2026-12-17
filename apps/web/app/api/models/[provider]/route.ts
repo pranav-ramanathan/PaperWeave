@@ -1,4 +1,11 @@
-import { AppError, deleteKey, listKeys, redactModelError, saveKey } from '@paperweave/server';
+import {
+  AppError,
+  deleteKey,
+  listKeys,
+  redactModelError,
+  reserveKeyCheck,
+  saveKey,
+} from '@paperweave/server';
 import { currentUser, db, readJson, sameOrigin } from '../../../../lib/server';
 
 type Context = { params: Promise<{ provider: string }> };
@@ -10,6 +17,8 @@ export async function PUT(request: Request, { params }: Context) {
   if ((await params).provider !== 'anthropic') return new Response(null, { status: 404 });
   const body = await readJson(request, 4096);
   try {
+    // saveKey asks the provider about whatever key it is given: not without limit.
+    await reserveKeyCheck(db(), user.id);
     await saveKey(db(), user.id, 'anthropic', body?.apiKey);
   } catch (error) {
     const message =
