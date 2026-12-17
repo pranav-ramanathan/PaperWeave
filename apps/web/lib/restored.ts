@@ -22,16 +22,21 @@ export const isNews = (number: number, seen: number | null) => seen !== null && 
  */
 /**
  * Who restored the paper, to what and when: the sentence both notes begin with. A merge says who
- * merged which version into this paper (or the main paper into this version) instead.
+ * merged which version into this paper (or the main paper into this version, or the changes a
+ * pull brought from GitHub into this paper) instead.
  */
 function first(r: RestoreNote, me: string, time: string) {
   if (r.merge) {
-    const of = r.merge.version === null ? 'the main paper' : `the version “${r.merge.version}”`;
-    const into = r.merge.version === null ? 'this version' : 'this paper';
+    const of = r.merge.github
+      ? 'the changes from GitHub'
+      : r.merge.version === null
+        ? 'the main paper'
+        : `the version “${r.merge.version}”`;
+    const into = r.merge.github || r.merge.version !== null ? 'this paper' : 'this version';
     const who = r.by === me ? 'You merged' : r.by ? `${r.by} merged` : null;
     return who
       ? `${who} ${of} into ${into} at ${time}.`
-      : `${of[0]!.toUpperCase()}${of.slice(1)} was merged into ${into} at ${time}.`;
+      : `${of[0]!.toUpperCase()}${of.slice(1)} ${r.merge.github ? 'were' : 'was'} merged into ${into} at ${time}.`;
   }
   const name = r.fromName
     ? ` (${r.fromName.length > NAME_SHOWN ? `${r.fromName.slice(0, NAME_SHOWN)}…` : r.fromName})`

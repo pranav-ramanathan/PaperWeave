@@ -1707,7 +1707,13 @@ export type RestoreNote = {
    * for the paper itself) and as which of its revisions. A page that does not know it reads the
    * note as a restore.
    */
-  merge?: { paper: string; version: string | null; revision: number };
+  merge?: {
+    paper: string;
+    version: string | null;
+    revision: number;
+    /** The merge brought in what a pull from GitHub landed: `paper` is the GitHub version. */
+    github?: true;
+  };
 };
 
 /**
@@ -1722,7 +1728,8 @@ export async function restoreNote(
   const { rows } = await db.query(
     `select r.id, r.number, f.number as "from", f.name as "fromName", u.email as by,
             r.created_at as at, k.id as "keptId", k.number as "keptNumber", r.kind,
-            m.number as "mergedNumber", m.project_id as "mergedPaper", mp.version_name as "mergedVersion"
+            m.number as "mergedNumber", m.project_id as "mergedPaper", mp.version_name as "mergedVersion",
+            exists (select 1 from github_links l where l.mirror_id = m.project_id) as "mergedGithub"
      from revisions r
      left join revisions f on f.id = r.restored_from
      left join revisions m on m.id = r.merged_from
@@ -1748,6 +1755,7 @@ export async function restoreNote(
         paper: r.mergedPaper,
         version: r.mergedVersion ?? null,
         revision: r.mergedNumber,
+        ...(r.mergedGithub && { github: true as const }),
       },
     }),
   };

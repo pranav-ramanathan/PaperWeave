@@ -3,6 +3,7 @@ import {
   can,
   diffWords,
   listVersions,
+  mirrorOf,
   openReview,
   planMerge,
   type MergePlan,
@@ -16,12 +17,14 @@ import { AppBar } from '../../../../../../components/app-bar';
 import { KitProvider } from '../../../../../../components/kit';
 import { buttonVariants } from '../../../../../../components/ui/button';
 import { OverlayRoot } from '../../../../../../components/ui/overlay-root';
+import { githubOn, githubPlaces } from '../../../../../../lib/github';
 import { blobs, db, forTitle, paperOf, requireUser } from '../../../../../../lib/server';
 import { versionsOn } from '../../../../../../lib/versions';
 import Link from '../../../../../Go';
 import Once from '../../../../../Once';
 import Result from '../../../../../Result';
 import { mergeAction } from './actions';
+import { Bulk } from './Bulk';
 import { OwnText } from './OwnText';
 
 // The merge page (PLAN.md section 14.2): a version into main, or main into the version to bring it
@@ -123,17 +126,35 @@ async function Merge({
     if (err instanceof AppError && err.code === 'not_found') notFound();
     throw err;
   });
-  const found = (await listVersions(db(), user.id, id)).find((v) => v.id === version);
+  // GitHub: the paper's mirror, which holds what a pull brought, is not among the listed versions.
+  // Changes from GitHub are merged into the paper here, and only that way round.
+  const mirror = githubOn() ? await mirrorOf(db(), user.id, id, version) : null;
+  const found = mirror
+    ? { paper: id, name: 'GitHub' }
+    : (await listVersions(db(), user.id, id)).find((v) => v.id === version);
   // `id` is main, and the version is one of its versions; a version's own address is not main.
   if (!found || found.paper !== id) notFound();
-  const up = query.direction === 'up';
+  const up = !mirror && query.direction === 'up';
   const writer = can(project.role, 'revision.write');
   const mainName = 'main';
-  const versionName = `the version “${found.name}”`;
+  const versionName = mirror ? 'GitHub' : `the version “${found.name}”`;
   const [oursName, theirsName] = up ? [versionName, mainName] : [mainName, versionName];
-  const title = up
-    ? `Bring “${found.name}” up to date from main`
-    : `Merge “${found.name}” into main`;
+  const commit = mirror?.commit && (
+    <a
+      className="sheet-link figures"
+      href={`${githubPlaces().web}/${mirror.repo}/commit/${mirror.commit}`}
+      rel="noreferrer"
+    >
+      {mirror.commit.slice(0, 7)}
+    </a>
+  );
+  const title: ReactNode = mirror ? (
+    <>Changes from GitHub{commit && <>, commit {commit}</>}</>
+  ) : up ? (
+    `Bring “${found.name}” up to date from main`
+  ) : (
+    `Merge “${found.name}” into main`
+  );
   const action = up ? 'Bring up to date from main' : 'Merge into main';
   const other = up
     ? { href: here, label: `Merge “${found.name}” into main instead` }
@@ -194,6 +215,14 @@ async function Merge({
         <Link prefetch={false} href={`/projects/${up ? version : id}/history`}>
           See the history
         </Link>
+        {mirror && (
+          <>
+            {' '}
+            <Link prefetch={false} href={`/projects/${id}/github`}>
+              Back to GitHub
+            </Link>
+          </>
+        )}
       </Result>,
     );
   }
@@ -467,18 +496,26 @@ async function Merge({
                     <h2 id="merge-summary" className="sheet-section">
                       What the merge does
                     </h2>
-                    <p className="sheet-text">
-                      {up
-                        ? `The version “${found.name}” takes in what main changed since it was started or last merged.`
-                        : `Main takes in what the version “${found.name}” changed since it was started or last merged.`}{' '}
-                      This is {theirsName} as revision {plan.source.number} into {oursName} as
-                      revision {plan.target.number}, which both began from revision{' '}
-                      {plan.base.number}.{' '}
-                      <Link prefetch={false} href={other.href} className="sheet-link">
-                        {other.label}
-                      </Link>
-                      .
-                    </p>
+                    {mirror ? (
+                      <p className="sheet-text [overflow-wrap:anywhere]">
+                        Main takes in what is on GitHub
+                        {commit && <> at commit {commit}</>}: {mirror.repo}, branch {mirror.branch}.
+                        Nothing on GitHub changes.
+                      </p>
+                    ) : (
+                      <p className="sheet-text">
+                        {up
+                          ? `The version “${found.name}” takes in what main changed since it was started or last merged.`
+                          : `Main takes in what the version “${found.name}” changed since it was started or last merged.`}{' '}
+                        This is {theirsName} as revision {plan.source.number} into {oursName} as
+                        revision {plan.target.number}, which both began from revision{' '}
+                        {plan.base.number}.{' '}
+                        <Link prefetch={false} href={other.href} className="sheet-link">
+                          {other.label}
+                        </Link>
+                        .
+                      </p>
+                    )}
                     <p className="sheet-text">
                       {nothing
                         ? 'There is nothing to merge: nothing changed on the other side that this one does not have.'
@@ -535,6 +572,12 @@ async function Merge({
                         Choose one for each. Each is a group of buttons: move between them with the
                         arrow keys.
                       </p>
+                      {mirror && (
+                        <Bulk
+                          theirs="Take GitHub’s for every conflict"
+                          ours="Keep the paper’s for every conflict"
+                        />
+                      )}
                       {plan.files
                         .filter((f) => f.status === 'conflict')
                         .flatMap((f) => f.conflicts.map((c) => card(f, c)))}

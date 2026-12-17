@@ -28,6 +28,9 @@ groups:
     - tests/e2e/pages-*.spec.ts
     - tests/e2e/pages.spec.ts
     - tests/e2e/pages.perf.spec.ts
+  # GitHub sync in the browser: the web app, gitsync and the fake GitHub together.
+  github:
+    - tests/e2e/github.spec.ts
 
 # Sandbox areas: the folders whose *.sandbox.test.ts files a change there runs.
 sandbox:
@@ -145,10 +148,11 @@ rules:
   - paths: ['packages/server/**', 'packages/latex/**', 'packages/bridge/**', 'packages/layout/**']
     e2e: all
     sandbox: all
-  # GitHub sync's process: nothing else imports it, and no browser test starts it yet. Its own
-  # sandbox tests, against the fake GitHub.
+  # GitHub sync's process: nothing else imports it, and only GitHub sync's browser spec uses what
+  # it does (the browser tests start it, playwright.config.ts). That spec, and its own sandbox
+  # tests, both against the fake GitHub.
   - paths: ['apps/gitsync/**']
-    e2e: none
+    e2e: [github]
     sandbox: [gitsync]
   # The build worker's TeX image: the browser tests, and the worker's sandbox tests. (The worker
   # itself and the sync server are core, above.)

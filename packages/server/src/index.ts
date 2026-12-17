@@ -81,6 +81,7 @@ export {
   type TreeEntry,
 } from './github/api.ts';
 export { ghClient, GitHubError, githubUrls, GitHubWait, type GhFetch } from './github/fetch.ts';
+export { mirrorOf } from './github/mirror.ts';
 export {
   discardPull,
   pull,

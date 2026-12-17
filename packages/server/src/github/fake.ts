@@ -1,4 +1,4 @@
-// A fake GitHub for tests: an in-memory HTTP server on a random port that answers the calls in
+// A fake GitHub for tests: an in-memory HTTP server on a random port (or a given one) that answers the calls in
 // `api.ts` as GitHub does, with real Git object ids, and logs every request it gets. Nothing here
 // reaches the real GitHub, and it holds no real token.
 import { createHash, randomBytes } from 'node:crypto';
@@ -37,7 +37,18 @@ export function gitHash(type: string, bytes: Uint8Array): string {
 
 const CODE_LIFE_MS = 10 * 60_000;
 
-export async function fakeGitHub() {
+type Reply = { status: number; body?: unknown; headers: Record<string, string> };
+export type FakeOptions = {
+  /** The port to listen on; any free one when left out. */
+  port?: number;
+  /**
+   * Asked before the fake itself for every request: what it returns is the answer, and is not
+   * logged. For whoever runs the fake as a process of its own (scripts/fake-github.ts).
+   */
+  first?: (req: IncomingMessage, url: URL, raw: Buffer) => Reply | undefined;
+};
+
+export async function fakeGitHub(options: FakeOptions = {}) {
   const users = new Map<number, { id: number; login: string; name: string | null }>();
   const installations = new Map<number, { id: number; account: string; removed: boolean }>();
   const repos = new Map<string, FakeRepo>();
@@ -515,14 +526,18 @@ export async function fakeGitHub() {
     req.on('end', () => {
       const raw = Buffer.concat(chunks);
       const url = new URL(req.url ?? '/', fake.url);
-      handle(req, url, raw).then(
+      let own: Reply | undefined;
+      new Promise<Reply>((resolve) =>
+        resolve((own = options.first?.(req, url, raw)) ?? handle(req, url, raw)),
+      ).then(
         ({ status, body, headers }) => {
-          log.push({
-            method: req.method ?? 'GET',
-            path: url.pathname + url.search,
-            status,
-            body: raw.toString('utf8'),
-          });
+          if (!own)
+            log.push({
+              method: req.method ?? 'GET',
+              path: url.pathname + url.search,
+              status,
+              body: raw.toString('utf8'),
+            });
           const out =
             body === undefined
               ? undefined
@@ -539,7 +554,7 @@ export async function fakeGitHub() {
       );
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(options.port ?? 0, '127.0.0.1', resolve));
   fake.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return Object.assign(fake, { clientId: app.clientId, clientSecret: app.clientSecret });
 }
