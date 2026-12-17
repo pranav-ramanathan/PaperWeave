@@ -1,0 +1,8 @@
+[Unit]
+Description=Check PaperWeave server root disk usage hourly
+
+[Timer]
+OnCalendar=hourly
+
+[Install]
+WantedBy=timers.target

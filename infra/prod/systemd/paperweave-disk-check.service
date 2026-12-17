@@ -1,0 +1,7 @@
+[Unit]
+Description=Check PaperWeave server root disk usage
+
+[Service]
+Type=oneshot
+User=@DEPLOY_USER@
+ExecStart="@PROD_DIR@/disk-check.sh"
