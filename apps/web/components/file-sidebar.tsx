@@ -13,10 +13,6 @@ import {
   FileText,
   Folder,
   FolderOpen,
-  ListTree,
-  Pencil,
-  Star,
-  Trash2,
   Upload,
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
@@ -41,7 +37,6 @@ import {
 } from '../lib/workspace-bus';
 import { FilePreview } from './file-preview';
 import { Notice } from './notice';
-import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import {
   Dialog,
@@ -750,11 +745,7 @@ export function FileSidebar({
           </Link>
         )}
 
-        {isRoot && (
-          <Badge variant="secondary" className="shrink-0 px-1.5 py-0 font-sans text-[0.6875rem]">
-            Root
-          </Badge>
-        )}
+        {isRoot && <span className="files-root-tag">Root</span>}
 
         {canWrite && (
           <DropdownMenu>
@@ -770,13 +761,9 @@ export function FileSidebar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => openRenameDialog(f)}>
-                <Pencil aria-hidden="true" />
-                Rename
-              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openRenameDialog(f)}>Rename</DropdownMenuItem>
               {canMakeRoot && (
                 <DropdownMenuItem onSelect={() => void handleSetRoot(f)}>
-                  <Star aria-hidden="true" />
                   Make root
                 </DropdownMenuItem>
               )}
@@ -788,7 +775,6 @@ export function FileSidebar({
                   if (!isRoot) void handleDeleteFile(f, false);
                 }}
               >
-                <Trash2 aria-hidden="true" />
                 {isRoot ? 'Delete (root file)' : 'Delete'}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -841,7 +827,7 @@ export function FileSidebar({
       aria-label="Files"
       className={cn(
         'files-tree relative flex h-full min-h-0 flex-col transition-colors',
-        dragActive && 'bg-accent/40 ring-2 ring-primary ring-inset',
+        dragActive && 'bg-muted ring-2 ring-ink ring-inset',
       )}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -913,13 +899,8 @@ export function FileSidebar({
 
       {/* Inline New File form */}
       {creatingFile && canWrite && (
-        <form
-          onSubmit={handleCreateFile}
-          className="mb-2 flex flex-col gap-1.5 rounded-md border bg-card p-2"
-        >
-          <Label htmlFor={`new-file-${projectId}`} className="text-xs">
-            File name
-          </Label>
+        <form onSubmit={handleCreateFile} className="blanks mb-3 flex flex-col gap-1.5 px-2">
+          <Label htmlFor={`new-file-${projectId}`}>File name</Label>
           <Input
             ref={newFileInputRef}
             id={`new-file-${projectId}`}
@@ -960,7 +941,7 @@ export function FileSidebar({
       {dragActive && canWrite && (
         <div
           aria-live="polite"
-          className="mb-2 rounded-md border border-dashed border-primary bg-accent/60 px-2 py-1.5 text-center text-xs font-medium text-accent-foreground"
+          className="mb-2 rounded-md border border-dashed border-line-strong px-2 py-1.5 text-center text-xs font-medium text-foreground"
         >
           Drop files to upload
         </div>
@@ -968,7 +949,7 @@ export function FileSidebar({
 
       {/* Upload progress */}
       {uploadProgress && (
-        <div className="mb-2 flex flex-col gap-1 rounded-md border bg-card p-2 text-xs">
+        <div className="mb-2 flex flex-col gap-1 px-2 text-xs">
           <p
             aria-live="polite"
             className="min-w-0 whitespace-normal [overflow-wrap:anywhere] text-muted-foreground"
@@ -979,7 +960,7 @@ export function FileSidebar({
             aria-label="Uploaded so far"
             max={uploadProgress.total}
             value={uploadProgress.done}
-            className="h-1.5 w-full"
+            className="h-1.5 w-full accent-ink"
           />
         </div>
       )}
@@ -1044,7 +1025,7 @@ export function FileSidebar({
           type="button"
           aria-expanded={outlineOpen}
           onClick={() => setOutlineOpen((open) => !open)}
-          className="flex min-h-7 w-full items-center justify-between gap-1.5 rounded-md px-1.5 py-1 text-left text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground"
+          className="flex min-h-7 w-full items-center justify-between gap-1.5 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:bg-secondary hover:text-foreground"
         >
           <span className="flex items-center gap-1.5">
             {outlineOpen ? (
@@ -1052,14 +1033,9 @@ export function FileSidebar({
             ) : (
               <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
             )}
-            <ListTree className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>Outline</span>
+            <span className="files-outline-head">Outline</span>
           </span>
-          {outline.length > 0 && (
-            <span className="rounded-full bg-muted px-1.5 py-0 text-[0.6875rem] font-medium text-muted-foreground">
-              {outline.length}
-            </span>
-          )}
+          {outline.length > 0 && <span className="files-outline-line">{outline.length}</span>}
         </button>
 
         {outlineOpen && (
@@ -1080,14 +1056,12 @@ export function FileSidebar({
                       style={{
                         paddingInlineStart: `${0.5 + Math.max(0, item.level - 1) * 0.625}rem`,
                       }}
-                      className="flex min-h-6 w-full items-baseline justify-between gap-1.5 rounded px-1.5 py-0.5 text-left text-xs text-foreground hover:bg-secondary"
+                      className="flex min-h-6 w-full items-baseline rounded px-1.5 py-0.5 text-left hover:bg-secondary"
                     >
-                      <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+                      <span className="files-outline-entry leaders-after min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">
                         {item.title || '(untitled)'}
                       </span>
-                      <span className="shrink-0 font-mono text-[0.6875rem] text-muted-foreground">
-                        {item.line}
-                      </span>
+                      <span className="files-outline-line">{item.line}</span>
                     </button>
                   </li>
                 ))}

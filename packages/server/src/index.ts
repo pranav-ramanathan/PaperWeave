@@ -81,3 +81,11 @@ export {
   type TreeEntry,
 } from './github/api.ts';
 export { ghClient, GitHubError, githubUrls, GitHubWait, type GhFetch } from './github/fetch.ts';
+export {
+  discardPull,
+  pull,
+  type PullResult,
+  type SyncContext,
+  syncedCommit,
+  waitingPull,
+} from './github/pull.ts';
