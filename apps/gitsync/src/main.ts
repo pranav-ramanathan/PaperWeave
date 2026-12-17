@@ -2,6 +2,7 @@
 // takes jobs the web app hands it (jobs.ts) and exists only when GitHub sync is turned on
 // (compose profile `github`). Missing settings stop it here, saying which.
 import { blobStore, connect, JOB_CHANNEL, listen } from '@paperweave/server';
+import { handlers } from './handlers.ts';
 import { gitsync, gitsyncSettings } from './jobs.ts';
 
 try {
@@ -11,7 +12,7 @@ try {
   process.exit(1);
 }
 const pool = connect();
-const runner = gitsync({ pool, store: blobStore(), handlers: {} });
+const runner = gitsync({ pool, store: blobStore(), handlers });
 const sweep = () => runner.sweep().catch((err) => console.error('sweep:', (err as Error).message));
 // A lost connection is made again; what was announced meanwhile is found by the sweep, which
 // ends the jobs whose codes were never heard.

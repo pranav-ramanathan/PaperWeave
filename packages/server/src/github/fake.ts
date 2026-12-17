@@ -42,6 +42,7 @@ export async function fakeGitHub() {
   const installations = new Map<number, { id: number; account: string; removed: boolean }>();
   const repos = new Map<string, FakeRepo>();
   const blobs = new Map<string, Uint8Array>();
+  const sizes = new Map<string, number>();
   const trees = new Map<string, Files>();
   const commits = new Map<string, Commit>();
   const codes = new Map<
@@ -135,7 +136,7 @@ export async function fakeGitHub() {
         mode: e.mode,
         type: e.mode === '160000' ? 'commit' : 'blob',
         sha: e.sha,
-        ...(e.mode === '160000' ? {} : { size: blobs.get(e.sha)?.length ?? 0 }),
+        ...(e.mode === '160000' ? {} : { size: sizes.get(e.sha) ?? blobs.get(e.sha)?.length ?? 0 }),
       });
     return out.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   };
@@ -238,6 +239,14 @@ export async function fakeGitHub() {
       for (const [path, e] of trees.get(commits.get(sha)!.tree)!)
         out.set(path, blobs.get(e.sha) ?? Buffer.from(e.sha));
       return out;
+    },
+    /** A blob whose bytes are not the ones its id names, as a broken or hostile server sends. */
+    corruptBlob(sha: string, bytes: Uint8Array) {
+      blobs.set(sha, bytes);
+    },
+    /** The size the tree gives for a blob, whatever its bytes: a huge file without holding one. */
+    claimSize(sha: string, size: number) {
+      sizes.set(sha, size);
     },
     /** The next `times` API requests answer `status` with these headers, as a rate limit does. */
     rateLimit(
