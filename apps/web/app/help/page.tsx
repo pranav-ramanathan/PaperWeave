@@ -85,8 +85,10 @@ export default function HelpPage() {
           <strong>AMS Math</strong>) or create an empty paper and add files yourself.
         </p>
         <p>
-          Opening a paper takes you straight to its main <code>.tex</code> file. Every editable{' '}
-          <code>.tex</code> file can be read and written in two views of the same LaTeX source:
+          A paper opens at its main file if it is editable, otherwise at another editable file. An
+          empty paper opens in the overview. You can usually switch between two views of a{' '}
+          <code>.tex</code> file. Some files, such as imported preamble files, open only in{' '}
+          <strong>Source</strong>.
         </p>
         <ul className="report">
           <li>
@@ -113,8 +115,8 @@ export default function HelpPage() {
             In PaperWeave, click <strong>New Paper</strong>, choose{' '}
             <strong>Upload Project (ZIP/tar)</strong>, and select that <code>.zip</code> file (
             <code>.tar.gz</code>, <code>.tgz</code>, and <code>.tar</code> archives also work).
-            PaperWeave finds the main <code>.tex</code> file and compiler automatically, and keeps
-            files you do not edit byte for byte.
+            PaperWeave tries to detect the main <code>.tex</code> file and compiler and keeps files
+            you do not edit byte for byte.
           </li>
         </ol>
         <p>Known limits on import:</p>
@@ -129,8 +131,8 @@ export default function HelpPage() {
             (such as <code>pstricks</code> and <code>CJKutf8</code>) cannot build a PDF yet.
           </li>
           <li>
-            Non-UTF-8 files are kept byte for byte and still compile, but cannot be edited in the
-            browser.
+            Non-UTF-8 files are kept byte for byte. You cannot edit them in the browser. Whether
+            they compile depends on the encoding and compiler.
           </li>
           <li>
             Overleaf comments, history, and sharing settings are not inside the downloaded{' '}
@@ -146,19 +148,20 @@ export default function HelpPage() {
 
       <Section id="sharing-and-roles" title="Sharing and roles">
         <p>
-          Press <strong>Share</strong> in the top bar to invite co-authors by email, change roles,
-          cancel pending invitations, or transfer ownership. Each person on a paper has one of four
-          roles:
+          Owners can press <strong>Share</strong> in the top bar to invite co-authors by email,
+          change roles, cancel pending invitations, or transfer ownership. Each person on a paper
+          has one of four roles:
         </p>
         <ul className="report">
           <li>
             <strong>Owner</strong> — everything an editor can do, plus managing collaborators,
-            changing project settings and AI opt-in, transferring ownership, and deleting the paper.
+            renaming the paper and controlling AI access, transferring ownership, and deleting the
+            paper.
           </li>
           <li>
-            <strong>Editor</strong> — edit files together in real time, compile the PDF, save
-            revisions, start and merge versions, export source archives, comment, and accept or
-            reject suggested edits.
+            <strong>Editor</strong> — edit files together in real time, change the main file,
+            compiler and language settings, compile the PDF, save revisions, start and merge
+            versions, export source archives, comment, and accept or reject suggested edits.
           </li>
           <li>
             <strong>Reviewer</strong> — read the paper, start and reply to comment threads, and
@@ -172,8 +175,9 @@ export default function HelpPage() {
 
       <Section id="reviews" title="Reviews: comments, suggested edits, findings">
         <p>
-          Open <strong>Review</strong> in the top bar (or select text in the editor) to work through
-          feedback in the right-hand drawer:
+          Open <strong>Review</strong> in the top bar to work through feedback. To start a
+          discussion or suggest an edit, select text and choose <strong>Comment</strong> or{' '}
+          <strong>Suggest</strong>.
         </p>
         <ul className="report">
           <li>
@@ -182,69 +186,78 @@ export default function HelpPage() {
           </li>
           <li>
             <strong>Suggested edits</strong> — proposed wording changes shown as a before-and-after
-            diff with a reason. Proposals that change numbers, units, negations, certainty,
-            causation, scope, or citations are flagged before an owner or editor accepts or rejects
-            them.
+            diff with a reason. PaperWeave checks for changes to numbers, units, negations,
+            certainty, causation, scope and citations. An owner or editor can accept or reject each
+            proposal.
           </li>
           <li>
             <strong>Findings</strong> — spelling and grammar checks under <strong>Language</strong>{' '}
             (checked on PaperWeave&rsquo;s own LanguageTool service, never sent to a third party),
-            alongside optional model critique findings when the owner has enabled AI assistance.
+            When the owner enables AI assistance, <strong>AI Review</strong> can propose changes and
+            ask questions about a selected passage.
           </li>
         </ul>
       </Section>
 
       <Section id="versions" title="Versions">
         <p>
-          Open <strong>History</strong> (or <strong>Menu → History</strong>) to save named revisions
-          of your paper and compare any two revisions side by side.
+          Open <strong>Menu → History</strong> to compare two revisions. Owners and editors can also
+          save named revisions.
         </p>
         <p>
-          From any revision, owners and editors can start a <strong>version</strong> — a linked copy
-          of the paper (up to 10 per paper) for trying a restructuring or preparing a venue-specific
-          cut. Use the <strong>Version</strong> menu in the top bar to switch between{' '}
-          <code>main</code> and another version, bring a version up to date from <code>main</code>,
-          or merge it back into <code>main</code>.
+          When versions are enabled, owners and editors can start a <strong>version</strong> — a
+          linked copy of a revision of <code>main</code> (up to 10 versions per paper) for trying a
+          restructuring or preparing a venue-specific cut. Use the <strong>Version</strong> menu in
+          the top bar to switch between <code>main</code> and another version, bring a version up to
+          date from <code>main</code>, or merge it back into <code>main</code>.
         </p>
       </Section>
 
       <Section id="download" title="Download PDF and source">
         <p>
-          Open <strong>Menu</strong> in the top-left corner of the editor (or use the download
-          button on the PDF toolbar):
+          Open <strong>Menu</strong> in the top-left corner of the editor. The PDF toolbar also has
+          a button for downloading the PDF.
         </p>
         <ul className="report">
           <li>
             <strong>Download PDF</strong> saves the latest compiled PDF.
           </li>
           <li>
-            <strong>Download Source ZIP</strong> exports all project files for owners and editors,
+            <strong>Download source ZIP</strong> exports all project files for owners and editors,
             ready for journal upload, arXiv, or local TeX builds.
           </li>
           <li>
             <strong>Download ZIP with review data</strong> includes comments and proposed changes
-            with the source files.
+            with the source files for owners and editors.
           </li>
           <li>
             <strong>Check before submitting</strong> checks for missing files, undefined labels,
-            unresolved citations, compiler warnings, and stale charts, and gives you a matching ZIP
-            and PDF from the same revision.
+            unresolved citations, compiler warnings, and stale charts. When the paper is ready,
+            owners and editors can download a matching ZIP and PDF from the same revision.
           </li>
         </ul>
       </Section>
 
       <Section id="ai-assistant" title="The AI assistant">
         <p>
-          The AI assistant is <strong>off by default</strong> on every paper. No manuscript text,
-          outline, or bibliography leaves PaperWeave unless the paper&rsquo;s owner turns on{' '}
-          <strong>AI writing assistance</strong> in <strong>Menu → Settings</strong>.
+          AI writing assistance is <strong>off by default</strong> for a new paper. The owner can
+          change it in <strong>Menu → Settings</strong>. A new version inherits the setting from{' '}
+          <code>main</code> when you create it.
         </p>
         <p>
-          When turned on, only the passage you ask about (plus any active compile error, and the
-          paper&rsquo;s outline and bibliography keys if you leave that box ticked) is sent — to
-          Anthropic, or to your own connected account. The assistant never changes your files on its
-          own: every edit it suggests is shown as a diff card, flagged if it alters a claim, and
-          waits for you to send it to <strong>Proposed Changes</strong>, insert it, or ignore it.
+          When enabled, the assistant sends your question, recent messages, the active file name and
+          ID, and any attached build error to the provider. It can include your selection and
+          surrounding text, or text from the active file if you select nothing. The{' '}
+          <strong>Include paper outline &amp; bibliography</strong> option adds file names and IDs,
+          the outline, bibliography entries and glossary terms. AI Review sends the selected
+          passage, your instructions and glossary terms.
+        </p>
+        <p>
+          PaperWeave uses your working Anthropic key first, then your connected OpenRouter account.
+          If neither is available, it uses PaperWeave&rsquo;s Anthropic account when configured. You
+          can review the assistant&rsquo;s suggestions, send them to{' '}
+          <strong>Proposed changes</strong>, insert them or ignore them. The assistant does not edit
+          your files on its own.
         </p>
       </Section>
 
@@ -279,9 +292,8 @@ export default function HelpPage() {
 
       <Section id="supported-browsers" title="Supported browsers">
         <p>
-          Current desktop versions of <strong>Chrome</strong> and <strong>Edge</strong> are tested
-          automatically. <strong>Firefox</strong> and <strong>Safari</strong> should work too,
-          though they are not tested yet.
+          We run automated browser tests in <strong>Chromium</strong>. Chrome and Edge use Chromium.
+          We do not run these tests in Firefox or Safari.
         </p>
       </Section>
 
