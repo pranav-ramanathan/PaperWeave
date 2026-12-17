@@ -17,6 +17,7 @@ import {
   type Auth,
 } from '@paperweave/server';
 import { cache } from 'react';
+import { after } from 'next/server';
 import { cookies, headers } from 'next/headers';
 import { createHash } from 'node:crypto';
 import { notFound, redirect } from 'next/navigation';
@@ -37,12 +38,16 @@ function services() {
   need('BETTER_AUTH_SECRET');
   need('BETTER_AUTH_URL');
   const pool = connect();
-  const auth = createAuth(pool, ({ email, url }) =>
-    sendEmail(
-      email,
-      'Sign in to PaperWeave',
-      `To sign in to PaperWeave, go to this page and press "Sign in":\n\n${url}\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.`,
-    ),
+  const auth = createAuth(
+    pool,
+    ({ email, url }) =>
+      sendEmail(
+        email,
+        'Sign in to PaperWeave',
+        `To sign in to PaperWeave, go to this page and press "Sign in":\n\n${url}\n\nThe link works once and expires in 15 minutes. If you did not ask for it, ignore this email.`,
+      ),
+    process.env,
+    after,
   );
   return (g.__paperweave = { pool, auth });
 }

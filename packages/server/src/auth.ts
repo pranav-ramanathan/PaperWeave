@@ -7,7 +7,9 @@ import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import type pg from 'pg';
 import { sendEmail } from './email.ts';
+import { recordWaitlist } from './waitlist.ts';
 
+type DeferMail = (send: () => Promise<void>) => void;
 type Env = Record<string, string | undefined>;
 /** `url` is the page that asks the person to confirm; `token` is only ever read by that page's action. */
 export type SendLink = (to: { email: string; url: string; token: string }) => Promise<void>;
@@ -78,7 +80,12 @@ export const cleanName = (name: unknown): string =>
         .slice(0, 100)
     : '';
 
-export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = process.env) =>
+export const authOptions = (
+  pool: pg.Pool,
+  sendLink: SendLink,
+  env: Env = process.env,
+  deferMail: DeferMail = (send) => void send(),
+) =>
   ({
     database: pool,
     secret: env.BETTER_AUTH_SECRET,
@@ -136,47 +143,59 @@ export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = proces
         storeToken: 'hashed',
         expiresIn: 15 * 60,
         sendMagicLink: async ({ email, url, token }) => {
-          // Said to the person asking as "too many requests", not as a fault of the server.
-          const may = await maySendSignInLink(pool, email, perHour(env));
+          const allow = signUpAllow(env);
+          const waitlisted = !!allow && !(await mayJoin(pool, email, allow));
+          const may = await maySendSignInLink(pool, email, perHour(env), waitlisted);
           if (may === 'address')
             throw new APIError('TOO_MANY_REQUESTS', { message: ADDRESS_REFUSED });
           if (may === 'busy') throw new APIError('TOO_MANY_REQUESTS', { message: BUSY_REFUSED });
-          // Someone who may not join is answered as if the link were sent, so that the form does
-          // not tell who has an account. Decided after the limits, which answer alike for both.
-          const allow = signUpAllow(env);
-          try {
-            if (allow && !(await mayJoin(pool, email, allow))) {
-              console.warn(`sign-in link not sent to ${hiddenAddress(email)}: not invited`);
-              await pool.query(
-                `insert into waitlist (email) values ($1)
-                 on conflict (email) do update set last_seen = now()`,
-                [email.trim().toLowerCase()],
-              );
-              await sendEmail(
-                email,
-                'PaperWeave waitlist',
-                "You're on the PaperWeave waitlist; we'll email you when your invitation is ready.",
-              );
-              return;
-            }
-            await sendLink({
+
+          if (waitlisted) {
+            console.warn(`sign-in link not sent to ${hiddenAddress(email)}: not invited`);
+            const limit = Number(env.WAITLIST_NOTICES_PER_HOUR);
+            const notify = await recordWaitlist(
+              pool,
               email,
-              url: confirmUrl(env.BETTER_AUTH_URL ?? '', token, url),
-              token,
+              Number.isInteger(limit) && limit >= 0 ? limit : 20,
+            ).catch(() => {
+              console.error('Could not record a waitlist request.');
+              return false;
             });
-          } catch (err) {
-            // Not sent, so not counted: someone trying again while the mail is down should
-            // not find themselves shut out once it is back.
-            await forgetSignInLink(pool, email);
-            throw err;
+            if (notify)
+              deferMail(async () => {
+                await sendEmail(
+                  email,
+                  'PaperWeave waitlist',
+                  "You're on the PaperWeave waitlist; we'll email you when your invitation is ready.",
+                ).catch(() => console.error('Could not send a waitlist notice.'));
+              });
+            return;
           }
+          deferMail(async () => {
+            try {
+              await sendLink({
+                email,
+                url: confirmUrl(env.BETTER_AUTH_URL ?? '', token, url),
+                token,
+              });
+            } catch {
+              console.error('Could not send a sign-in link.');
+              await forgetSignInLink(pool, email).catch(() =>
+                console.error('Could not release a sign-in mail reservation.'),
+              );
+            }
+          });
         },
       }),
     ],
   }) satisfies BetterAuthOptions;
 
-export const createAuth = (pool: pg.Pool, sendLink: SendLink, env: Env = process.env) =>
-  betterAuth(authOptions(pool, sendLink, env));
+export const createAuth = (
+  pool: pg.Pool,
+  sendLink: SendLink,
+  env: Env = process.env,
+  deferMail?: DeferMail,
+) => betterAuth(authOptions(pool, sendLink, env, deferMail));
 export type Auth = ReturnType<typeof createAuth>;
 
 /** Links to one address: a burst of this many, then one more each `SIGN_IN_SPACING_MINUTES`. */
@@ -208,19 +227,28 @@ const listed = (allow: string[], email: string) => {
 
 /**
  * Whether an address may be sent a sign-in link while sign-up is closed: it has an account, it is
- * on the list, approved on the waitlist, or it holds an unused invitation from someone on the list. Only a listed person's
- * invitations count, so that people let in by an invitation cannot let in others in turn.
+ * listed, approved on the waitlist, or holds an unused invitation from someone on the list.
+ * Only a listed person's invitations count, so invitees cannot let in others in turn.
  */
 export async function mayJoin(pool: pg.Pool, email: string, allow: string[]): Promise<boolean> {
   if (listed(allow, email)) return true;
   const { rows } = await pool.query<{ known: boolean; inviters: string[] }>(
     `select exists (select 1 from "user" where lower(email) = $1)
-       or exists (select 1 from waitlist where email = $1 and approved_at is not null) as known,
+       as known,
        array(select u.email from invitations i join "user" u on u.id = i.invited_by
              where i.email = $1 and i.accepted_at is null and i.expires_at > now()) as inviters`,
     [email.trim().toLowerCase()],
   );
-  return rows[0].known || rows[0].inviters.some((by) => listed(allow, by));
+  if (rows[0].known || rows[0].inviters.some((by) => listed(allow, by))) return true;
+  const approved = await pool
+    .query('select 1 from waitlist where email = $1 and approved_at is not null', [
+      email.trim().toLowerCase(),
+    ])
+    .catch(() => {
+      console.error('Could not check waitlist approval.');
+      return null;
+    });
+  return Boolean(approved?.rowCount);
 }
 
 /** The header an operator has said their own proxy sets to the client's address, if any. */
@@ -237,7 +265,7 @@ const addressHash = (email: string) =>
 export async function forgetSignInLink(pool: pg.Pool, email: string): Promise<void> {
   await pool.query(
     `delete from sign_in_links where ctid = (
-       select ctid from sign_in_links where email_hash = $1 order by sent_at desc limit 1
+       select ctid from sign_in_links where email_hash = $1 and not waitlisted order by sent_at desc limit 1
      )`,
     [addressHash(email)],
   );
@@ -259,6 +287,7 @@ export async function maySendSignInLink(
   pool: pg.Pool,
   email: string,
   perHour = SIGN_IN_EMAILS_PER_HOUR,
+  waitlisted = false,
 ): Promise<'ok' | 'address' | 'busy'> {
   const hash = addressHash(email);
   const client = await pool.connect();
@@ -286,12 +315,15 @@ export async function maySendSignInLink(
     if (rows.length && tokens < 1) answer = 'address';
     else {
       const { rows: n } = await client.query<{ n: string }>(
-        "select count(*) as n from sign_in_links where sent_at > now() - interval '1 hour'",
+        "select count(*) as n from sign_in_links where not waitlisted and sent_at > now() - interval '1 hour'",
       );
       if (Number(n[0].n) >= perHour) answer = 'busy';
     }
     if (answer === 'ok')
-      await client.query('insert into sign_in_links (email_hash) values ($1)', [hash]);
+      await client.query('insert into sign_in_links (email_hash, waitlisted) values ($1, $2)', [
+        hash,
+        waitlisted,
+      ]);
     await client.query('commit');
     return answer;
   } catch (err) {
