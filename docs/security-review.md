@@ -302,6 +302,16 @@ What it found is fixed in the same change, or listed under "Open" with what to d
   about lines 204-226), unmeasured; a macro with a body of thousands of characters still allows
   100 expansions of it.
 
+- **Nothing limited how often one account had a model provider asked about a key.** Saving an
+  Anthropic key asks Anthropic whether it is good, and coming back from OpenRouter sends
+  OpenRouter the code in the address, each time with whatever the person supplied. 50 saves by
+  one account were 50 requests to the provider from this server, none refused: a way to try keys
+  from the service's address, and to have that address throttled for everyone. One person may
+  now cause 20 such checks an hour (`KEY_CHECKS_PER_HOUR`, `model_key_checks`, migration 0049),
+  counted before asking; past it nothing goes out and nothing is saved. Held by
+  `model-keys.sandbox.test.ts` and `api/models/route.test.ts`, which failed on the old code.
+  Requests at the very same moment may pass together, by a few.
+
 ## Open
 
 In rough order of how much they matter.

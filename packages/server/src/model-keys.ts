@@ -24,6 +24,28 @@ function encryptionKey() {
   return { key, version: Number(version) };
 }
 
+/** Times in an hour one person may have a provider asked about a credential they supplied. */
+export const KEY_CHECKS_PER_HOUR = 20;
+
+/**
+ * Count one such asking (saving a key, exchanging an OpenRouter code), or refuse it. Counted
+ * before asking, so that a check that fails still counts. One statement: requests at the very
+ * same moment may pass the limit together, by a few.
+ */
+export async function reserveKeyCheck(db: Db, userId: string) {
+  const { rowCount } = await db.query(
+    `insert into model_key_checks (user_id)
+     select $1::uuid where (select count(*) from model_key_checks
+       where user_id = $1 and created_at > now() - interval '1 hour') < $2`,
+    [userId, KEY_CHECKS_PER_HOUR],
+  );
+  if (!rowCount)
+    throw new AppError(
+      'conflict',
+      'You have checked API keys too many times in the last hour. Try again in a little while.',
+    );
+}
+
 export async function saveKey(db: Db, userId: string, provider: ModelProvider, apiKey: unknown) {
   if (typeof apiKey !== 'string' || !/^[!-~]{5,1024}$/.test(apiKey))
     throw new AppError('invalid_input', 'Enter a valid API key.');

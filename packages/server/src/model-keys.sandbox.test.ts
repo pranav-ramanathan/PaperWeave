@@ -2,7 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { askAssistant } from './assistant.ts';
 import { blobStore } from './blobs.ts';
-import { deleteKey, getKey, listKeys, saveKey } from './model-keys.ts';
+import {
+  deleteKey,
+  getKey,
+  KEY_CHECKS_PER_HOUR,
+  listKeys,
+  reserveKeyCheck,
+  saveKey,
+} from './model-keys.ts';
 import { resolveProvider } from './model-provider.ts';
 import { acceptInvitation, createProject, invite, setModelProcessing } from './projects.ts';
 import { testDb, TEST_ENV } from './testing.ts';
@@ -142,4 +149,19 @@ test('simultaneous questions on different papers share the last user slot', asyn
     }),
   });
   expect(request).not.toHaveBeenCalled();
+});
+
+test('one person may have providers asked about keys only so often in an hour', async () => {
+  const { pool } = t;
+  const { id } = await t.signIn('many-keys@example.org');
+  const other = await t.signIn('one-key@example.org');
+  for (let i = 0; i < KEY_CHECKS_PER_HOUR; i++) await reserveKeyCheck(pool, id);
+  await expect(reserveKeyCheck(pool, id)).rejects.toMatchObject({ code: 'conflict' });
+  // Another person has their own hour, and this one has room again once theirs has passed.
+  await reserveKeyCheck(pool, other.id);
+  await pool.query(
+    `update model_key_checks set created_at = now() - interval '61 minutes' where user_id = $1`,
+    [id],
+  );
+  await reserveKeyCheck(pool, id);
 });
