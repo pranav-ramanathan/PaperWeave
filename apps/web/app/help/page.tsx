@@ -40,9 +40,14 @@ const SHORTCUTS: readonly { action: string; mac: string; other: string }[] = [
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  // The number the contents give this section. Not read out: the section's name is its words.
+  const number = SECTIONS.findIndex((s) => s.id === id) + 1;
   return (
     <section aria-labelledby={id}>
       <h2 id={id} tabIndex={-1}>
+        <span className="doc-number" aria-hidden="true">
+          {number}
+        </span>
         {title}
       </h2>
       {children}

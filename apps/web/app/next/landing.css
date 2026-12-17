@@ -169,6 +169,9 @@
   .welcome-abstract {
     margin-top: 2.25rem;
   }
+  .welcome-actions > a {
+    min-height: 2.5rem;
+  }
 }
 
 /* ===== A document: help and the policies. A title, then sections of reading text ===== */
@@ -201,6 +204,15 @@
   letter-spacing: -0.005em;
   text-wrap: balance;
   scroll-margin-top: 1.5rem;
+}
+/* A section's number, as the contents give it: before the heading, a quad apart. */
+.doc h2:has(> .doc-number) {
+  display: flex;
+  gap: 1em;
+}
+.doc-number {
+  flex: none;
+  font-variant-numeric: lining-nums;
 }
 /* A policy has no sections between its date and its first words. */
 .doc > .doc-date + p {
@@ -341,6 +353,39 @@
   .doc :is(th, td) {
     padding-right: 1rem;
   }
+  /* The shortcuts: two lines to a row, the action and then its keys (macOS, then Windows and
+     Linux). The column heads are kept for a screen reader and not drawn. */
+  .doc .wide table,
+  .doc .wide tbody {
+    display: block;
+  }
+  .doc .wide thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .doc .wide tbody {
+    border-top: 1.5px solid var(--pw-ink);
+  }
+  .doc .wide tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    padding-block: 0.4375rem;
+  }
+  .doc .wide tbody tr :is(th, td),
+  .doc .wide tbody tr:is(:first-child, :last-child) :is(th, td) {
+    padding: 0;
+  }
+  .doc .wide tbody th {
+    flex: 0 0 100%;
+  }
+  .doc .wide tbody td {
+    color: var(--muted-foreground);
+  }
 }
 
 /* ===== A slip: a page that is not there, a page that could not be shown ===== */
@@ -419,13 +464,6 @@
     text-decoration: underline;
   }
 }
-@media (pointer: coarse) {
-  .site-foot a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.5rem;
-  }
-}
 /* On a phone there is no desk: the line is the foot of the sheet, under a hairline. */
 @media (max-width: 40rem) {
   .site-foot {
@@ -434,5 +472,11 @@
     margin-inline: 1.25rem;
     padding-top: 1rem;
     border-top: 1px solid var(--border);
+  }
+  /* As tall as a finger, by the width and not by the pointer, so the page is one height. */
+  .site-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
   }
 }
