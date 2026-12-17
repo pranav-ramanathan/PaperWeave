@@ -23,6 +23,7 @@ export default function NextPapers(props: {
           <div className="min-h-dvh">
             <AppBar home={null}>
               <span className="text-muted-foreground [overflow-wrap:anywhere]">{email}</span>
+              <a href="/account">Account</a>
               <SignOut variant="ghost" />
               <ThemeSwitch />
             </AppBar>

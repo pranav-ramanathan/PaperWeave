@@ -268,7 +268,7 @@ const DELETE_WAITS_MS = 3000;
  *   can reach them. Removing them from the store is a sweep that waits on a retention rule.
  */
 export async function deleteProject(
-  pool: pg.Pool,
+  pool: pg.Pool | pg.PoolClient,
   userId: string,
   projectId: string,
   typedName: string,
@@ -599,7 +599,7 @@ export async function setRole(
  * turn, everything is taken back and the owner stays.
  */
 export async function transferOwnership(
-  pool: pg.Pool,
+  pool: pg.Pool | pg.PoolClient,
   userId: string,
   projectId: string,
   memberId: string,

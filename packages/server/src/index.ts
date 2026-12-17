@@ -1,3 +1,4 @@
+export * from './account.ts';
 export * from './errors.ts';
 export * from './evidence.ts';
 export * from './critique.ts';

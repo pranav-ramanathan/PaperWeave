@@ -215,10 +215,12 @@ export async function onlyOne(
  * transaction, not on the connection, because a pooler in between does not pass settings on.
  */
 export async function transaction<T>(
-  pool: pg.Pool,
-  fn: (db: Db) => Promise<T>,
+  pool: pg.Pool | pg.PoolClient,
+  fn: (db: pg.PoolClient) => Promise<T>,
   idleMs = 15_000,
 ): Promise<T> {
+  // A client passed by an outer transaction shares its commit or rollback.
+  if ('release' in pool) return fn(pool);
   const client = await pool.connect();
   let lost: Error | undefined;
   let undone = true;

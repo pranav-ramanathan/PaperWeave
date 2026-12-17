@@ -2,7 +2,7 @@ import { invitationToken, invitedAddress } from '@paperweave/server';
 import { redirect } from 'next/navigation';
 import { Notice } from '../../components/notice';
 import { SmallPage } from '../../components/small-page';
-import { currentUser, db, safePath } from '../../lib/server';
+import { currentSession, db, safePath } from '../../lib/server';
 import SignInForm from './SignInForm';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export default async function SignIn({
   // Sign-in sends a link that does not work back here with a code for what was wrong. The
   // code is not shown, nor left in the address: it is swapped for a plain flag.
   if (error) redirect(`/sign-in?link=used&next=${encodeURIComponent(to)}`);
-  if (await currentUser()) redirect(to);
+  if (await currentSession({ fresh: true })) redirect(to);
   // Someone following an invitation before signing in is told that this is where it led, and
   // which address to use: any other address ends, two emails later, at "for someone else".
   // Undefined: not an invitation, or it could not be read, and the page is as for anyone.
