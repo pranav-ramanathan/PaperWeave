@@ -194,15 +194,18 @@ function makeEnv(opts?: {
       updates.set(fid, list);
       return { rows: [], rowCount: 1 };
     }
+    if (q.includes('from model_credentials') || q.includes('for no key update of u, p'))
+      return { rows: [], rowCount: 0 };
     if (q.includes('from model_requests')) {
       const [pid] = params as [string];
       const n = modelRequests.filter((r) => r.project_id === pid).length;
-      return { rows: [{ n }], rowCount: 1 };
+      const mine = modelRequests.filter((r) => r.user_id === params[1]).length;
+      return { rows: [{ paper: n, mine }], rowCount: 1 };
     }
     if (q.startsWith('insert into model_requests')) {
       const [pid, uid] = params as [string, string];
       modelRequests.push({ project_id: pid, user_id: uid, created_at: new Date() });
-      return { rows: [], rowCount: 1 };
+      return { rows: [{ id: String(modelRequests.length) }], rowCount: 1 };
     }
     if (q.includes('from thread_comments')) {
       return { rows: [{ mine: proposals.length, paper: proposals.length }], rowCount: 1 };

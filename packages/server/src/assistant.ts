@@ -2,11 +2,7 @@
 // bounded project context and CLAIM_RULES material-change safety flags. Never mutates files
 // directly; edits route into Proposed Changes only when an author explicitly proposes them.
 //
-// Text leaves this service only here, and only when all three hold: the deployment has named
-// a provider (MODEL_PROVIDER=anthropic), it has credentials, and the paper's owner has allowed
-// it.
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+// The paper owner must allow model processing before we look up the asker's credentials.
 import { bibEntries, describeEntry, includeGraph, parse } from '@paperweave/latex';
 import type pg from 'pg';
 import * as Y from 'yjs';
@@ -16,11 +12,17 @@ import type { BlobStore } from './blobs.ts';
 import { CLAIM_RULES, claimChanges, describeClaimChange, sentenceAround } from './claims.ts';
 import { AppError } from './errors.ts';
 import { lineNumbers, texFiles } from './labels.ts';
-import { familySql, id } from './projects.ts';
+import {
+  askModel,
+  reserveModelRequest,
+  resolveProvider,
+  ANTHROPIC_MODEL,
+  type ModelSource,
+} from './model-provider.ts';
+import { id } from './projects.ts';
 import { propose } from './proposals.ts';
 import { loadUpdates, TEXT } from './sync.ts';
 
-const MODEL = 'claude-opus-5-5';
 /** How many assistant requests one paper (and its versions) may make in an hour. */
 export const ASSISTANT_PER_HOUR = 30;
 /** Maximum prompt length accepted from the user. */
@@ -46,6 +48,7 @@ export type AssistantEdit = {
 export type AssistantResponse = {
   reply: string;
   edits: AssistantEdit[];
+  provider: ModelSource;
   model: string;
 };
 
@@ -106,43 +109,6 @@ When suggesting changes to the manuscript:
 - Provide the target file's "fileId" and "path", the replacement LaTeX in "after", and a short plain "reason".
 - Preserve the paper's meaning unless the author explicitly asks to change a claim; do not invent citations, numbers, or experimental results.
 - Keep your reply concise and grounded in the manuscript context provided.`;
-
-/** Ask Claude. Used unless a test supplies its own `opts.ask`. */
-const askAnthropic: AskAssistant = async ({ system, messages }) => {
-  const client = new Anthropic();
-  const response = await client.beta.messages
-    .parse({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system,
-      output_config: { effort: 'medium', format: betaZodOutputFormat(AssistantOutput) },
-      messages,
-    })
-    .catch((err: unknown) => {
-      // Nothing of the manuscript is in these messages, and nothing of the error is logged.
-      if (
-        err instanceof Anthropic.AuthenticationError ||
-        err instanceof Anthropic.PermissionDeniedError
-      )
-        throw new AppError('unavailable', 'The assistant is not set up.');
-      if (err instanceof Anthropic.RateLimitError)
-        throw new AppError('unavailable', 'The model is busy. Try again in a minute.');
-      if (err instanceof Anthropic.APIError)
-        throw new AppError('unavailable', 'The model did not answer. Try again.');
-      throw err;
-    });
-  if (response.stop_reason === 'refusal')
-    throw new AppError('unavailable', 'The model declined to answer this request.');
-  if (response.stop_reason === 'max_tokens' || !response.parsed_output)
-    throw new AppError('unavailable', 'The model did not finish. Try a shorter request.');
-  return {
-    reply: response.parsed_output.reply,
-    edits: response.parsed_output.edits,
-    model: response.model,
-  };
-};
 
 function capText(text: string, max: number): string {
   if (text.length <= max) return text;
@@ -352,8 +318,8 @@ export async function askAssistant(
       'permission_denied',
       'The owner of this paper has not allowed its text to be sent to a model.',
     );
-  if (!opts.ask && (opts.provider ?? process.env.MODEL_PROVIDER) !== 'anthropic')
-    throw new AppError('unavailable', 'The assistant is not set up.');
+  const target = opts.ask ? null : await resolveProvider(pool, userId, opts.provider);
+  if (!opts.ask && !target) throw new AppError('unavailable', 'The assistant is not set up.');
 
   if (typeof input.prompt !== 'string' || !input.prompt.trim())
     throw new AppError('invalid_input', 'Ask a question or describe what you want to change.');
@@ -409,23 +375,6 @@ export async function askAssistant(
     selectionRange = { from: absFrom, to: absTo };
   }
 
-  // Counted before asking, so that a request that fails still counts against the hour.
-  const perHour = opts.perHour ?? ASSISTANT_PER_HOUR;
-  const recent = await pool.query(
-    `select count(*)::int as n from model_requests
-     where project_id in ${familySql('$1')} and created_at > now() - interval '1 hour'`,
-    [projectId],
-  );
-  if (recent.rows[0].n >= perHour)
-    throw new AppError(
-      'conflict',
-      `This paper has asked for ${perHour} model requests in the last hour. Try again in a little while.`,
-    );
-  await pool.query('insert into model_requests (project_id, user_id) values ($1, $2)', [
-    projectId,
-    userId,
-  ]);
-
   const contextSections: string[] = [];
   if (activeFile) contextSections.push(buildActiveContext(activeFile, selectionRange));
   if (diagnostic) {
@@ -455,7 +404,20 @@ export async function askAssistant(
     ? `${contextSections.join('\n\n')}\n\nAuthor request:\n${prompt}`
     : prompt;
 
-  const raw = await (opts.ask ?? askAnthropic)({
+  const requestId = await reserveModelRequest(
+    pool,
+    userId,
+    projectId,
+    target,
+    opts.perHour ?? ASSISTANT_PER_HOUR,
+  );
+  const ask: AskAssistant =
+    opts.ask ??
+    (async (request) => {
+      const { output, model } = await askModel(pool, requestId, target!, AssistantOutput, request);
+      return { ...output, model };
+    });
+  const raw = await ask({
     system: SYSTEM,
     messages: [...history, { role: 'user', content: userContent }],
   });
@@ -498,7 +460,8 @@ export async function askAssistant(
   return {
     reply: typeof raw.reply === 'string' ? raw.reply : '',
     edits,
-    model: typeof raw.model === 'string' && raw.model ? raw.model : MODEL,
+    model: typeof raw.model === 'string' && raw.model ? raw.model : ANTHROPIC_MODEL,
+    provider: target?.source ?? 'paperweave',
   };
 }
 

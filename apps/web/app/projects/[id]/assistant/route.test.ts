@@ -53,7 +53,7 @@ test('enforces sameOrigin (403) and authentication (401)', async () => {
   expect(mocks.askAssistant).not.toHaveBeenCalled();
 });
 
-test('calls askAssistant and returns reply, edits, and model', async () => {
+test('calls askAssistant and returns reply, edits, model, and provider', async () => {
   const payload = {
     reply: 'Consider tightening the sentence.',
     edits: [
@@ -67,6 +67,7 @@ test('calls askAssistant and returns reply, edits, and model', async () => {
       },
     ],
     model: 'claude-opus-5-5',
+    provider: 'your-anthropic',
   };
   mocks.askAssistant.mockResolvedValue(payload);
 
@@ -148,4 +149,11 @@ test('maps AppError to status with error message and code', async () => {
     error: 'Invalid request body.',
     code: 'invalid_input',
   });
+});
+
+test('redacts model credentials from error messages', async () => {
+  mocks.askAssistant.mockRejectedValue(new AppError('unavailable', 'Rejected sk-or-v1-example.'));
+  const result = await post({ prompt: 'Help' });
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ error: 'Rejected [redacted].', code: 'unavailable' });
 });

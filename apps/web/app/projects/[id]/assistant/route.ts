@@ -1,6 +1,6 @@
 // Manuscript-aware AI assistant endpoint: answers questions with bounded project context and
 // converts suggested edits into PaperWeave Proposals without silently modifying source files.
-import { AppError, askAssistant, proposeAssistantEdit } from '@paperweave/server';
+import { AppError, askAssistant, proposeAssistantEdit, redactModelError } from '@paperweave/server';
 import { blobs, currentUser, db, readJson, sameOrigin } from '../../../../lib/server';
 
 const decodeBytes = (v: unknown) =>
@@ -55,7 +55,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return Response.json(result);
   } catch (err) {
     if (err instanceof AppError)
-      return Response.json({ error: err.message, code: err.code }, { status: err.status });
+      return Response.json(
+        { error: redactModelError(err.message), code: err.code },
+        { status: err.status },
+      );
     throw err;
   }
 }

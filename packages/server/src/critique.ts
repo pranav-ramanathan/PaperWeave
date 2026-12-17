@@ -2,11 +2,7 @@
 // passage carries what is claimed, cohesion, and conclusions that say no more than was shown.
 // What comes back becomes proposed changes (never edits) and questions for the authors.
 //
-// Text leaves this service only here, and only when all three hold: the deployment has named
-// a provider (MODEL_PROVIDER=anthropic), it has credentials, and the paper's owner has allowed
-// it. Only the passage asked about and the paper's own words are sent.
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+// The paper owner must allow model processing before we look up the asker's credentials.
 import type pg from 'pg';
 import * as Y from 'yjs';
 import { z } from 'zod';
@@ -14,12 +10,12 @@ import { authorize } from './authz.ts';
 import type { BlobStore } from './blobs.ts';
 import { CLAIM_RULES } from './claims.ts';
 import { AppError } from './errors.ts';
-import { familySql, id } from './projects.ts';
+import { askModel, reserveModelRequest, resolveProvider } from './model-provider.ts';
+import { id } from './projects.ts';
 import { propose } from './proposals.ts';
 import { loadUpdates, TEXT } from './sync.ts';
 import { startThread } from './threads.ts';
 
-const MODEL = 'claude-opus-5-5';
 /** How many reviews one paper may ask for in an hour. Each costs money and sends text out. */
 export const REVIEWS_PER_HOUR = 30;
 /** The most that is sent in one request: a few paragraphs. */
@@ -67,45 +63,6 @@ A question is for when the passage does not give you enough to judge: a claim wi
 
 Write reasons and questions plainly, for a researcher who knows the field. If the passage is fine, return empty lists. The paper's own terms are listed with the passage; treat them as correct.`;
 
-/** Ask Claude. Used unless a test supplies its own `ask`. */
-const askClaude: Ask = async ({ passage, glossary, instruction }) => {
-  const client = new Anthropic();
-  const response = await client.beta.messages
-    .parse({
-      model: MODEL,
-      max_tokens: 16000,
-      // If the model declines, the same request is tried on the provider's fallback model.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: SYSTEM,
-      output_config: { effort: 'medium', format: betaZodOutputFormat(Review) },
-      messages: [
-        {
-          role: 'user',
-          content: `${instruction ? `Author instruction: ${instruction}\n\n` : ''}${glossary.length ? `The paper's own terms: ${glossary.join(', ')}\n\n` : ''}The passage:\n\n${passage}`,
-        },
-      ],
-    })
-    .catch((err: unknown) => {
-      // Nothing of the passage is in these messages, and nothing of the error is logged.
-      if (
-        err instanceof Anthropic.AuthenticationError ||
-        err instanceof Anthropic.PermissionDeniedError
-      )
-        throw new AppError('unavailable', 'Reviews by a model are not set up.');
-      if (err instanceof Anthropic.RateLimitError)
-        throw new AppError('unavailable', 'The model is busy. Try again in a minute.');
-      if (err instanceof Anthropic.APIError)
-        throw new AppError('unavailable', 'The model did not answer. Try again.');
-      throw err;
-    });
-  if (response.stop_reason === 'refusal')
-    throw new AppError('unavailable', 'The model declined to review this passage.');
-  if (response.stop_reason === 'max_tokens' || !response.parsed_output)
-    throw new AppError('unavailable', 'The model did not finish. Try a shorter passage.');
-  return { review: response.parsed_output, model: response.model };
-};
-
 /**
  * Review a stretch of a file. Returns how many changes were proposed and questions asked, and
  * how many of the model's suggestions were left out because they did not quote the passage.
@@ -134,8 +91,8 @@ export async function reviewPassage(
       'permission_denied',
       'The owner of this paper has not allowed its text to be sent to a model.',
     );
-  if (!opts.ask && (opts.provider ?? process.env.MODEL_PROVIDER) !== 'anthropic')
-    throw new AppError('unavailable', 'Reviews by a model are not set up.');
+  const target = opts.ask ? null : await resolveProvider(pool, userId, opts.provider);
+  if (!opts.ask && !target) throw new AppError('unavailable', 'Reviews by a model are not set up.');
 
   let instruction: string | undefined;
   if (input.instruction !== undefined && input.instruction !== null) {
@@ -176,23 +133,24 @@ export async function reviewPassage(
       `Select less: a review takes up to ${MAX_PASSAGE} characters at a time.`,
     );
 
-  // Counted before asking, so that a request that fails still counts against the hour.
-  const perHour = opts.perHour ?? REVIEWS_PER_HOUR;
-  const recent = await pool.query(
-    `select count(*)::int as n from model_requests
-     where project_id in ${familySql('$1')} and created_at > now() - interval '1 hour'`,
-    [projectId],
-  );
-  if (recent.rows[0].n >= perHour)
-    throw new AppError(
-      'conflict',
-      `This paper has asked for ${perHour} reviews in the last hour. Try again in a little while.`,
-    );
-  await pool.query('insert into model_requests (project_id, user_id) values ($1, $2)', [
-    projectId,
+  const requestId = await reserveModelRequest(
+    pool,
     userId,
-  ]);
-  const { review, model } = await (opts.ask ?? askClaude)({
+    projectId,
+    target,
+    opts.perHour ?? REVIEWS_PER_HOUR,
+  );
+  const ask: Ask =
+    opts.ask ??
+    (async ({ passage, glossary, instruction }) => {
+      const content = `${instruction ? `Author instruction: ${instruction}\n\n` : ''}${glossary.length ? `The paper's own terms: ${glossary.join(', ')}\n\n` : ''}The passage:\n\n${passage}`;
+      const { output, model } = await askModel(pool, requestId, target!, Review, {
+        system: SYSTEM,
+        messages: [{ role: 'user', content }],
+      });
+      return { review: output, model };
+    });
+  const { review, model } = await ask({
     passage,
     glossary: paper.glossary,
     ...(instruction ? { instruction } : {}),
