@@ -89,7 +89,8 @@ export function PasswordField({
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <div className="relative">
+      {/* Side by side, never one over the other: at any text size neither covers the other. */}
+      <div className="flex items-stretch gap-1">
         <Input
           id={id}
           name="password"
@@ -101,13 +102,12 @@ export function PasswordField({
           aria-invalid={problem ? true : undefined}
           {...props}
           type={shown ? 'text' : 'password'}
-          className="pr-16"
         />
         <button
           type="button"
           aria-controls={id}
           onClick={() => setShown(!shown)}
-          className="absolute inset-y-0 right-0 min-w-14 rounded-md px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          className="min-w-14 shrink-0 rounded-md px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
         >
           {shown ? 'Hide' : 'Show'}
           <span className="sr-only"> password</span>
