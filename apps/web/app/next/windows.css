@@ -1,5 +1,8 @@
 /*
- * windows: the five insert windows and the menu at the caret, in the new look.
+ * windows: the five insert windows and the menu at the caret. A window is a small sheet, as
+ * components/ui/dialog.tsx is: square, the sheet's shadow, the title in the roman bold, fields
+ * as blanks to fill in, one filled button and a quiet Cancel. The menu is an instrument: sans,
+ * 6 px, a hairline, the lift shadow. The boxes' outer size and place are as they were.
  *
  * T25 writes the first block, T26 the second. The windows stay native <dialog class='tool'>
  * elements (Tools.tsx says why Radix's Dialog was not used): the box, the title, the fields and
@@ -10,7 +13,7 @@
 
 /* ---- T25: the insert windows ---- */
 
-/* The box: 34 rem at most, 11 px corners, the lift shadow; the browser centres it in the window. */
+/* The box: 34 rem at most, square, the sheet's shadow; the browser centres it in the window. */
 dialog.tool {
   width: min(34rem, calc(100vw - 2rem));
   max-width: none;
@@ -19,12 +22,10 @@ dialog.tool {
   padding: 1rem;
   overflow-y: auto;
   color: var(--popover-foreground);
-  background: var(--popover);
+  background: var(--pw-sheet);
   border: 0;
-  border-radius: 11px;
-  box-shadow:
-    var(--shadow-lift),
-    0 0 0 1px var(--border);
+  border-radius: 0;
+  box-shadow: var(--pw-shadow-sheet);
 }
 /* No blur behind it: it costs frames and hides the text being worked on. */
 dialog.tool::backdrop {
@@ -48,10 +49,11 @@ dialog.tool form {
 }
 dialog.tool h2 {
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: 1.125rem;
+  font-family: var(--font-roman);
+  font-size: 1.3125rem;
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: 700;
+  text-wrap: balance;
 }
 /* The footer: the action first in the document (the keyboard's order), Cancel drawn before it. */
 .tool-actions {
@@ -61,9 +63,9 @@ dialog.tool h2 {
   gap: 0.5rem;
   margin: 0.25rem -1rem -1rem;
   padding: 0.75rem 1rem;
-  background: color-mix(in oklch, var(--muted) 50%, transparent);
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 11px 11px;
+  /* No band behind the actions: they stand at the foot of the sheet. */
+  background: transparent;
+  border-top: 1px solid transparent;
 }
 .tool-actions [aria-disabled='true'] {
   opacity: 0.5;
@@ -74,12 +76,21 @@ dialog.tool h2 {
   }
 }
 
+/* The label of a blank: small capitals above it (the caps cut, so the text is lowered). */
+.tool label,
+.tool legend,
+.tool .label {
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}
 .tool label {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.875rem;
-  line-height: 1.35;
-  font-weight: 550;
 }
 .tool p {
   margin: 0;
@@ -94,11 +105,42 @@ dialog.tool h2 {
   padding: 0.25rem 0.625rem;
   font: inherit;
   font-size: 0.875rem;
+  font-family: var(--font-sans);
   font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--foreground);
-  background: var(--card);
-  border: 1px solid var(--input);
-  border-radius: 6px;
+  /* A blank: a ruled line. The box is the size it was (a clear edge on the other three sides). */
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line-strong);
+  border-radius: 0;
+  padding-inline: 0.125rem;
+  transition:
+    border-color var(--pw-fast) var(--ease-pw),
+    box-shadow var(--pw-fast) var(--ease-pw);
+}
+.tool input:not([type='radio']):not([type='checkbox']):hover,
+.tool select:not([size]):hover {
+  border-bottom-color: var(--pw-ink);
+}
+.tool input:not([type='radio']):not([type='checkbox']):focus-visible,
+.tool select:not([size]):focus-visible {
+  outline: none;
+  border-bottom-color: var(--pw-ink);
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+/* Several lines need their edges: a ruled box all round. */
+.tool textarea,
+.tool select[size] {
+  border-color: var(--line-strong);
+  padding-inline: 0.625rem;
+}
+.tool textarea:focus-visible,
+.tool select[size]:focus-visible {
+  outline: none;
+  border-color: var(--pw-ink);
+  box-shadow: 0 0 0 1px var(--pw-ink);
 }
 .tool textarea {
   padding-block: 0.375rem;
@@ -113,7 +155,9 @@ dialog.tool h2 {
 .tool select option {
   padding: 0.25rem 0.5rem;
 }
-.tool input[aria-invalid='true'],
+.tool input[aria-invalid='true'] {
+  border-bottom-color: var(--destructive);
+}
 .tool textarea[aria-invalid='true'] {
   border-color: var(--destructive);
 }
@@ -140,22 +184,23 @@ dialog.tool h2 {
 .tool legend {
   padding: 0;
   margin-bottom: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 550;
 }
+/* A choice is said in the sans, at the reading size. */
 .tool fieldset label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-weight: 400;
-}
-.tool input[type='radio'] {
-  accent-color: var(--primary);
-  margin: 0;
-}
-.tool .label {
+  font-family: var(--font-sans);
   font-size: 0.875rem;
-  font-weight: 550;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground);
+}
+.tool input[type='radio'],
+.tool input[type='checkbox'] {
+  accent-color: var(--pw-ink);
+  margin: 0;
 }
 .tool .note {
   font-size: 0.8125rem;
@@ -172,18 +217,16 @@ dialog.tool h2 {
   min-height: 3rem;
   padding: 0.5rem 0.75rem;
   overflow-x: auto;
-  background: var(--card);
-  border: 1px dashed var(--line-strong);
-  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 0;
 }
 /* A refusal, in the app's own alert: the words say it; the colour and the edge repeat it. */
 .tool [role='alert'] {
-  padding: 0.5rem 0.75rem;
+  padding: 0.125rem 0 0.125rem 0.625rem;
   font-size: 0.875rem;
   color: var(--destructive);
-  background: color-mix(in oklch, var(--destructive) 8%, var(--card));
-  border-left: 4px solid var(--destructive);
-  border-radius: 6px;
+  border-left: 2px solid var(--destructive);
 }
 /* The window never outgrows the screen, nor makes it scroll sideways: long words and the
    formula's own preview wrap or scroll inside it. */
@@ -208,7 +251,7 @@ dialog.tool h2 {
   list-style: none;
   color: var(--popover-foreground);
   background: var(--popover);
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow:
     var(--shadow-lift),
     0 0 0 1px var(--border);
@@ -230,13 +273,13 @@ dialog.tool h2 {
   color: inherit;
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: default;
 }
 .menu button:hover,
 .menu button:focus-visible {
-  color: var(--accent-foreground);
-  background: var(--accent);
+  color: var(--foreground);
+  background: var(--muted);
 }
 .menu button:focus-visible {
   outline: 2px solid var(--ring);
@@ -245,9 +288,9 @@ dialog.tool h2 {
 /* The "/" menu of the visual view (lib/visual.ts): a listbox whose keyboard stays in the text, so
    the option it would take is marked by aria-selected, not by focus. */
 .pw-slash-menu [role='option'][aria-selected='true'] {
-  color: var(--accent-foreground);
-  background: var(--accent);
-  box-shadow: inset 2px 0 0 var(--primary);
+  color: var(--foreground);
+  background: var(--muted);
+  box-shadow: inset 2px 0 0 var(--pw-ink);
 }
 @media (pointer: coarse) {
   .menu button {
