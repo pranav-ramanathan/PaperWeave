@@ -3,7 +3,8 @@
 # .env (BACKUP_S3_*). Run nightly by the timer in docs/deploy-server.md; safe to run any time.
 #   1. pg_dump to BACKUP_DIR/db-<time>.dump (local copies kept BACKUP_KEEP_DAYS days)
 #   2. that dump to offsite:db/, and dumps there older than BACKUP_KEEP_DAYS days removed
-#   3. sync the store to offsite:store/, archiving removed objects by UTC date for 30 days
+#   3. sync the store to offsite:store/, failing rather than removing anything there, and
+#      expire archives under offsite:store-deleted/ (from runs by hand) after 30 days
 set -eu
 cd "$(dirname "$0")"
 get() { sed -n "s/^$1=//p" .env | tail -n 1 | sed 's/[[:space:]]#.*$//; s/[[:space:]]*$//'; }
@@ -33,7 +34,9 @@ docker compose run --rm -T -e BACKUP_KEEP_DAYS="$keep" offsite '
   password=$(rclone obscure "$BACKUP_PASSPHRASE")
   export RCLONE_CONFIG_OFFSITE_PASSWORD="$password"
   rclone copy "/backup/$name" offsite:db/
-  rclone sync store:paperweave offsite:store/ --exclude "tmp/**" --size-only \
+  # The app never removes a stored object (only tmp/ uploads), so one missing here means the
+  # store lost it: then fail, and so email the owner, and keep the off-site copy where it is.
+  rclone sync store:paperweave offsite:store/ --exclude "tmp/**" --size-only --max-delete 0 \
     --backup-dir "offsite:store-deleted/$stamp"
 
   # Moved objects keep their original modification time. Expire whole archives by name.

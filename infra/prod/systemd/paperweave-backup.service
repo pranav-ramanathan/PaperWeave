@@ -6,3 +6,5 @@ OnFailure=paperweave-alert@%n.service
 Type=oneshot
 User=@DEPLOY_USER@
 ExecStart="@PROD_DIR@/backup.sh"
+# A oneshot has no start timeout by default: a backup that hangs would never fail or alert.
+TimeoutStartSec=6h

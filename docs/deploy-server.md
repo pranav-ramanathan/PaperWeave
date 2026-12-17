@@ -194,8 +194,19 @@ Then open `https://paper.example.com` in a browser and do the same by hand once.
 `backup.sh` dumps the database, uploads the dump, and syncs the file store to the off-site
 bucket. rclone encrypts both with `BACKUP_PASSPHRASE`. Database backups are kept locally and
 off-site for 30 days by default. Set `BACKUP_KEEP_DAYS=30` in existing deployments to replace
-the previous example value of 14. The sync moves removed objects into dated directories under
-`offsite:store-deleted/` and prunes directories more than 30 days old.
+the previous example value of 14. The app never removes a stored object, so the sync refuses
+to remove one off-site: if the server's store has lost objects, the backup fails, emails the
+owner, and leaves the off-site copy as it was. Copy them back before the next backup:
+
+```bash
+cd ~/paperweave/infra/prod
+docker compose run --rm -T offsite '
+  export RCLONE_CONFIG_OFFSITE_PASSWORD="$(rclone obscure "$BACKUP_PASSPHRASE")"
+  rclone copy offsite:store/ store:paperweave --size-only'
+```
+
+Directories under `offsite:store-deleted/` (from a sync run by hand with `--backup-dir`) are
+pruned after 30 days.
 
 ### Backblaze B2
 
