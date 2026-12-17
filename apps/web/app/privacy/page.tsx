@@ -33,7 +33,11 @@ export default function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Account details</strong>: your email address and display name.
+          <strong>Account details</strong>: your email address and display name. If you set a
+          password, we store only a salted hash of it, never the password itself; and where the
+          service&rsquo;s leaked-password check is turned on, the first five characters of the
+          password&rsquo;s SHA-1 hash are sent to haveibeenpwned.com to check it against known
+          leaks.
         </li>
         <li>
           <strong>Your work</strong>: papers and their files, comments, review items and version
