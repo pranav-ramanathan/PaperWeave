@@ -18,6 +18,54 @@
   display: flow-root;
 }
 
+@media (max-width: 40rem) {
+  /* A button, a field and a choice are as tall as a finger by the width, not by the pointer, so
+     the page is one height however it is pointed at and the desk ends where the page does. */
+  :root:is(.history, .merge, .revisions, .check-page)
+    :is(.group\/button, [data-slot='input'], [data-slot='native-select']) {
+    min-height: 2.5rem;
+  }
+
+  /* The bar on a phone is one row: the mark, then the controls. The paper's name is printed under
+     the title, so the crumb is not drawn, and the word beside the mark is kept for a screen reader
+     where the controls need its room. A long version name is cut at the edge of its button. */
+  :root:is(.history, .merge) .desk-bar {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  :root:is(.history, .merge) .desk-bar > nav {
+    display: none;
+  }
+  :root:is(.history, .merge) .desk-bar > a:first-child {
+    flex: none;
+  }
+  :root.history .desk-bar > a:first-child > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :root:is(.history, .merge) .desk-bar > div {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  :root:is(.history, .merge) .desk-bar > div > * {
+    flex: none;
+  }
+  :root.history .desk-bar > div > button[aria-haspopup='menu'] {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
 /* What a form on one of these sheets said: a line of text; a problem has a rule at its left. */
 :root :is(.history-said, .merge-said, .check-said) {
   display: grid;

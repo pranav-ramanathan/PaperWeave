@@ -3,20 +3,7 @@
 import type { AssistantEdit, AssistantResponse } from '@paperweave/server';
 import { diffWords } from '@paperweave/server/textdiff';
 import katex from 'katex';
-import {
-  Check,
-  Copy,
-  CornerDownLeft,
-  FileText,
-  KeyRound,
-  Quote,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { marks, setMarks } from '../lib/builds';
 import { mathPlan } from '../lib/mathlimit';
@@ -33,7 +20,6 @@ import {
   type WorkspaceDiagnostic,
 } from '../lib/workspace-bus';
 import { Icon } from './icon';
-import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 
 export type AssistantPanelProps = {
@@ -832,15 +818,13 @@ export function AssistantPanel({
     <section className="assistant-panel" aria-label="Manuscript assistant" data-assistant>
       <header className="assistant-head">
         <div className="assistant-title-row">
-          <span className="assistant-title">
-            <Icon icon={Sparkles} className="text-model" />
-            <span>Assistant</span>
-          </span>
+          <p className="assistant-subtitle">
+            Edits stay in Proposed changes until reviewed. Nothing is written silently.
+          </p>
           {messages.length > 0 && (
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="xs"
+              className="review-act"
               onClick={() => {
                 setMessages([]);
                 setActiveProvider(null);
@@ -848,36 +832,26 @@ export function AssistantPanel({
               }}
               aria-label="Clear conversation"
             >
-              <Icon icon={Trash2} />
               Clear
-            </Button>
+            </button>
           )}
         </div>
-        <p className="assistant-subtitle">
-          Edits stay in Proposed changes until reviewed — never written silently.
-        </p>
         {providerChipLabel && (
-          <Badge variant="model" className="mt-0.5 max-w-full whitespace-normal">
-            <KeyRound aria-hidden="true" />
-            <span>Last reply · {providerChipLabel}</span>
-          </Badge>
+          <p className="assistant-provider">Last reply · {providerChipLabel}</p>
         )}
       </header>
 
       {!canReview && (
         <div className="assistant-privacy-gate" role="region" aria-label="AI privacy setting">
-          <div className="assistant-privacy-head">
-            <Icon icon={ShieldCheck} />
-            <strong>AI assistance is off for this paper</strong>
-          </div>
+          <strong className="assistant-privacy-head">AI assistance is off for this paper</strong>
           <p>
             No manuscript text, outline, or bibliography is sent to any external AI provider until
             enabled.
           </p>
           {isOwner ? (
-            <Button type="button" size="sm" onClick={openSettings}>
+            <button type="button" className="review-act review-act-primary" onClick={openSettings}>
               Enable in Settings
-            </Button>
+            </button>
           ) : (
             <p className="assistant-note">Ask the paper owner to enable it in Settings.</p>
           )}
@@ -887,7 +861,6 @@ export function AssistantPanel({
       <div className="assistant-context" aria-label="Attached context">
         <div className="assistant-chips">
           <span className="assistant-chip" title={`Active file: ${activeFilePath}`}>
-            <Icon icon={FileText} />
             <span className="assistant-chip-text">{activeFilePath}</span>
           </span>
 
@@ -896,7 +869,6 @@ export function AssistantPanel({
               className="assistant-chip assistant-chip-selection"
               title={attachedSelection.words}
             >
-              <Icon icon={Quote} />
               <span className="assistant-chip-text">“{previewWords(attachedSelection.words)}”</span>
               <button
                 type="button"
@@ -914,7 +886,6 @@ export function AssistantPanel({
               className="assistant-chip assistant-chip-error"
               title={diagnosticSummary(effectiveDiagnostic)}
             >
-              <Icon icon={TriangleAlert} />
               <span className="assistant-chip-text">
                 {previewWords(diagnosticSummary(effectiveDiagnostic), 52)}
               </span>
@@ -992,7 +963,9 @@ export function AssistantPanel({
               className={`assistant-msg ${msg.role === 'user' ? 'assistant-msg-user' : 'assistant-msg-bot'}`}
             >
               <div className="assistant-msg-meta">
-                <span>{msg.role === 'user' ? 'You' : 'Assistant'}</span>
+                <span className="assistant-msg-who">
+                  {msg.role === 'user' ? 'You' : 'Assistant'}
+                </span>
                 {msg.contextSummary && (
                   <span className="assistant-msg-ctx">{msg.contextSummary}</span>
                 )}
@@ -1022,10 +995,7 @@ export function AssistantPanel({
                           <div className="assistant-edit-head">
                             <span className="assistant-edit-file">{edit.path}</span>
                             {edit.flags.length > 0 && (
-                              <span className="assistant-material-badge">
-                                <Icon icon={TriangleAlert} />
-                                Material change
-                              </span>
+                              <span className="assistant-material-badge">Material change</span>
                             )}
                           </div>
 
@@ -1053,30 +1023,23 @@ export function AssistantPanel({
                           )}
 
                           <div className="assistant-edit-actions">
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
-                              variant={state.proposed ? 'secondary' : 'default'}
+                              className="review-act review-act-primary"
                               disabled={state.proposing || state.proposed}
                               onClick={() => void handleProposeEdit(cardKey, edit, msg.model)}
                             >
-                              {state.proposed ? (
-                                <>
-                                  <Icon icon={Check} />
-                                  Proposed
-                                </>
-                              ) : state.proposing ? (
-                                'Sending…'
-                              ) : (
-                                'Send to Proposed changes'
-                              )}
-                            </Button>
+                              {state.proposed
+                                ? 'Proposed'
+                                : state.proposing
+                                  ? 'Sending…'
+                                  : 'Send to Proposed changes'}
+                            </button>
 
                             {canWrite && (
-                              <Button
+                              <button
                                 type="button"
-                                size="sm"
-                                variant="outline"
+                                className="review-act"
                                 disabled={!editor}
                                 title={
                                   editor
@@ -1085,20 +1048,17 @@ export function AssistantPanel({
                                 }
                                 onClick={() => handleInsertAtCursor(cardKey, edit)}
                               >
-                                <Icon icon={CornerDownLeft} />
                                 {state.inserted ? 'Inserted' : 'Insert at cursor'}
-                              </Button>
+                              </button>
                             )}
 
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
-                              variant="ghost"
+                              className="review-act"
                               onClick={() => void handleCopyLatex(cardKey, edit.after)}
                             >
-                              <Icon icon={state.copied ? Check : Copy} />
                               {state.copied ? 'Copied' : 'Copy LaTeX'}
-                            </Button>
+                            </button>
                           </div>
                         </article>
                       </li>
@@ -1149,7 +1109,6 @@ export function AssistantPanel({
             disabled={!canReview || busy || !prompt.trim()}
             aria-label="Send message"
           >
-            <Icon icon={Send} />
             Send
           </Button>
         </div>
