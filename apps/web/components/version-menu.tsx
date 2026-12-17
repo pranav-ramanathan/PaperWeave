@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import { Check, ChevronDown, GitBranch } from './icon';
+import { Check, ChevronDown } from './icon';
 
 /** One place to switch to: "main" (the paper itself) or one of its versions. */
 export type VersionChoice = {
@@ -59,8 +59,7 @@ export function VersionMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="max-w-[16rem]">
-          <GitBranch aria-hidden="true" />
+        <Button type="button" variant="ghost" size="sm" className="max-w-[16rem]">
           Version: {here}
           <ChevronDown aria-hidden="true" />
         </Button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, PanelLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   type CSSProperties,
   type ReactNode,
@@ -20,7 +20,7 @@ import {
   readPanelState,
   writePanelState,
 } from '../lib/workspace-bus';
-import { Icon, MessageSquare, Sparkles, X } from './icon';
+import { Icon, X } from './icon';
 import { buttonVariants } from './ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
@@ -194,7 +194,7 @@ export function WorkspaceControls({
             <button
               type="button"
               className={cn(
-                buttonVariants({ variant: 'outline', size: 'sm' }),
+                buttonVariants({ variant: 'ghost', size: 'sm' }),
                 'workspace-toggle-btn',
               )}
               aria-label="Files"
@@ -204,7 +204,6 @@ export function WorkspaceControls({
               data-active={sidebarOpen ? 'true' : 'false'}
               onClick={handleToggleSidebar}
             >
-              <PanelLeft className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="workspace-toggle-label">Files</span>
             </button>
           </TooltipTrigger>
@@ -216,13 +215,12 @@ export function WorkspaceControls({
 
         <button
           type="button"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'workspace-pill')}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'workspace-pill')}
           aria-pressed={drawerMode === 'review'}
           aria-controls={drawerId}
           data-drawer-toggle="review"
           onClick={() => handleToggleDrawer('review')}
         >
-          <Icon icon={MessageSquare} className="size-3.5 shrink-0" />
           <span>Review</span>
           {typeof shownCount === 'number' && (
             <span className="workspace-pill-count">{`(${shownCount})`}</span>
@@ -231,13 +229,12 @@ export function WorkspaceControls({
 
         <button
           type="button"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'workspace-pill')}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'workspace-pill')}
           aria-pressed={drawerMode === 'assistant'}
           aria-controls={drawerId}
           data-drawer-toggle="assistant"
           onClick={() => handleToggleDrawer('assistant')}
         >
-          <Icon icon={Sparkles} className="size-3.5 shrink-0" />
           <span>Assistant</span>
         </button>
 
