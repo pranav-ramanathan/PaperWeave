@@ -90,7 +90,7 @@ export function AppBar(props: {
               >
                 <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
                 {c.heading ? (
-                  <h1 className="truncate font-roman text-[1.1875rem] leading-tight font-normal text-foreground">
+                  <h1 className="truncate font-roman text-[1.1875rem] leading-normal font-normal text-foreground">
                     {c.label}
                   </h1>
                 ) : c.href ? (
