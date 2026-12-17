@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { reserveKeyCheck, saveKey } from '@paperweave/server';
 import { type NextRequest, NextResponse } from 'next/server';
 import { baseUrl, currentUser, db } from '../../../../../lib/server';
@@ -7,7 +8,8 @@ export async function GET(request: NextRequest) {
   // This navigation comes from OpenRouter. Require the same signed-in user and PKCE cookie.
   const user = await currentUser();
   const cookie = verifierCookie();
-  const [owner, verifier] = request.cookies.get(cookie.name)?.value.split('.') ?? [];
+  const [owner, verifier, expectedState] = request.cookies.get(cookie.name)?.value.split('.') ?? [];
+  const state = request.nextUrl.searchParams.get('state');
   const code = request.nextUrl.searchParams.get('code');
   let connected = false;
   if (
@@ -15,6 +17,11 @@ export async function GET(request: NextRequest) {
     owner === user.id &&
     verifier &&
     /^[\w-]{43}$/.test(verifier) &&
+    expectedState &&
+    /^[\w-]{43}$/.test(expectedState) &&
+    state &&
+    /^[\w-]{43}$/.test(state) &&
+    timingSafeEqual(Buffer.from(expectedState), Buffer.from(state)) &&
     code &&
     code.length <= 2048
   ) {

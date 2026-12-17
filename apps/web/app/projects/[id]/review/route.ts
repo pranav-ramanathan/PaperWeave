@@ -1,6 +1,6 @@
 // Ask for a model review of a stretch of a file: {file, from, to, instruction?}. What comes back
 // is stored as proposed changes and questions; this answers with how many of each.
-import { AppError, reviewPassage } from '@paperweave/server';
+import { AppError, redactModelError, reviewPassage } from '@paperweave/server';
 import { blobs, currentUser, db, readJson, sameOrigin } from '../../../../lib/server';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return Response.json(done);
   } catch (err) {
     if (err instanceof AppError)
-      return Response.json({ error: err.message }, { status: err.status });
+      return Response.json({ error: redactModelError(err.message) }, { status: err.status });
     throw err;
   }
 }
