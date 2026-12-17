@@ -64,8 +64,7 @@ export default async function GithubPage({
     <main data-ui="next" className="page">
       <KitProvider>
         <OverlayRoot>
-          {/* flow-root: the sheet's foot margin stays on the desk when the sheet is taller than the window. */}
-          <div className="desk flow-root">
+          <div className="desk">
             <AppBar
               home="/projects"
               className="desk-bar"

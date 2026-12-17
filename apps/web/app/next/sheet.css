@@ -13,6 +13,17 @@
   min-height: 100dvh;
   background: var(--desk);
 }
+/*
+ * The desk holds the sheet's foot margin. In a plain block that margin runs out through the foot
+ * of the desk once the sheet is taller than the window, and the page's own ground shows under the
+ * desk as a band. In the components layer, so a desk laid out another way (the `flex` utility, a
+ * page's own rule) keeps its layout: a flex box holds the margin as well.
+ */
+@layer components {
+  .desk {
+    display: flow-root;
+  }
+}
 
 /* The bar above a sheet: on the desk itself, no band and no rule. */
 .desk-bar {

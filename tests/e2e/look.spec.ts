@@ -66,3 +66,26 @@ test('with the cookie pw_ui=classic from before, the sign-in page is the new loo
   await expect(page.locator('main')).toHaveAttribute('data-ui', 'next');
   await expect(page.getByRole('heading', { name: 'Sign in to PaperWeave' })).toBeVisible();
 });
+
+// A sheet's foot margin stays on the desk. In a desk that is a plain block it ran out through the
+// desk's foot once the sheet was taller than the window, and a band of the page's own ground
+// showed under the desk (sheet.css, `.desk`).
+test('the desk reaches the foot of a page taller than the window', async ({ browser }) => {
+  const { page, email } = await person(browser, 'desk');
+  await page.setViewportSize({ width: 1440, height: 320 });
+  const under = () =>
+    page.evaluate(() => {
+      const foot = Math.max(
+        ...[...document.querySelectorAll('.desk')].map((d) => d.getBoundingClientRect().bottom),
+      );
+      return Math.abs(Math.round(document.documentElement.scrollHeight - (foot + window.scrollY)));
+    });
+  for (const path of ['/no-such-page', '/help']) {
+    await page.goto(path);
+    expect(await under(), `under the desk of ${path}`).toBe(0);
+  }
+  await page.goto('/sign-in');
+  await signIn(page, email);
+  await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
+  expect(await under(), 'under the desk of the papers').toBe(0);
+});

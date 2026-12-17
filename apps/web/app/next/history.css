@@ -12,12 +12,6 @@
  * drawn: here, and on the page of two revisions (revisions/[rev]/diff/[other]).
  */
 
-/* The desk holds the sheet's margins, so it reaches the foot of a long page. */
-:root:is(.history, .merge, .revisions, .check-page) > .desk,
-:root:is(.history, .merge, .revisions, .check-page) .desk {
-  display: flow-root;
-}
-
 @media (max-width: 40rem) {
   /* A button, a field and a choice are as tall as a finger by the width, not by the pointer, so
      the page is one height however it is pointed at and the desk ends where the page does. */
