@@ -28,6 +28,17 @@ test('/help renders signed out with its heading, contents list, and contact link
     'mailto:support@paperweave.tech',
   );
 
+  await expect(page.getByRole('region', { name: 'Getting started' })).toContainText(
+    'only in Source',
+  );
+  const ai = page.getByRole('region', { name: 'The AI assistant' });
+  await expect(ai).toContainText('A new version inherits the setting');
+  await expect(ai).toContainText('your selection and surrounding text');
+  await expect(ai).toContainText('bibliography entries');
+  await expect(page.getByRole('region', { name: 'Supported browsers' })).toContainText(
+    'We run automated browser tests in Chromium.',
+  );
+
   const axe = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
