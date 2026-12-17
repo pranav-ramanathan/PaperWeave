@@ -18,7 +18,7 @@
 // PAGES=1 (README.md, "Test slots").
 import { expect, type Page, test } from '@playwright/test';
 import { readZip } from '../../packages/server/src/archive';
-import { PAGES_STATUS, person, pointAfter, run, savedBytes } from './helpers';
+import { atRest, PAGES_STATUS, person, pointAfter, run, savedBytes } from './helpers';
 import { signInWithPaper } from './review-kit';
 
 test.skip(process.env.PAGES !== '1', 'needs the web server started with PAGES=1');
@@ -310,4 +310,54 @@ test('a build that settles while the pointer is down does not move the line unde
 
   await page.keyboard.type(' single', { delay: 30 });
   await savedAs(page, want.replace(`${KEPT} is noted`, `${KEPT} single is noted`));
+});
+
+// OVERTAKEN-LOOK. The acceptance check (pages-accept.spec.ts) failed in the nightly run on its two
+// longest papers: "the caret could not be put after …", or the phrase was never still for a press.
+// The worker reads the look of a paper's latest build only. A build that a newer one overtook
+// before it was read has no look for good, and `/look` answers 404 for it; the page asks for it in
+// the seconds before it hears of the newer build. It took the answer for a paper with no look of
+// its own: the view was taken down and drawn again in the class's look, and again in the paper's
+// own when the next build's look came, seconds each on a long paper, with its text and its scroll
+// elsewhere meanwhile. Here every build after the first is answered as an overtaken one is.
+test('a build with no look of its own leaves the page as it is, and a press lands where it is aimed', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const { page, email } = await person(browser, 'pages-click-caret-look');
+  const through = await open(page, email, 'Pages click caret look');
+  const first = await settledOn(page);
+  expect(first, 'settled on the first build').not.toBeNull();
+  // The view as drawn now, in the paper's own look: drawn again, it is a new root.
+  await page.locator(ROOT).evaluate((root) => root.setAttribute('data-was', ''));
+  let none = 0;
+  await page.route(LOOK, (route) => {
+    if (route.request().url().includes(`/builds/${first}/`)) return route.fallback();
+    none++;
+    return route.fulfill({ status: 404, json: { error: 'This build has no look.' } });
+  });
+  through();
+
+  const at = await pointAfter(page, GALLEY, 'Kestrel');
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(async () => (await beforeCaret(page))?.text).toBe('Kestrel');
+  await page.keyboard.type(' flies', { delay: 30 });
+  const want = changed(MAIN, 'Kestrel', about('Kestrel').replace('Kestrel', 'Kestrel flies'));
+  await savedAs(page, want);
+
+  // The build of what was typed: the page asks for its look, is told it has none, and settles.
+  await expect
+    .poll(() => none, { message: 'the new build’s look was asked for', timeout: 120_000 })
+    .toBeGreaterThan(0);
+  await atRest(page);
+  expect(await settledOn(page), 'settled on the new build').not.toBe(first);
+  await expect(page.locator(`${ROOT}[data-was]`), 'the view is not drawn again').toHaveCount(1);
+  // In the look of the build before, and saying so: never "Matches the PDF" (G1-F7).
+  await expect(page.locator(PAGES_STATUS)).toContainText('Approximate');
+
+  const next = await pointAfter(page, GALLEY, 'Fulmar');
+  await page.mouse.click(next.x, next.y);
+  expect(await beforeCaret(page)).toMatchObject({ text: 'Fulmar', collapsed: true });
+  await page.keyboard.type(' dives', { delay: 30 });
+  await savedAs(page, changed(want, 'Fulmar', about('Fulmar').replace('Fulmar', 'Fulmar dives')));
 });

@@ -37,6 +37,7 @@ import {
   pinnedLines,
   provedOf,
   RETRY_MS,
+  ownLookAfter,
   type SettleDeps,
   settler,
   tooWide,
@@ -1765,6 +1766,42 @@ describe('where the build set the lines (G1-F1)', () => {
 });
 
 // ---------------------------------------------------------------- Asked for until it is made
+
+// OVERTAKEN-LOOK: a build that a newer one overtook before the worker read its look has none for
+// good. PagesView took that for a paper with no look of its own, and drew the page again in the
+// class's look, then again in the paper's own when the next build's look came.
+describe('the paper’s own look, once a build has answered for its look', () => {
+  const look = (same: string) => ({ same });
+
+  test('a build with no look leaves the page in the look it has, said to be an older one', () => {
+    const had = look('article, one column');
+    const kept = ownLookAfter({ build: 'a', learned: had }, 'b', { learned: null, none: true });
+    expect(kept).toEqual({ build: 'b', learned: had, older: true });
+    expect(kept.learned).toBe(had);
+    // The next build's look, of the same setup: the same object still, and its own again.
+    const next = ownLookAfter(kept, 'c', { learned: look('article, one column') });
+    expect(next).toEqual({ build: 'c', learned: had });
+    expect(next.learned).toBe(had);
+  });
+
+  test('where the page has no look of the paper’s, a build with none has none', () => {
+    const none = { learned: null, none: true };
+    expect(ownLookAfter(undefined, 'a', none)).toEqual({ build: 'a', learned: null });
+    expect(ownLookAfter({ build: 'a', learned: null }, 'b', none)).toEqual({
+      build: 'b',
+      learned: null,
+    });
+  });
+
+  test('a look of the same setup is the look the page has; another, or one that cannot be drawn, replaces it', () => {
+    const had = look('article, one column');
+    const was = { build: 'a', learned: had };
+    expect(ownLookAfter(was, 'b', { learned: look('article, one column') }).learned).toBe(had);
+    const two = look('article, two columns');
+    expect(ownLookAfter(was, 'b', { learned: two })).toEqual({ build: 'b', learned: two });
+    expect(ownLookAfter(was, 'b', { learned: null })).toEqual({ build: 'b', learned: null });
+  });
+});
 
 // WORKER-MISSING: PagesView asked for a build's look 120 times, half a second apart, and then drew
 // the page in the class's look for good: a worker that made the look later was not seen until a

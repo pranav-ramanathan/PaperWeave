@@ -15,7 +15,7 @@
 // bar is above the pages, as it was.
 import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { pageNonce } from '../nonce';
-import { onBuilds, untilMade } from './settle';
+import { onBuilds, type OwnLook, ownLookAfter, untilMade } from './settle';
 import { lookShown } from './honest';
 import { type HardFeed, hardFeed } from './hardfeed';
 import { MINI_CLASS } from './mini-editor';
@@ -103,9 +103,10 @@ type Learned = {
 /**
  * The paper's own look as far as it is known: `build` is the build whose look was read last, and
  * `learned` what it makes of the view (null: that build has no look that can be drawn as pages,
- * D7: no usable columns).
+ * D7: no usable columns). A build with no look at all leaves the look of the build before it
+ * (`ownLookAfter`, settle.ts).
  */
-type Own = { build: string; learned: Learned | null };
+type Own = OwnLook<Learned>;
 
 /**
  * How often a look the worker is still making is asked for again, for the first minute; then
@@ -114,21 +115,22 @@ type Own = { build: string; learned: Learned | null };
 const LOOK_AGAIN_MS = 500;
 
 /**
- * The look of a build (P07's route), made into a frame and styles. Null where it has none, or one
- * that cannot be drawn as pages; `pending` while the worker is still making it, so ask again.
+ * The look of a build (P07's route), made into a frame and styles. Null where it has one that
+ * cannot be drawn as pages, or none (`none`: the server had no look to give, or did not answer);
+ * `pending` while the worker is still making it, so ask again.
  */
 async function learn(
   projectId: string,
   build: string,
   signal: AbortSignal,
-): Promise<{ learned: Learned | null; pending: boolean }> {
-  const none = { learned: null, pending: false };
+): Promise<{ learned: Learned | null; pending: boolean; none?: boolean }> {
+  const none = { learned: null, pending: false, none: true };
   try {
     const res = await fetch(`/projects/${projectId}/builds/${build}/look`, { signal });
     if (res.status === 202) return { learned: null, pending: true };
     if (!res.ok) return none;
     const look = (await res.json()) as ServedLook;
-    if (!look.usable) return none;
+    if (!look.usable) return { learned: null, pending: false };
     return { learned: from(look), pending: false };
   } catch {
     return none;
@@ -448,14 +450,7 @@ export function PagesView({
         () => stop.signal.aborted || wanted !== build,
         LOOK_AGAIN_MS,
       );
-      if (got)
-        setOwn((was) => ({
-          build,
-          learned:
-            was?.learned && got.learned && was.learned.same === got.learned.same
-              ? was.learned
-              : got.learned,
-        }));
+      if (got) setOwn((was) => ownLookAfter(was, build, got));
     };
     const off = onBuilds((h) => {
       const last = h?.lastGood;
@@ -632,7 +627,9 @@ export function PagesView({
   const tellLook = () =>
     lookShown({
       build: own?.build ?? null,
-      own: !!own?.learned && drawnIn.current?.look === confirmedBy(own.learned, checked),
+      // Not the look of a build before, kept where this build has none.
+      own:
+        !!own?.learned && !own.older && drawnIn.current?.look === confirmedBy(own.learned, checked),
       note: drawnIn.current?.note ?? null,
     });
   const tell = useRef(tellLook);
