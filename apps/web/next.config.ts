@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
+  poweredByHeader: false,
   // Workspace packages ship TypeScript source; Next compiles them with the app.
   transpilePackages: [
     '@paperweave/latex',
