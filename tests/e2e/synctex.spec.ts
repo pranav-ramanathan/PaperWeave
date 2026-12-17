@@ -848,7 +848,7 @@ test('the arrows on the divider go to the PDF and back, as does Jump to source',
     timeout: 90_000,
   });
   await expect(build(page).getByRole('group', { name: 'Page 2 of 2' })).toBeAttached();
-  const arrows = page.getByRole('group', { name: 'SyncTeX navigation' });
+  const arrows = page.getByRole('group', { name: 'Source and PDF navigation' });
   const mark = build(page).locator('.pdf-mark');
   const pages = build(page).getByRole('region', { name: 'Pages of the PDF' });
 

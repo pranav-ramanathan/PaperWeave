@@ -50,7 +50,7 @@ test('the shell passes the accessibility audit, with the app bar, the tree and t
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   // The paper's full page is in the Menu.
   await page.getByRole('button', { name: 'Menu' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Full Paper Overview' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Full paper overview' })).toBeVisible();
   await page.keyboard.press('Escape');
   // Each link is named by the file's path; it shows the file's own name, under its folder.
   const links = files(page).getByRole('link');

@@ -40,9 +40,9 @@ export async function compileAutomatically(page: Page, on: boolean) {
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
-/** From the editor, open the paper's full overview, as a person does: Menu, then Full Paper Overview. */
+/** From the editor, open the paper's full overview, as a person does: Menu, then Full paper overview. */
 export async function openOverview(page: Page) {
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+  await page.getByRole('menuitem', { name: 'Full paper overview' }).click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}\/overview/);
 }

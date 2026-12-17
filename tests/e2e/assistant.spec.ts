@@ -325,7 +325,7 @@ test('the Assistant answers, and its edit becomes a proposed change only when se
   await expect(page.locator(VISUAL)).toContainText('below forty milliseconds');
 
   // Sent to Proposed Changes: a proposal from the AI, marked as more than wording.
-  await flagged.getByRole('button', { name: 'Send to Proposed Changes' }).click();
+  await flagged.getByRole('button', { name: 'Send to Proposed changes' }).click();
   await expect(flagged.getByRole('button', { name: 'Proposed' })).toBeDisabled();
   await expect(page.locator(VISUAL)).toContainText('below forty milliseconds');
   await showReview(page, 'Changes');
@@ -388,17 +388,17 @@ test('Fix with AI on a build error opens the Assistant with the error attached',
   const chip = assistant(page).locator('.assistant-chip-error');
   await expect(chip).toContainText(/Undefined control sequence/i);
   const box = assistant(page).getByLabel('Ask about your manuscript');
-  await expect(box).toHaveValue('Fix this compile error.');
+  await expect(box).toHaveValue('Fix this build error.');
   await expect(box).toBeFocused();
   // The quick action for it is offered now that there is an error.
   await expect(
-    assistant(page).getByRole('button', { name: 'Fix compile error', exact: true }),
+    assistant(page).getByRole('button', { name: 'Fix build error', exact: true }),
   ).toBeEnabled();
   await box.press('Enter');
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0].diagnostic).toMatchObject({ message: expect.stringMatching(/Undefined/i) });
   await expect(assistant(page)).toContainText('is not defined.');
-  expect(asked[0].prompt).toBe('Fix this compile error.');
+  expect(asked[0].prompt).toBe('Fix this build error.');
 });
 
 test('with AI off the Assistant sends nothing, and only the owner is offered Settings', async ({

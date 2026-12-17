@@ -122,7 +122,7 @@ async function Submit({
           {can(project.role, 'project.export') ? (
             <p>
               <a href={`${revision}/zip`}>Download the ZIP</a>{' '}
-              <a href={`${revision}/zip?manifest`}>Download the ZIP with a toolchain manifest</a>{' '}
+              <a href={`${revision}/zip?manifest`}>Download the ZIP with build details</a>{' '}
               {anyUnused && (
                 <>
                   <a href={`${revision}/zip?used`}>

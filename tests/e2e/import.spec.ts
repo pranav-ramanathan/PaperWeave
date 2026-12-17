@@ -318,7 +318,7 @@ test('a paper with a percent-encoded address imports whole, takes typing after i
   // Downloaded, the paper differs from what came in by that word and nothing else.
   // The paper's full page is in the editor's Menu.
   await owner.page.getByRole('button', { name: 'Menu' }).click();
-  await owner.page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+  await owner.page.getByRole('menuitem', { name: 'Full paper overview' }).click();
   const [download] = await Promise.all([
     owner.page.waitForEvent('download'),
     owner.page.getByRole('link', { name: 'Download ZIP' }).click(),
@@ -374,7 +374,7 @@ test('an Elsevier paper imports with its abstract editable, shows the edit to a 
   // A second person, let in to the paper, sees the word in the same place.
   // The paper's full page is in the editor's Menu.
   await owner.page.getByRole('button', { name: 'Menu' }).click();
-  await owner.page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+  await owner.page.getByRole('menuitem', { name: 'Full paper overview' }).click();
   await owner.page.getByLabel('Their email address').fill(viewer.email);
   await owner.page.getByLabel('Their role').selectOption('viewer');
   await owner.page.getByRole('button', { name: 'Send invitation' }).click();
@@ -394,7 +394,7 @@ test('an Elsevier paper imports with its abstract editable, shows the edit to a 
   // Downloaded, the paper differs from what came in by that word and nothing else.
   // The paper's full page is in the editor's Menu.
   await owner.page.getByRole('button', { name: 'Menu' }).click();
-  await owner.page.getByRole('menuitem', { name: 'Full Paper Overview' }).click();
+  await owner.page.getByRole('menuitem', { name: 'Full paper overview' }).click();
   const [download] = await Promise.all([
     owner.page.waitForEvent('download'),
     owner.page.getByRole('link', { name: 'Download ZIP' }).click(),

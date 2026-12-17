@@ -81,7 +81,8 @@ export default function Language(props: {
       () => null,
     );
     // No answer at all (offline for a moment, or too slow): say so, and keep what was found.
-    if (!res) return setOff('The spelling and grammar checker did not answer.');
+    if (!res)
+      return setOff('The spelling and grammar checker did not answer. Try again in a moment.');
     if (res.status === 503) {
       // No checker: say so once, and show nothing as if it were clean.
       setOff(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? '');
@@ -92,7 +93,8 @@ export default function Language(props: {
     // The 25 seconds count while the answer is read too: one that began in time and was cut off
     // on its way (a slow checker, a long paper) is no answer either.
     const found = (await res.json().catch(() => null)) as LanguageFinding[] | null;
-    if (!found) return setOff('The spelling and grammar checker did not answer.');
+    if (!found)
+      return setOff('The spelling and grammar checker did not answer. Try again in a moment.');
     setOff('');
     // A long paper has many findings: drawn a few at a time, between keys, not in one task.
     startTransition(() => setFindings(found));

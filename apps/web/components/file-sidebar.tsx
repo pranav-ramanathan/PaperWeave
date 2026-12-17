@@ -188,7 +188,7 @@ function putToPresignedUrl(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const fail = () =>
-      reject(new Error('The file did not reach the store. Check your connection and try again.'));
+      reject(new Error('Could not upload the file. Check your connection and try again.'));
     let timer = setTimeout(() => xhr.abort(), STALL_TIMEOUT);
     const settle = (done: () => void) => {
       clearTimeout(timer);
@@ -368,7 +368,7 @@ export function FileSidebar({
         file?: { id: string; path: string; readonly: boolean };
       } | null;
       if (!res.ok || !body?.file) {
-        setError(body?.error ?? 'Could not create file.');
+        setError(body?.error ?? 'Could not create file. Check the name and try again.');
         return;
       }
       setCreatingFile(false);
@@ -407,11 +407,14 @@ export function FileSidebar({
           signal: AbortSignal.timeout(ASK_TIMEOUT),
         }).catch(() => null);
         if (!ask) {
-          return { ok: false, error: 'The server did not answer, so nothing was uploaded.' };
+          return {
+            ok: false,
+            error: 'Could not reach the server, so nothing was uploaded. Try again.',
+          };
         }
         if (!ask.ok) {
           const errBody = (await ask.json().catch(() => null)) as { error?: string } | null;
-          return { ok: false, error: errBody?.error ?? 'The upload could not be started.' };
+          return { ok: false, error: errBody?.error ?? 'Could not start the upload. Try again.' };
         }
         const { key, url } = (await ask.json()) as { key: string; url: string };
         await putToPresignedUrl(url, file, (done) => {
@@ -450,13 +453,13 @@ export function FileSidebar({
             },
           };
         }
-        return { ok: false, error: body?.error ?? `Could not upload ${targetPath}.` };
+        return { ok: false, error: body?.error ?? `Could not upload ${targetPath}. Try again.` };
       }
       return { ok: true };
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : `Could not upload ${targetPath}.`,
+        error: err instanceof Error ? err.message : `Could not upload ${targetPath}. Try again.`,
       };
     } finally {
       setUploadProgress(null);
@@ -576,7 +579,7 @@ export function FileSidebar({
         proposal?: RenameProposal;
       } | null;
       if (!res.ok || !body?.proposal) {
-        setRenameError(body?.error ?? 'Could not preview rename.');
+        setRenameError(body?.error ?? 'Could not preview rename. Try again.');
         return;
       }
       setRenameProposal(body.proposal);
@@ -602,7 +605,7 @@ export function FileSidebar({
       );
       const body = (await res.json().catch(() => null)) as { error?: string; path?: string } | null;
       if (!res.ok) {
-        setRenameError(body?.error ?? 'Could not rename file.');
+        setRenameError(body?.error ?? 'Could not rename file. Check the name and try again.');
         return;
       }
       if (renameTarget.path === activeRoot && body?.path) {
@@ -631,7 +634,7 @@ export function FileSidebar({
       );
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) {
-        setError(body?.error ?? 'Could not change root file.');
+        setError(body?.error ?? 'Could not change root file. Try again.');
         return;
       }
       setOptimisticRoot({ base: root, value: target.path });
@@ -677,7 +680,7 @@ export function FileSidebar({
       }
 
       if (!res.ok) {
-        setError(body?.error ?? `Could not delete ${target.path}.`);
+        setError(body?.error ?? `Could not delete ${target.path}. Try again.`);
         return;
       }
 
@@ -1232,7 +1235,7 @@ export function FileSidebar({
               <Notice kind="warning">
                 {deleteConfirm.lines.length}{' '}
                 {deleteConfirm.lines.length === 1 ? 'line references' : 'lines reference'} this
-                file. Deleting it may break the build until those references are updated.
+                file. Deleting it may stop the PDF from building until those references are updated.
               </Notice>
               <div className="max-h-48 overflow-y-auto rounded-md border bg-muted/40 p-2 font-mono text-xs">
                 {deleteConfirm.lines.map((line, idx) => (

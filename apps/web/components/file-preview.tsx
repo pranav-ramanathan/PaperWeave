@@ -65,6 +65,14 @@ export type FilePreviewProps = {
   onInserted?: () => void;
 };
 
+const KIND_LABEL: Record<FilePreviewData['kind'], string> = {
+  image: 'Image',
+  pdf: 'PDF',
+  csv: 'CSV',
+  binary: 'File',
+  text: 'Text',
+};
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -133,12 +141,12 @@ function PdfFirstPageCanvas({ url, path }: { url: string; path: string }) {
     <div ref={wrapRef} className="flex flex-col items-center gap-2 rounded-lg border bg-desk p-3">
       {status === 'loading' && (
         <p className="text-xs text-muted-foreground" role="status">
-          Rendering PDF preview…
+          Loading PDF preview…
         </p>
       )}
       {status === 'error' && (
         <p className="text-xs text-muted-foreground">
-          Preview unavailable inline. Use &ldquo;Open PDF&rdquo; below to view in a new tab.
+          Cannot show preview here. Use &ldquo;Open PDF&rdquo; below to view it in a new tab.
         </p>
       )}
       <canvas
@@ -191,13 +199,17 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
           (FilePreviewData & { error?: string }) | { error?: string } | null;
         if (controller.signal.aborted) return;
         if (!res.ok || !body || !('kind' in body)) {
-          setError(body?.error ?? 'Could not load file preview.');
+          setError(body?.error ?? 'Could not load file preview. Close and open it again.');
           return;
         }
         setData(body);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : 'Could not load file preview.');
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load file preview. Close and open it again.',
+        );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -231,10 +243,10 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
           </DialogTitle>
           <DialogDescription>
             {data
-              ? `${data.kind.toUpperCase()} · ${formatBytes(data.size)}`
+              ? `${KIND_LABEL[data.kind]} · ${formatBytes(data.size)}`
               : loading
                 ? 'Loading preview…'
-                : 'Inspect file details'}
+                : 'File details'}
           </DialogDescription>
         </DialogHeader>
 
@@ -264,7 +276,7 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
         {data?.kind === 'csv' && (
           <div className="flex flex-col gap-3">
             {data.parseError ? (
-              <Notice kind="warning">Could not parse CSV: {data.parseError}</Notice>
+              <Notice kind="warning">Could not read this CSV file: {data.parseError}</Notice>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -330,7 +342,7 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
               <FileText className="size-4 shrink-0" aria-hidden="true" />
               <span>
                 {data.kind === 'binary'
-                  ? 'Binary file cannot be edited as text.'
+                  ? 'This file cannot be edited as text.'
                   : 'Text file preview.'}
               </span>
             </div>
@@ -364,7 +376,7 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                     className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     onClick={() => onOpenChange(false)}
                   >
-                    Edit raw file
+                    Edit as text
                   </Link>
                 )}
               </>
@@ -378,7 +390,7 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                   className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
                   <ExternalLink className="size-3.5" aria-hidden="true" />
-                  {data.kind === 'pdf' ? 'Open PDF' : 'Open raw image'}
+                  {data.kind === 'pdf' ? 'Open PDF' : 'Open image'}
                 </a>
                 <a
                   href={data.rawUrl}

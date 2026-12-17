@@ -300,7 +300,7 @@ export function WorkspaceDividerControls({
   return (
     <div
       role="group"
-      aria-label="SyncTeX navigation"
+      aria-label="Source and PDF navigation"
       data-variant={variant}
       className={cn('workspace-divider-controls', className)}
       style={style}
