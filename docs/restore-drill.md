@@ -93,23 +93,23 @@ Steps, from `~/paperweave/infra/prod` on the server, all with `docker compose -p
 7. Check that the project is `pwdrill` and that its volumes are `pwdrill_postgres` and
    `pwdrill_store` only, then `down -v --remove-orphans`, and delete the downloaded dump.
 
-| Step                          | Time |
-| ----------------------------- | ---- |
-| Start Postgres and the store  | 7 s  |
-| Download the dump             | 1 s  |
-| Restore the database          | 1 s  |
-| Restore the store             | 9 s  |
-| `migrate` (already current)   | 1 s  |
-| `check-blobs`                 | 2 s  |
-| **Total**                     | 21 s |
+| Step                         | Time |
+| ---------------------------- | ---- |
+| Start Postgres and the store | 7 s  |
+| Download the dump            | 1 s  |
+| Restore the database         | 1 s  |
+| Restore the store            | 9 s  |
+| `migrate` (already current)  | 1 s  |
+| `check-blobs`                | 2 s  |
+| **Total**                    | 21 s |
 
-| Table           | Live | Restored |
-| --------------- | ---- | -------- |
-| `user`          | 1    | 1        |
-| `projects`      | 10   | 10       |
-| `files`         | 262  | 262      |
-| `revisions`     | 13   | 13       |
-| `file_updates`  | 424  | 424      |
+| Table          | Live | Restored |
+| -------------- | ---- | -------- |
+| `user`         | 1    | 1        |
+| `projects`     | 10   | 10       |
+| `files`        | 262  | 262      |
+| `revisions`    | 13   | 13       |
+| `file_updates` | 424  | 424      |
 
 `check-blobs`: `193 stored objects referred to; 0 missing, 0 corrupt.` (exit 0).
 
