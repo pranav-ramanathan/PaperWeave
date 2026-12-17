@@ -18,6 +18,7 @@ import {
 } from './helpers';
 import {
   drawer,
+  drawerToggle,
   importZip,
   zipOf,
   inviteAndJoin,
@@ -279,9 +280,22 @@ test('a thread survives a deletion that is undone, for everyone and after a relo
   await expect(reviewer.page.locator(`${VISUAL} .thread-mark`)).toHaveText('forty', {
     timeout: 20_000,
   });
+  // While the comments are still on their way, the header keeps the server's count, not 0.
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await reviewer.page.route(/\/projects\/[^/]+\/threads\?file=/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  const asked = reviewer.page.waitForRequest(/\/projects\/[^/]+\/threads\?file=/);
   await reviewer.page.reload();
+  await asked;
+  await expect(drawer(reviewer.page)).toContainText('No open proposals on this file.');
+  await expect(drawerToggle(reviewer.page, 'review')).toHaveAccessibleName('Review (1)');
+  release();
   await expect(reviewer.page.locator(`${VISUAL} .thread-mark`)).toHaveText('forty');
   await expect(thread(reviewer.page)).not.toContainText('This text has been deleted.');
+  await reviewer.page.unroute(/\/projects\/[^/]+\/threads\?file=/);
   await owner.page.reload();
   await showSource(owner.page);
   await expect(owner.page.locator(mark)).toHaveText('forty');

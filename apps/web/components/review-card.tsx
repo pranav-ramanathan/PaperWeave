@@ -267,9 +267,12 @@ export function ReviewPanel({ children }: { children: ReactNode }) {
     () => Object.values(counts).reduce<number>((a, n) => a + (n ?? 0), 0),
     [counts],
   );
+  // Not before the comments and the changes have arrived: until then the header keeps the
+  // server's count rather than showing 0.
+  const loaded = counts.comments !== null && counts.changes !== null;
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('paperweave:review-count', { detail: total }));
-  }, [total]);
+    if (loaded) window.dispatchEvent(new CustomEvent('paperweave:review-count', { detail: total }));
+  }, [loaded, total]);
 
   useEffect(
     () =>
