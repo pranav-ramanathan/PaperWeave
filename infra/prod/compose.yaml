@@ -197,7 +197,7 @@ services:
       - ${PUBLISH_IP:-0.0.0.0}:${HTTPS_PORT:-443}:${HTTPS_PORT:-443}
       - ${PUBLISH_IP:-0.0.0.0}:${HTTPS_PORT:-443}:${HTTPS_PORT:-443}/udp
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/etc/caddy:ro
       # Next's built files, copied here by deploy.sh.
       - ./static:/srv:ro
       - caddy-data:/data
