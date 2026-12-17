@@ -14,6 +14,7 @@ else
 fi
 
 grep -Fx 'OnFailure=paperweave-alert@%n.service' systemd/paperweave-backup.service
+grep -Fx 'TimeoutStartSec=6h' systemd/paperweave-backup.service
 grep -Fx 'OnCalendar=*-*-* 03:15:00 UTC' systemd/paperweave-backup.timer
 grep -Fx 'Persistent=true' systemd/paperweave-backup.timer
 grep -Fx 'OnCalendar=hourly' systemd/paperweave-disk-check.timer
@@ -30,10 +31,10 @@ mkdir -p "$fixture/bin" "$fixture/dumps" "$fixture/live/paperweave/tmp" \
 cp backup.sh alert.sh disk-check.sh "$fixture/"
 printf 'keep me\n' > "$fixture/live/paperweave/live"
 printf 'ignore me\n' > "$fixture/live/paperweave/tmp/upload"
-printf 'archive me\n' > "$fixture/offsite/store/deleted"
+printf 'lost from the store\n' > "$fixture/offsite/store/lost"
 printf 'expire me\n' > "$fixture/offsite/store-deleted/20261117T031459Z/old"
 printf 'keep me\n' > "$fixture/offsite/store-deleted/20261117T031500Z/boundary"
-touch -t 202001010000 "$fixture/offsite/store/deleted" "$fixture/dumps/db-old.dump" \
+touch -t 202001010000 "$fixture/offsite/store/lost" "$fixture/dumps/db-old.dump" \
   "$fixture/offsite/db/db-old.dump"
 cat > "$fixture/.env" <<ENV
 BACKUP_DIR=$fixture/dumps
@@ -106,12 +107,25 @@ test -e "$fixture/offsite/store-deleted/20261117T031459Z/old"
 test -e "$fixture/dumps/db-old.dump"
 test -e "$fixture/offsite/db/db-old.dump"
 
+# The store lost an object the off-site copy has: the backup fails (and so alerts) and moves
+# nothing out of offsite:store/, so the only copy left is not expired 30 days later.
+if "$fixture/backup.sh"; then
+  echo 'expected backup failure when the store lost an object' >&2
+  exit 1
+fi
+test -e "$fixture/offsite/store/live"
+test -e "$fixture/offsite/store/lost"
+test ! -e "$fixture/offsite/store-deleted/20261217T031500Z"
+test -e "$fixture/offsite/store-deleted/20261117T031459Z/old"
+
+# Copied back from off-site, the next backup passes.
+cp "$fixture/offsite/store/lost" "$fixture/live/paperweave/lost"
 "$fixture/backup.sh"
 cmp "$fixture/dumps/db-20261217T031500Z.dump" "$fixture/offsite/db/db-20261217T031500Z.dump"
 test -e "$fixture/offsite/store/live"
+test -e "$fixture/offsite/store/lost"
 test ! -e "$fixture/offsite/store/tmp/upload"
-test ! -e "$fixture/offsite/store/deleted"
-test -e "$fixture/offsite/store-deleted/20261217T031500Z/deleted"
+test ! -e "$fixture/offsite/store-deleted/20261217T031500Z"
 test ! -e "$fixture/offsite/store-deleted/20261117T031459Z"
 test -e "$fixture/offsite/store-deleted/20261117T031500Z/boundary"
 test ! -e "$fixture/dumps/db-old.dump"
