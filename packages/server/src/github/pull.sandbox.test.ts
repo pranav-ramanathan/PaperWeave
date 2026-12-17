@@ -432,7 +432,7 @@ test('a folder link sees only its folder, and strips it', async () => {
       'paper/main.tex': MAIN,
       'paper/sections/intro.tex': 'Intro.\n',
       'code/run.py': 'print(1)\n',
-      'README.md': '# Code and paper\n',
+      'ABOUT.md': '# Code and paper\n',
       // A clash outside the folder is not the paper's business.
       'code/A.tex': 'a',
       'code/a.tex': 'b',
