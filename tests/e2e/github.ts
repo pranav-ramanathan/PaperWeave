@@ -5,7 +5,7 @@
 import type { BrowserContext } from '@playwright/test';
 import { run } from './helpers';
 
-export const GITHUB = `http://127.0.0.1:${process.env.E2E_GITHUB_PORT || 4190}`;
+export const GITHUB = `http://127.0.0.1:${process.env.E2E_GITHUB_PORT || 4180}`;
 
 /** A file on GitHub: its text, its bytes, or null to delete it in a commit. */
 export type GithubFile = string | Uint8Array | null;

@@ -5,7 +5,7 @@
 // Run: node scripts/fake-github.ts [port]
 import { type FakeFile, type FakeGitHub, fakeGitHub } from '../packages/server/src/github/fake.ts';
 
-const port = Number(process.argv[2] ?? process.env.E2E_GITHUB_PORT) || 4190;
+const port = Number(process.argv[2] ?? process.env.E2E_GITHUB_PORT) || 4180;
 
 /** Who a browser is signed in to GitHub as: the tests give each person this cookie. */
 const SIGNED_IN = 'fake_github_user';

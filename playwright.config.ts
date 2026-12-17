@@ -11,7 +11,8 @@ const syncPort = Number(process.env.E2E_SYNC_PORT) || 4100;
 // The fake GitHub this run starts (scripts/fake-github.ts), for GitHub sync's tests. Another slot
 // sets E2E_GITHUB_PORT too. GitHub sync needs versions, so a run with VERSIONS=0 starts neither
 // the fake nor gitsync (which would refuse to start), and the web app shows nothing of GitHub.
-const githubPort = Number(process.env.E2E_GITHUB_PORT) || 4190;
+// Not 4190: that port is one `fetch` refuses outright ("bad port"), in Node as in browsers.
+const githubPort = Number(process.env.E2E_GITHUB_PORT) || 4180;
 const fakeGitHub = `http://127.0.0.1:${githubPort}`;
 const githubSync = process.env.VERSIONS?.trim() !== '0';
 
