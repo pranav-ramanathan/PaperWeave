@@ -13,6 +13,7 @@ import {
   dropOn,
   EDITOR,
   emailedLink,
+  hydrated,
   person,
   run,
   selectWord,
@@ -46,6 +47,10 @@ test('drop archives on the empty and populated list, see progress and open the s
   await page.goto('/sign-in');
   await signIn(page, email);
   const list = page.getByRole('region', { name: 'Your papers' });
+  // One `dragover` is sent here, where a person's drag sends one every few hundred milliseconds
+  // for as long as the file is over the list. Sent before the list answered to events, it was
+  // lost, and nothing came after it to show the prompt.
+  await hydrated(list);
   const dataTransfer = await page.evaluateHandle(() => {
     const data = new DataTransfer();
     data.items.add(new File([''], 'paper.zip', { type: 'application/zip' }));
