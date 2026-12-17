@@ -114,14 +114,35 @@ a.files-entry:hover {
 span.files-entry {
   color: var(--muted-foreground);
 }
-/* The file that is open: an ink rule at its left and ink text, on the faintest fill. */
+/* A row is one thing: the name, "Root" and the row's menu button share its hover fill. */
+.files-file {
+  border-radius: 6px;
+}
+.files-file:hover {
+  background: var(--secondary);
+}
+/* The file that is open: an ink rule at the row's left and ink text, on the faintest fill, across
+   the whole row. The fill is opaque so the link's own (the same colour) does not darken it. */
+.files-file:has(> .files-entry[aria-current='page']),
+.files-file:has(> .files-entry[aria-current='page']):hover {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--pw-ink) 5%, var(--background));
+}
+.files-file:has(> .files-entry[aria-current='page'])::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--pw-ink);
+  pointer-events: none;
+}
 .files-entry[aria-current='page'],
 a.files-entry[aria-current='page']:hover {
   border-radius: 0;
-  background: color-mix(in srgb, var(--pw-ink) 5%, transparent);
+  background: color-mix(in srgb, var(--pw-ink) 5%, var(--background));
   color: var(--foreground);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--pw-ink);
 }
 .files-entry[aria-current='page'] .files-icon {
   opacity: 1;
