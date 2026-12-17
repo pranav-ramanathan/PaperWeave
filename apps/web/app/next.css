@@ -144,25 +144,25 @@
  */
 @theme static {
   --text-caption: 0.75rem;
-  --text-caption--line-height: 1rem;
+  --text-caption--line-height: calc(16 / 12);
   --text-small: 0.8125rem;
-  --text-small--line-height: 1.125rem;
+  --text-small--line-height: calc(18 / 13);
   --text-body: 0.875rem;
-  --text-body--line-height: 1.25rem;
+  --text-body--line-height: calc(20 / 14);
   --text-lead: 1rem;
-  --text-lead--line-height: 1.5rem;
+  --text-lead--line-height: 1.5;
   --text-heading: 1.25rem;
-  --text-heading--line-height: 1.625rem;
+  --text-heading--line-height: calc(26 / 20);
   --text-heading--letter-spacing: -0.005em;
   --text-title: 1.5rem;
-  --text-title--line-height: 1.875rem;
+  --text-title--line-height: calc(30 / 24);
   --text-title--letter-spacing: -0.01em;
   --text-headline: 2rem;
-  --text-headline--line-height: 2.375rem;
+  --text-headline--line-height: calc(38 / 32);
   --text-headline--letter-spacing: -0.015em;
   --text-headline--font-weight: 650;
   --text-display: 2.75rem;
-  --text-display--line-height: 3rem;
+  --text-display--line-height: calc(48 / 44);
   --text-display--letter-spacing: -0.02em;
   --text-display--font-weight: 650;
   /* The 4 px grid: p-1 is 4 px, p-2 8 px, p-4 16 px (Tailwind's own step). Use steps
