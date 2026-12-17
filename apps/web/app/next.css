@@ -108,17 +108,76 @@
   --color-removed: var(--removed);
   --color-desk: var(--desk);
   --color-line-strong: var(--line-strong);
-  /* Controls 6 px, cards 8 px, dialogs 11 px; the paper itself has square corners. */
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  /* rest: sheets and cards. lift: menus, dialogs, the current card. Nothing else casts a shadow. */
+  --font-display: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
+  /* Three radii (.claude/design/DESIGN.md): controls 6 px, panels and cards 8 px, dialogs 10 px.
+     Nothing is rounder: 2xl and up are held at the dialog's 10 px, so an old rounded-2xl card
+     comes out as a panel, not a pill. Pills (rounded-full) are only for small status tags. The
+     paper itself has square corners. */
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-dialog: 10px;
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-panel);
+  --radius-xl: var(--radius-dialog);
+  --radius-2xl: var(--radius-dialog);
+  --radius-3xl: var(--radius-dialog);
+  --radius-4xl: var(--radius-dialog);
+  /* Surfaces are flat. rest: the sheets of the paper and the PDF (Pages' own; a new surface does
+     not use it). lift: the one lift, for menus, popovers and dialogs. paper: the page on the desk,
+     the only real shadow in the product. Nothing else casts a shadow. */
   --shadow-rest: 0 1px 2px rgb(22 29 26 / 0.07), 0 0 0 1px rgb(22 29 26 / 0.03);
   --shadow-lift: 0 6px 18px rgb(22 29 26 / 0.12);
+  --shadow-paper: var(--pw-shadow-paper);
   /* Motion: 120 ms for hover and press, 180 ms for menus, dialogs and cards. */
   --ease-pw: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * The type scale, the only one (.claude/design/DESIGN.md): 12, 13, 14 (base), 16, 20, 24, 32,
+ * 44 px. Each is a Tailwind class (text-caption ... text-display) and a variable (--text-title).
+ * The size carries its line height and tracking; the family is chosen apart: font-heading
+ * (Literata) for display, headline, title and heading; the UI face (Atkinson) for the rest.
+ * Weights: 400 and 600; 650 for display and headline. `static` so every variable is emitted,
+ * used or not, for the area files in next/.
+ */
+@theme static {
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-lead: 1rem;
+  --text-lead--line-height: 1.5rem;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.625rem;
+  --text-heading--letter-spacing: -0.005em;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.875rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-headline: 2rem;
+  --text-headline--line-height: 2.375rem;
+  --text-headline--letter-spacing: -0.015em;
+  --text-headline--font-weight: 650;
+  --text-display: 2.75rem;
+  --text-display--line-height: 3rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 650;
+  /* The 4 px grid: p-1 is 4 px, p-2 8 px, p-4 16 px (Tailwind's own step). Use steps
+     1, 2, 3, 4, 6, 8, 12, 16; the named spaces below are the same steps for plain CSS. */
+  --spacing: 0.25rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  /* The reading measure: about 66 characters of body text. */
+  --container-measure: 66ch;
 }
 
 /* Light. Values: PLAN.md section 3. */
@@ -171,6 +230,17 @@
   --desk: #dfe4e1;
   --pw-fast: 120ms;
   --pw-base: 180ms;
+  /* Hairlines: --hairline divides content (1 px), --hairline-strong edges a control. */
+  --hairline: var(--border);
+  /* functional.css's mark colour (the outlined thread, the proposed text), as it was in the look. */
+  --mark-accent: var(--accent);
+  --hairline-strong: var(--line-strong);
+  /* The focus ring: a 2 px solid outline in the accent, 2 px off the edge. */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring: var(--focus-ring-width) solid var(--ring);
+  /* The paper's shadow (shadow-paper): the page on the desk. Darker on the dark desk. */
+  --pw-shadow-paper: 0 1px 2px rgb(22 29 26 / 0.08), 0 4px 16px rgb(22 29 26 / 0.08);
 }
 
 /*
@@ -229,6 +299,7 @@
   --added: #1d4a2e;
   --removed: #5a2520;
   --desk: #0c0f0d;
+  --pw-shadow-paper: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -281,7 +352,8 @@
     --added: #1d4a2e;
     --removed: #5a2520;
     --desk: #0c0f0d;
-  }
+    --pw-shadow-paper: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 20px rgb(0 0 0 / 0.45);
+    }
 }
 
 /* Under prefers-reduced-motion every duration is nothing. */
@@ -304,8 +376,8 @@
   }
   /* A solid focus outline everywhere, as the app has today: stronger than the kit's soft ring. */
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
   /* Nothing animates and nothing transitions. Not "a duration of 0.01 ms": an element that had no
      transition then has one on every property (the initial transition-property is `all`), and a
