@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/user"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "allows_permissionless_access=true",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4925",
+    "x-ratelimit-used": "75",
+    "x-ratelimit-reset": "1797482788",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "login": "octocat",
+    "id": 1,
+    "node_id": "NODE_ID",
+    "type": "User"
+  }
+}

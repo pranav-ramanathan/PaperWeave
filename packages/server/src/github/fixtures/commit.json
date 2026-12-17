@@ -1,0 +1,46 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/repos/octocat/hello-world/git/commits/9ccef69867d428ca0fd1e211a5530fbe1940ca58"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=read",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4922",
+    "x-ratelimit-used": "78",
+    "x-ratelimit-reset": "1797482788",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "sha": "9ccef69867d428ca0fd1e211a5530fbe1940ca58",
+    "node_id": "NODE_ID",
+    "url": "https://api.github.com/repos/octocat/hello-world/git/commits/9ccef69867d428ca0fd1e211a5530fbe1940ca58",
+    "html_url": "https://github.com/octocat/hello-world/commit/9ccef69867d428ca0fd1e211a5530fbe1940ca58",
+    "author": {
+      "name": "The Octocat",
+      "email": "octocat@example.com",
+      "date": "2026-12-17T04:24:18Z"
+    },
+    "committer": {
+      "name": "The Octocat",
+      "email": "octocat@example.com",
+      "date": "2026-12-17T04:24:18Z"
+    },
+    "tree": {
+      "sha": "97abd81b3e045ab86ac3ba47114f5ff166c9cbc0",
+      "url": "https://api.github.com/repos/octocat/hello-world/git/trees/97abd81b3e045ab86ac3ba47114f5ff166c9cbc0"
+    },
+    "message": "Initial commit",
+    "parents": [],
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "REDACTED",
+      "payload": "REDACTED",
+      "verified_at": "2026-12-17T04:24:19Z"
+    }
+  }
+}

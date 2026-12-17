@@ -1,0 +1,79 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/repos/octocat/hello-world/git/trees/150c3195930d3a4d0191722a812cdf9bd5320bb0"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=read",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4921",
+    "x-ratelimit-used": "79",
+    "x-ratelimit-reset": "1797482788",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "sha": "150c3195930d3a4d0191722a812cdf9bd5320bb0",
+    "url": "https://api.github.com/repos/octocat/hello-world/git/trees/150c3195930d3a4d0191722a812cdf9bd5320bb0",
+    "tree": [
+      {
+        "path": "README.md",
+        "mode": "1",
+        "type": "blob",
+        "sha": "ec84ca2559f3490acfa2ffd5d561d661921db95c",
+        "size": 79,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/ec84ca2559f3490acfa2ffd5d561d661921db95c"
+      },
+      {
+        "path": "spike",
+        "mode": "1",
+        "type": "tree",
+        "sha": "c8007bbfc573ea3dd0f40eed465284e62c92625a",
+        "url": "https://api.github.com/repos/octocat/hello-world/git/trees/c8007bbfc573ea3dd0f40eed465284e62c92625a"
+      },
+      {
+        "path": "spike/bom-crlf.txt",
+        "mode": "1",
+        "type": "blob",
+        "sha": "6c58ffb08a66bd31abbb96d900054f1408cba425",
+        "size": 25,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/6c58ffb08a66bd31abbb96d900054f1408cba425"
+      },
+      {
+        "path": "spike/bom.txt",
+        "mode": "1",
+        "type": "blob",
+        "sha": "b4b08d9dc97de8538cad1dfc2f64797608e4fe13",
+        "size": 13,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/b4b08d9dc97de8538cad1dfc2f64797608e4fe13"
+      },
+      {
+        "path": "spike/crlf.txt",
+        "mode": "1",
+        "type": "blob",
+        "sha": "cf9b2a85b62bc2fd67c5ed43a1d0009df848ac8a",
+        "size": 20,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/cf9b2a85b62bc2fd67c5ed43a1d0009df848ac8a"
+      },
+      {
+        "path": "spike/lone-cr.txt",
+        "mode": "1",
+        "type": "blob",
+        "sha": "e315792eef2cd9c5a702d5630ed55d373cd83926",
+        "size": 18,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/e315792eef2cd9c5a702d5630ed55d373cd83926"
+      },
+      {
+        "path": "spike/nfd.txt",
+        "mode": "1",
+        "type": "blob",
+        "sha": "355b63ffc4459af0d2fb56ced5e2a86bf73e612e",
+        "size": 48,
+        "url": "https://api.github.com/repos/octocat/hello-world/git/blobs/355b63ffc4459af0d2fb56ced5e2a86bf73e612e"
+      }
+    ],
+    "truncated": false
+  }
+}

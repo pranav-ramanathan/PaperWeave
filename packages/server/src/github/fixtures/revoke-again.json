@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/applications/CLIENT_ID/token"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "10000",
+    "x-ratelimit-remaining": "9994",
+    "x-ratelimit-used": "6",
+    "x-ratelimit-reset": "1797485366",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest/apps/oauth-applications#delete-an-app-token",
+    "status": "404"
+  }
+}

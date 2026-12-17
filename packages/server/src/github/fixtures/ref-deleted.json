@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/repos/octocat/hello-world/git/refs/heads/spike"
+  },
+  "status": 204,
+  "headers": {
+    "x-accepted-github-permissions": "contents=write",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4893",
+    "x-ratelimit-used": "107",
+    "x-ratelimit-reset": "1797483593",
+    "x-ratelimit-resource": "core"
+  },
+  "body": null
+}

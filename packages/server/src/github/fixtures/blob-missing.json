@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/repos/octocat/hello-world/git/blobs/0123456789abcdef0123456789abcdef01234567"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=utf-8",
+    "x-accepted-github-permissions": "contents=read",
+    "x-github-media-type": "github.v3; format=json",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4914",
+    "x-ratelimit-used": "86",
+    "x-ratelimit-reset": "1797482788",
+    "x-ratelimit-resource": "core"
+  },
+  "body": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest/git/blobs#get-a-blob",
+    "status": "404"
+  }
+}
