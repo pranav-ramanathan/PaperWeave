@@ -12,17 +12,9 @@ import { authorizeUrl, exchangeCode, githubApi, type Repo } from './api.ts';
 import { type FakeGitHub, fakeGitHub } from './fake.ts';
 import { ghClient } from './fetch.ts';
 import { startJob } from './jobs.ts';
-import {
-  confirmPublic,
-  githubStatus,
-  link,
-  linkParams,
-  listRepos,
-  type PullResult,
-  type SyncContext,
-  unlink,
-} from './link.ts';
+import { confirmPublic, githubStatus, link, linkParams, listRepos, unlink } from './link.ts';
 import { landFiles } from './mirror.ts';
+import type { PullResult, SyncContext } from './pull.ts';
 
 const store = blobStore(TEST_ENV);
 const ON = { VERSIONS: '1' };

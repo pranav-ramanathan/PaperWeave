@@ -89,6 +89,7 @@ export {
   syncedCommit,
   waitingPull,
 } from './github/pull.ts';
+export {
   confirmPublic,
   type GithubStatus,
   githubStatus,

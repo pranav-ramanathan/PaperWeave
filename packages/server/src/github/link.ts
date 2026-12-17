@@ -5,12 +5,11 @@
 // the paper or on GitHub is overwritten by linking. The link row holds no token and no email.
 import type pg from 'pg';
 import { authorize, can, type Role } from '../authz.ts';
-import type { BlobStore } from '../blobs.ts';
 import { type Db, transaction } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { versionsEnabled } from '../versions.ts';
 import { type GithubLink, linkOf, visibleRepo } from './access.ts';
-import type { githubApi, Repo } from './api.ts';
+import type { Repo } from './api.ts';
 import { GitHubError } from './fetch.ts';
 import { type JobStatus, jobStatus } from './jobs.ts';
 import { createMirror } from './mirror.ts';
