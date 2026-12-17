@@ -88,6 +88,8 @@ export function gitsync(opts: {
   handlers: Partial<Record<JobKind, Handler>>;
   /** How long a job is held without word from its runner before another may take it. */
   leaseMs?: number;
+  /** How long one request sleeps through GitHub's rate limit before the job is set to wait instead. */
+  maxWaitMs?: number;
   now?: () => number;
 }) {
   const { pool, store, handlers, leaseMs = 30_000, now = Date.now } = opts;
@@ -166,7 +168,7 @@ export function gitsync(opts: {
       clearInterval(renew);
       renewals.delete(renew);
     };
-    const gh = ghClient({ urls: settings.urls });
+    const gh = ghClient({ urls: settings.urls, maxWaitMs: opts.maxWaitMs });
     let held = tokens.get(job.id);
     let waiting = false;
     try {
