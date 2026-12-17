@@ -4,26 +4,28 @@ import { Slot } from 'radix-ui';
 import { cn } from '../../lib/utils';
 
 /*
- * shadcn's badge, as the status pill: a tinted wash with the kind's text colour and line (PLAN.md
- * section 3). The kinds are PaperWeave's own variants; colour is never the only sign, so a badge
- * always holds words (and, in the app, an icon).
+ * A tag: a word in a hairline box with a 4 px radius, never a pill and never a wash. `caps` is the
+ * tag with no box at all, in small capitals (a role, a state). Only a mark carries a hue: the
+ * review kinds and `ok` keep their colour in the words and the line, and `destructive` is red.
+ * Colour is never the only sign, so a badge always holds words.
  */
 const badgeVariants = cva(
-  'group/badge inline-flex min-h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-[550] whitespace-nowrap transition-colors [&>svg]:pointer-events-none [&>svg]:size-3 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive',
+  'group/badge inline-flex min-h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-[4px] border border-transparent px-1.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors [&>svg]:pointer-events-none [&>svg]:size-3 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground [a]:hover:bg-primary/90',
-        secondary: 'bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80',
-        destructive: 'bg-destructive/10 text-destructive [a]:hover:bg-destructive/20',
+        default: 'border-line-strong text-foreground [a]:hover:bg-muted',
+        secondary: 'bg-muted text-foreground [a]:hover:bg-muted',
+        destructive: 'border-destructive/50 text-destructive [a]:hover:bg-destructive/10',
         outline: 'border-border text-foreground [a]:hover:bg-muted',
         ghost: 'hover:bg-muted hover:text-foreground',
-        link: 'text-primary underline underline-offset-4 hover:no-underline',
-        comment: 'border-comment-line/40 bg-comment-wash text-comment',
-        proposal: 'border-proposal-line/40 bg-proposal-wash text-proposal',
-        finding: 'border-finding-line/40 bg-finding-wash text-finding',
-        model: 'border-model-line/40 bg-model-wash text-model',
-        ok: 'border-ok-line/40 bg-ok-wash text-ok',
+        link: 'px-0 text-foreground underline decoration-foreground/45 underline-offset-4 hover:decoration-foreground',
+        caps: 'min-h-0 rounded-none border-0 p-0 font-caps text-[1.0625rem] leading-none font-normal tracking-[0.045em] text-muted-foreground lowercase',
+        comment: 'border-comment-line/60 text-comment',
+        proposal: 'border-proposal-line/60 text-proposal',
+        finding: 'border-finding-line/60 text-finding',
+        model: 'border-model-line/60 text-model',
+        ok: 'border-ok-line/60 text-ok',
       },
     },
     defaultVariants: {

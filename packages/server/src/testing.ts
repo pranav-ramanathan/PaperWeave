@@ -79,7 +79,7 @@ export async function testDb() {
   // Made the way the services make theirs, so that it too survives a connection being lost.
   const pool = connect(url);
   if (!template) await migrate(pool);
-  const links: { email: string; url: string; token: string }[] = [];
+  const links: { email: string; url: string; token: string; otp: string }[] = [];
   const auth = createAuth(pool, async (link) => void links.push(link), TEST_ENV);
   return {
     pool,

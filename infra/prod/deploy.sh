@@ -21,6 +21,21 @@ for k in APP_DOMAIN SYNC_DOMAIN FILES_DOMAIN CADDY_TLS SMTP_URL EMAIL_FROM SIGNU
 done
 case "$(get SMTP_URL)" in *re_xxxxxxxx*) die "SMTP_URL still holds the example key" ;; esac
 
+# GitHub sync (the compose profile `github`): its one secret is the gitsync service's alone, in
+# github.env, which only the user who deploys may read.
+[ -z "$(get GITHUB_APP_CLIENT_SECRET)" ] ||
+  die "GITHUB_APP_CLIENT_SECRET must not be in .env (every service reads it): move it to github.env"
+case ",$(get COMPOSE_PROFILES)," in
+  *,github,*)
+    [ -f github.env ] || die "the profile github needs github.env: cp github.env.example github.env"
+    mode=$(stat -c %a github.env 2>/dev/null || stat -f %Lp github.env)
+    [ "$mode" = 600 ] || die "github.env is mode $mode; it must be 600 (chmod 600 github.env)"
+    grep -q '^GITHUB_APP_CLIENT_SECRET=..*' github.env || die "GITHUB_APP_CLIENT_SECRET is empty in github.env"
+    [ "$(get GITHUB_SYNC)" = 1 ] || die "the profile github is on but GITHUB_SYNC is not 1 in .env"
+    [ -n "$(get GITHUB_APP_CLIENT_ID)" ] || die "GITHUB_APP_CLIENT_ID is empty in .env"
+    ;;
+esac
+
 work=$(get WORK_DIR)
 mkdir -p "$work" || die "cannot make $work (sudo mkdir -p $work && sudo chown $(id -un) $work)"
 
@@ -66,7 +81,8 @@ fi
 
 say "Start"
 docker compose up -d --wait --remove-orphans
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 echo
-docker image prune -f
+docker image prune -f || true
 echo "Deployed. Check it end to end: $(pwd)/smoke.sh <your email address>"

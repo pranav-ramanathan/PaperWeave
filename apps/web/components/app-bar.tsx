@@ -10,7 +10,9 @@ import { Mark } from './mark';
 export type Crumb = { label: ReactNode; href?: string; id?: string; heading?: boolean };
 
 /**
- * The app bar of the new look: 48 px, sheet colour, a hairline below. The mark and the word, then
+ * The app bar of the new look: 48 px, sheet colour, a hairline below (the editor's and the
+ * sheets' pages put it on the ground instead: `className`). The name of the page is printed
+ * matter, so the heading step is set in the paper's type. The mark and the word, then
  * where the person is (`crumbs`), then on the right whatever the page puts in `children` (save
  * status, who else is here, one link out, the theme).
  *
@@ -57,7 +59,7 @@ export function AppBar(props: {
       )}
     >
       {home === null ? (
-        <span className="flex items-center gap-2 font-heading text-[1.0625rem] font-semibold tracking-tight">
+        <span className="flex items-center gap-2 font-roman text-[1.25rem] leading-none">
           <Mark />
           PaperWeave
         </span>
@@ -65,7 +67,7 @@ export function AppBar(props: {
         <a
           href={home}
           className={cn(
-            'flex items-center gap-2 rounded-sm font-heading text-[1.0625rem] font-semibold tracking-tight',
+            'flex items-center gap-2 rounded-sm font-roman text-[1.25rem] leading-none',
             more && 'max-[720px]:shrink-0',
           )}
         >
@@ -88,7 +90,9 @@ export function AppBar(props: {
               >
                 <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
                 {c.heading ? (
-                  <h1 className="truncate text-base font-medium text-foreground">{c.label}</h1>
+                  <h1 className="truncate font-roman text-[1.1875rem] leading-normal font-normal text-foreground">
+                    {c.label}
+                  </h1>
                 ) : c.href ? (
                   <a href={c.href} className="rounded-sm underline-offset-4 hover:underline">
                     {c.label}

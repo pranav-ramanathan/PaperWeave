@@ -1,0 +1,340 @@
+/*
+ * Signing in, signing up, a new password, and the account: slips (next/slips.css draws the frame
+ * and the foot, next/sheet.css the blanks and the type). What is here is only what these pages
+ * have of their own: the desk under the slip with the site's foot on it, a blank with a quiet
+ * button at the end of its rule, the other way in as a sentence under a light rule, the blank for
+ * a six-figure code, and the matters of the account under their headings.
+ *
+ * Every rule is prefixed by next.css's :where([data-ui='next']); `:root` is that element. A rule
+ * starts with `:root .auth` (the slip of app/sign-in, sign-up and reset-password),
+ * `:root .auth-desk` (their layout) or `:root .account` (app/account), so it reaches no other page.
+ */
+
+/*
+ * The desk of these pages is the layout's box: the slip, then the site's foot on the desk, as on
+ * the welcome page. The slip's own desk (small-page.tsx) fills the <main> and no more, so that
+ * the page's own ground never shows as a band under it.
+ */
+:root .auth-desk {
+  display: flex;
+  flex-direction: column;
+}
+:root .auth-desk > main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+:root .auth-desk > main > .desk {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+/* The slip: the title, the sentence, the blanks, the other way, the closing lines. */
+:root .auth {
+  gap: 1.25rem;
+}
+:root .auth .sheet-text strong,
+:root .account .sheet-text strong {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* The title with the sentence under it (and, where the page reports, the words it announces). */
+:root .auth .head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: none;
+}
+
+/* The blanks run the full measure of the slip, one under another. */
+:root .auth form.blanks {
+  justify-items: stretch;
+  gap: 1.25rem;
+  margin-top: 0.25rem;
+}
+:root .auth .field {
+  max-width: none;
+  gap: 0;
+}
+:root .auth .blanks [data-slot='label'] {
+  display: block;
+  line-height: 1.35;
+}
+:root .auth .blanks [data-slot='input'] {
+  min-height: 2.5rem;
+  padding: 0.375rem 0.125rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+/* What is under a blank: a note, close to it. */
+:root .auth .field > .sheet-note,
+:root .account form > .sheet-note {
+  margin-top: 0.375rem;
+}
+
+/*
+ * A blank with a quiet button at the end of its rule (show the password, save the name): the rule
+ * is the row's, and runs under both. It is ink while the field has the keyboard; the button has
+ * the page's own outline when it is the one that has it.
+ */
+:root .auth .blank-row,
+:root .account .blank-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--line-strong);
+  transition:
+    border-color var(--pw-fast) var(--ease-pw),
+    box-shadow var(--pw-fast) var(--ease-pw);
+}
+:root .auth .blank-row:has(input:focus-visible),
+:root .account .blank-row:has(input:focus-visible) {
+  border-bottom-color: var(--pw-ink);
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .auth .blank-row:hover,
+  :root .account .blank-row:hover {
+    border-bottom-color: var(--pw-ink);
+  }
+}
+:root .auth .blanks .blank-row [data-slot='input'],
+:root .auth .blanks .blank-row [data-slot='input']:focus-visible,
+:root
+  .form-sheet
+  .account
+  .blanks
+  .blank-row
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+:root
+  .form-sheet
+  .account
+  .blanks
+  .blank-row
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']):focus-visible {
+  flex: 1 1 0;
+  border-bottom: 0;
+  box-shadow: none;
+}
+:root .auth .blank-quiet {
+  flex: none;
+  align-self: center;
+  min-width: 2.75rem;
+  min-height: 2rem;
+  padding: 0 0.25rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: color var(--pw-fast) var(--ease-pw);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .auth .blank-quiet:hover {
+    color: var(--foreground);
+  }
+}
+
+/* The foot: the one ink button, and the way round it as a link beside it (slips.css). */
+:root .auth .slip-foot {
+  margin-top: 0.25rem;
+}
+
+/*
+ * The other way in, and what to do when nothing came: not a second button. A light rule as
+ * booktabs draws one, then the action as a sentence in the reading face, underlined as a link on
+ * a sheet is, with what it means under it as a note.
+ */
+:root .auth .other-way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid color-mix(in oklch, var(--pw-ink) 55%, transparent);
+}
+:root .auth .other-way .ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.75rem;
+}
+:root .auth .text-link {
+  padding: 0;
+  border-radius: 2px;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  cursor: pointer;
+  transition:
+    color var(--pw-fast) var(--ease-pw),
+    text-decoration-color var(--pw-fast) var(--ease-pw);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .auth .text-link:not(:disabled):hover {
+    text-decoration-color: currentColor;
+  }
+}
+/* While it waits (sending, or the half minute before another may be sent): said, not offered. */
+:root .auth .text-link:disabled {
+  color: var(--muted-foreground);
+  text-decoration-color: transparent;
+  cursor: default;
+}
+:root .auth .other-way .sheet-note {
+  max-width: 26rem;
+}
+
+/* The last line of the slip: what continuing agrees to, a little apart from what is above. */
+:root .auth .terms {
+  margin-top: 0.75rem;
+}
+
+/*
+ * The code from the email: one blank, six figures. The one place a field is set large and
+ * tracked out, in the paper's own figures, so that each figure can be checked against the email.
+ */
+:root .auth .blanks [data-slot='input'].code-blank {
+  max-width: 13.5rem;
+  min-height: 3.5rem;
+  padding: 0.25rem 0.125rem 0.125rem;
+  font-family: var(--font-roman);
+  font-size: 2.25rem;
+  line-height: 1.2;
+  letter-spacing: 0.28em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* A phone: the slip is the screen, and what is pressed is as tall as a finger. */
+@media (max-width: 40rem) {
+  :root .auth .blanks [data-slot='input'] {
+    min-height: 2.75rem;
+  }
+  :root .auth .blank-quiet {
+    min-height: 2.75rem;
+  }
+  :root .auth .slip-foot :is(button, a),
+  :root .auth .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  :root .auth .slip-foot button {
+    padding-inline: 1.125rem;
+  }
+  :root .auth .other-way {
+    gap: 0.125rem;
+    padding-top: 0.625rem;
+  }
+  :root .auth .blanks [data-slot='input'].code-blank {
+    min-height: 3.75rem;
+  }
+}
+
+/* The foot margin of a long slip stays inside the desk, so no band of the page shows under it. */
+:root .desk:has(> .form-sheet > .account) {
+  display: flow-root;
+}
+
+/*
+ * The account: a sheet with its matters one under another, each under its heading. Your name is a
+ * blank with its save at the end of the rule; leaving is last, and its action is red letters in a
+ * red rule, never a red block.
+ */
+:root .form-sheet .account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+:root .form-sheet .account section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+:root .form-sheet .account section > h2 {
+  margin: 0;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+:root .form-sheet .account p.sheet-text {
+  max-width: 34rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+:root .form-sheet .account section > form {
+  width: 100%;
+  gap: 0;
+}
+:root .form-sheet .account .field {
+  max-width: 26rem;
+}
+:root .form-sheet .account p.sheet-note {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+/* The quiet actions: a link in the sans face, as an instrument on the sheet is. */
+:root .form-sheet .account form button[data-variant='link'] {
+  flex: none;
+  align-self: center;
+  min-height: 2rem;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+:root .form-sheet .account .danger-rule {
+  border-color: var(--destructive);
+}
+/*
+ * The dialog that asks before the account goes is drawn inside this sheet's box: its form and its
+ * foot are the dialog's own (the actions at the right), and its label is a sentence with an
+ * address in it, so it is not set in small capitals.
+ */
+:root .form-sheet .account [role='dialog'] form {
+  justify-items: stretch;
+  gap: 0.75rem;
+}
+:root .form-sheet .account [role='dialog'] h2 {
+  margin: 0;
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+:root .form-sheet .account [role='dialog'] [data-slot='label'] {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--foreground);
+}
+@media (max-width: 40rem) {
+  :root .form-sheet .account section {
+    margin-top: 1.5rem;
+  }
+  :root .form-sheet .account form button[data-variant='link'],
+  :root .form-sheet .account .danger-rule {
+    min-height: 2.75rem;
+  }
+  :root
+    .form-sheet
+    .account
+    .blanks
+    .blank-row
+    input:not([type='checkbox']):not([type='radio']):not([type='hidden']) {
+    min-height: 2.75rem;
+  }
+}

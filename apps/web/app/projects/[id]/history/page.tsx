@@ -23,7 +23,6 @@ import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AppBar } from '../../../../components/app-bar';
 import { FileDiffs } from '../../../../components/file-diffs';
-import { Flag, GitBranch, GitMerge, Icon, Pencil, RotateCcw } from '../../../../components/icon';
 import { KitProvider } from '../../../../components/kit';
 import { ThemeSwitch } from '../../../../components/theme-switch';
 import { VersionMenu } from '../../../../components/version-menu';
@@ -227,8 +226,8 @@ async function History({
   const began = (r: Revision) =>
     beganAt(r.id).map((v) => (
       <small key={v.id} className="history-note history-began">
-        <Icon icon={GitBranch} /> The version{' '}
-        <Link prefetch={false} href={`/projects/${v.id}/history`}>
+        The version{' '}
+        <Link prefetch={false} href={`/projects/${v.id}/history`} className="sheet-link">
           {v.name}
         </Link>{' '}
         began here
@@ -256,29 +255,33 @@ async function History({
     const merge = row.type === 'merge' ? merged.get(r.id) : undefined;
     return (
       <li key={row.id} className={`history-row history-${row.type}`}>
-        <span className="history-dot" aria-hidden="true">
-          <Icon
-            icon={row.type === 'restore' ? RotateCcw : row.type === 'merge' ? GitMerge : Flag}
-          />
-        </span>
-        <div className="history-body">
-          <p className="history-title">
-            <span className="history-name">
-              {row.type === 'merge' && !r.name
-                ? merge
-                  ? `Merged ${merge.from ? nameOf(merge.from) : 'another version'} into ${nameOf(merge.into)}`
-                  : 'Merge'
-                : (r.name ??
-                  (r.kind === 'restore' ? `Restore of revision ${r.restoredFrom}` : 'Unnamed'))}
-            </span>{' '}
-            <span className="history-number">Revision {r.number}</span>
-          </p>
-          <p>{made(r)}</p>
+        <p className="history-title">
+          <span className="history-name sheet-entry">
+            {row.type === 'merge' && !r.name
+              ? merge
+                ? `Merged ${merge.from ? nameOf(merge.from) : 'another version'} into ${nameOf(merge.into)}`
+                : 'Merge'
+              : (r.name ??
+                (r.kind === 'restore' ? `Restore of revision ${r.restoredFrom}` : 'Unnamed'))}
+          </span>{' '}
+          <span className="history-number caps figures">Revision {r.number}</span>
+        </p>
+        <span className="leaders" aria-hidden="true" />
+        <p className="history-made figures">{made(r)}</p>
+        <div className="history-acts">
+          {comparable && <CompareToggle id={r.id} number={r.number} />}
+          {menu(r)}
+        </div>
+        <div className="history-body sheet-note">
           {row.type === 'restore' && r.number > 1 && (
             <p>
               The paper as it was is revision {r.number - 1}.{' '}
               {kept && (
-                <Link prefetch={false} href={`/projects/${id}/revisions/${r.id}/diff/${kept.id}`}>
+                <Link
+                  prefetch={false}
+                  href={`/projects/${id}/revisions/${r.id}/diff/${kept.id}`}
+                  className="sheet-link"
+                >
                   Compare with what it replaced
                 </Link>
               )}
@@ -291,6 +294,7 @@ async function History({
                 <Link
                   prefetch={false}
                   href={`/projects/${id}/revisions/${r.id}/diff/${merge.kept.id}`}
+                  className="sheet-link"
                 >
                   Compare with what it replaced
                 </Link>
@@ -302,10 +306,6 @@ async function History({
           {heldOf(r)}
           {began(r)}
         </div>
-        <div className="history-acts">
-          {comparable && <CompareToggle id={r.id} number={r.number} />}
-          {menu(r)}
-        </div>
       </li>
     );
   };
@@ -316,34 +316,39 @@ async function History({
     const removed = rs.reduce((n, r) => n + (r.stat?.removed ?? 0), 0);
     return (
       <li key={row.id} className="history-row history-run">
-        <span className="history-dot" aria-hidden="true" />
-        <div className="history-body">
-          <p className="history-title">{plural(row.count, 'automatic revision')}</p>
-          <p>
-            {row.count > 1 ? `${clock(row.from)} to ${clock(row.to)} UTC` : `${clock(row.to)} UTC`}
-            {row.authors.length ? `, by ${row.authors.join(' and ')}` : ''}
-          </p>
-          {(added > 0 || removed > 0) && (
+        <p className="history-title">
+          <span className="history-name sheet-entry">
+            {plural(row.count, 'automatic revision')}
+          </span>
+        </p>
+        <span className="leaders" aria-hidden="true" />
+        <p className="history-made figures">
+          {row.count > 1 ? `${clock(row.from)} to ${clock(row.to)} UTC` : `${clock(row.to)} UTC`}
+          {row.authors.length ? `, by ${row.authors.join(' and ')}` : ''}
+        </p>
+        {(added > 0 || removed > 0) && (
+          <div className="history-body sheet-note">
             <p>
               {plural(added, 'word')} added, {removed} removed
             </p>
-          )}
-        </div>
+          </div>
+        )}
         <RunShow count={row.count}>
           {rs.map((r) => (
             <li key={r.id} className="history-row history-auto">
-              <div className="history-body">
-                <p className="history-title">
-                  <span className="history-number">Revision {r.number}</span>
-                </p>
-                <p>{made(r)}</p>
-                {statLine(r.stat) && <p>{statLine(r.stat)}</p>}
-                {heldOf(r)}
-                {began(r)}
-              </div>
+              <p className="history-title">
+                <span className="history-number sheet-entry figures">Revision {r.number}</span>
+              </p>
+              <span className="leaders" aria-hidden="true" />
+              <p className="history-made figures">{made(r)}</p>
               <div className="history-acts">
                 {comparable && <CompareToggle id={r.id} number={r.number} />}
                 {menu(r)}
+              </div>
+              <div className="history-body sheet-note">
+                {statLine(r.stat) && <p>{statLine(r.stat)}</p>}
+                {heldOf(r)}
+                {began(r)}
               </div>
             </li>
           ))}
@@ -372,7 +377,7 @@ async function History({
       <Result key="v">
         Started the version “{query.started}”.{' '}
         {query.version && UUID.test(query.version) && (
-          <Link prefetch={false} href={`/projects/${query.version}`}>
+          <Link prefetch={false} href={`/projects/${query.version}`} className="sheet-link">
             Open the version
           </Link>
         )}
@@ -388,9 +393,9 @@ async function History({
     said.push(<Result key="b">Building the PDF for that revision. Reload in a moment.</Result>);
 
   const saveForm = writer && (
-    <form action={saveNamedAction.bind(null, id)} className="history-save">
-      <Label htmlFor="history-name">Name for the new revision</Label>
+    <form action={saveNamedAction.bind(null, id)} className="history-save blanks">
       <div>
+        <Label htmlFor="history-name">Name for the new revision</Label>
         <Input
           id="history-name"
           name="name"
@@ -398,20 +403,26 @@ async function History({
           maxLength={200}
           placeholder="Submitted to the workshop"
         />
-        <Once>Save a named revision</Once>
       </div>
+      <Once>Save a named revision</Once>
     </form>
   );
 
   // Compare with another version: pick the paper (a plain GET), then a revision of each (a form).
   const acrossSection = versionsShown && (
     <section id="across" aria-labelledby="history-across" className="history-across">
-      <h3 id="history-across">Compare with another version</h3>
+      <h3 id="history-across" className="sheet-subsection">
+        Compare with another version
+      </h3>
       {others.length === 0 ? (
-        <p>There is no other version of this paper to compare with.</p>
+        <p className="sheet-note">There is no other version of this paper to compare with.</p>
       ) : (
         <>
-          <form method="get" action={`/projects/${id}/history#across`} className="history-picker">
+          <form
+            method="get"
+            action={`/projects/${id}/history#across`}
+            className="history-picker history-fields blanks"
+          >
             <div>
               <Label htmlFor="across-paper">Another version, or main</Label>
               <NativeSelect
@@ -431,7 +442,10 @@ async function History({
           </form>
           {acrossRefused && <Result alert>{acrossRefused}</Result>}
           {across && there && revisions.length > 0 && there.revisions.length > 0 && (
-            <form action={compareAcrossAction.bind(null, id)} className="history-picker">
+            <form
+              action={compareAcrossAction.bind(null, id)}
+              className="history-picker history-fields blanks"
+            >
               <input type="hidden" name="across" value={across.id} />
               <div className="history-lists">
                 <div>
@@ -478,11 +492,13 @@ async function History({
           )}
           {acrossDiff && across && mine && theirs && (
             <div className="history-diff">
-              <h4>
+              <h4 className="history-caption">
                 Revision {acrossDiff.from.number} of {nameOf(hereName)} to revision{' '}
                 {acrossDiff.to.number} of {nameOf(across.name)}
               </h4>
-              {acrossDiff.files.length === 0 && <p>Nothing differs between these two revisions.</p>}
+              {acrossDiff.files.length === 0 && (
+                <p className="sheet-note">Nothing differs between these two revisions.</p>
+              )}
               <FileDiffs
                 id={id}
                 diff={{
@@ -502,45 +518,162 @@ async function History({
     </section>
   );
 
+  // One sheet: the ledger of revisions, which is what the page is for; then comparing two of
+  // them; then the versions, which are rarely wanted here (the bar has the switcher).
   return (
     <main data-ui="next" className="page history">
       <KitProvider>
         <OverlayRoot>
-          <AppBar
-            home="/projects"
-            crumbs={[
-              { id: 'paper', label: project.name, href: `/projects/${id}` },
-              { id: 'history', label: 'History', heading: true },
-            ]}
-          >
-            {versionsShown && (
-              <VersionMenu
-                choices={switcherOf(mainId, versions, id)}
-                page="/history"
-                paper={mainId}
-                merge={powers.merge}
-              />
-            )}
-            <Link
-              prefetch={false}
-              href={`/projects/${id}`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          <div className="desk">
+            <AppBar
+              home="/projects"
+              className="desk-bar"
+              crumbs={[{ id: 'paper', label: project.name, href: `/projects/${id}` }]}
             >
-              Paper overview
-            </Link>
-            <ThemeSwitch />
-          </AppBar>
-          <CompareProvider>
-            <div className="history-grid">
-              <div className="history-side">
+              {versionsShown && (
+                <VersionMenu
+                  choices={switcherOf(mainId, versions, id)}
+                  page="/history"
+                  paper={mainId}
+                  merge={powers.merge}
+                />
+              )}
+              <Link
+                prefetch={false}
+                href={`/projects/${id}`}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                Paper overview
+              </Link>
+              <ThemeSwitch />
+            </AppBar>
+            <CompareProvider>
+              <div className="sheet sheet-wide history-page">
+                <header className="history-head">
+                  <h1 className="sheet-title">History</h1>
+                  <p className="sheet-of">{project.name}</p>
+                </header>
+                {said.length > 0 && <div className="history-said">{said}</div>}
+                <section aria-labelledby="history-timeline" className="history-line">
+                  {saveForm}
+                  <div className="history-ledger">
+                    <div className="history-cols">
+                      <h2 id="history-timeline" className="caps">
+                        Revisions
+                      </h2>
+                      {revisions.length > 0 && <span className="caps">Made</span>}
+                    </div>
+                    {revisions.length === 0 ? (
+                      <p className="history-empty sheet-text">
+                        No revisions yet. One is made each time the PDF is built. Save one under a
+                        name to find it again.
+                      </p>
+                    ) : (
+                      <>
+                        {writer && (
+                          <p className="history-row history-now">
+                            <span className="history-name sheet-entry">
+                              The paper as it is now.
+                            </span>
+                            <span className="leaders" aria-hidden="true" />
+                            <span className="history-made figures">
+                              The newest revision is revision {revisions[0].number}.
+                            </span>
+                          </p>
+                        )}
+                        <ol className="history-days">
+                          {days.map((d) => (
+                            <li key={d.day} className="history-day">
+                              <h3 className="caps figures">{dayName(d.day, today)}</h3>
+                              <ol>
+                                {d.rows.map((row) => (row.type === 'run' ? run(row) : named(row)))}
+                              </ol>
+                            </li>
+                          ))}
+                        </ol>
+                      </>
+                    )}
+                  </div>
+                  {(olderAutos > 0 || olderThan) && (
+                    <p className="history-more sheet-note">
+                      {olderThan
+                        ? `These are revisions from before revision ${olderThan}. `
+                        : `Every revision that was named or restored is listed, and the newest ${REVISIONS_SHOWN} made automatically. `}
+                      {olderAutos > 0 && (
+                        <Link
+                          prefetch={false}
+                          href={`/projects/${id}/history?before=${oldestAuto}`}
+                          className="sheet-link"
+                        >
+                          {olderAutos === 1
+                            ? 'One older automatic revision'
+                            : `${olderAutos} older automatic revisions`}
+                        </Link>
+                      )}{' '}
+                      {olderThan && (
+                        <Link
+                          prefetch={false}
+                          href={`/projects/${id}/history`}
+                          className="sheet-link"
+                        >
+                          Back to the newest
+                        </Link>
+                      )}
+                    </p>
+                  )}
+                </section>
+                <section
+                  id="comparison"
+                  aria-labelledby="history-compare"
+                  className="history-sheet"
+                >
+                  <h2 id="history-compare" className="sheet-section">
+                    Comparison
+                  </h2>
+                  {comparable ? (
+                    <ComparePicker
+                      action={compareHistoryAction.bind(null, id)}
+                      options={revisions.map((r) => ({ id: r.id, label: called(r) }))}
+                      now={writer ? NOW : null}
+                      from={comparing && byId.has(from) ? from : since(revisions, writer)}
+                      to={comparing && byId.has(to) ? to : writer ? NOW : revisions[0].id}
+                    />
+                  ) : (
+                    <p className="sheet-note">
+                      {revisions.length === 0
+                        ? 'Nothing to compare yet.'
+                        : 'There is one revision, so there is nothing to compare it with yet.'}
+                    </p>
+                  )}
+                  {diff && from && (
+                    <div className="history-diff">
+                      <h3 className="history-caption">
+                        Revision {diff.from} to revision {diff.to}
+                      </h3>
+                      {diff.files.length === 0 && (
+                        <p className="sheet-note">Nothing differs between these two revisions.</p>
+                      )}
+                      <FileDiffs id={id} diff={diff} other={from} rev={to!} Heading="h4" />
+                      {writer && (
+                        <RestoreButton
+                          number={diff.from}
+                          action={restoreHistoryAction.bind(null, id, from)}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {acrossSection}
+                </section>
                 {versionsShown && (
                   <section
                     id="versions"
                     aria-labelledby="history-versions"
                     className="history-versions"
                   >
-                    <h2 id="history-versions">Versions</h2>
-                    <p>
+                    <h2 id="history-versions" className="sheet-subsection">
+                      Versions
+                    </h2>
+                    <p className="sheet-note">
                       A version is a copy of the paper that is edited apart. The paper itself is
                       called main.
                     </p>
@@ -572,7 +705,7 @@ async function History({
                             {v.id === id && (
                               <span className="history-vnote"> You are looking at this one.</span>
                             )}
-                            <small className="history-vnote">
+                            <small className="history-vnote figures">
                               {v.base
                                 ? `Began at revision ${v.base.number}`
                                 : 'Began at an early revision'}
@@ -598,107 +731,18 @@ async function History({
                         </li>
                       ))}
                     </ul>
-                    {versions.length === 0 && <p>This paper has no versions yet.</p>}
-                    <p className="history-vnote">
-                      {plural(versions.length, 'version')} of at most {MAX_VERSIONS}.
+                    <p className="history-vnote figures">
+                      {versions.length === 0 && 'This paper has no versions yet. '}
+                      {plural(versions.length, 'version')} of at most {MAX_VERSIONS}.{' '}
+                      {powers.start && !here && (
+                        <StartVersionButton action={startVersionAction.bind(null, id, NOW)} />
+                      )}
                     </p>
-                    {powers.start && !here && (
-                      <StartVersionButton action={startVersionAction.bind(null, id, NOW)} />
-                    )}
                   </section>
                 )}
-                <section aria-labelledby="history-timeline" className="history-line">
-                  <h2 id="history-timeline">Revisions</h2>
-                  {said.length > 0 && <div className="history-said">{said}</div>}
-                  {revisions.length === 0 ? (
-                    <div className="history-empty">
-                      <p>
-                        No revisions yet. One is made each time the PDF is built. Save one under a
-                        name to find it again.
-                      </p>
-                      {saveForm}
-                    </div>
-                  ) : (
-                    <>
-                      {saveForm}
-                      {writer && (
-                        <p className="history-now">
-                          <Icon icon={Pencil} /> The paper as it is now. The newest revision is
-                          revision {revisions[0].number}.
-                        </p>
-                      )}
-                      <ol className="history-days">
-                        {days.map((d) => (
-                          <li key={d.day} className="history-day">
-                            <h3>{dayName(d.day, today)}</h3>
-                            <ol>
-                              {d.rows.map((row) => (row.type === 'run' ? run(row) : named(row)))}
-                            </ol>
-                          </li>
-                        ))}
-                      </ol>
-                      {(olderAutos > 0 || olderThan) && (
-                        <p className="history-more">
-                          {olderThan
-                            ? `These are revisions from before revision ${olderThan}. `
-                            : `Every revision that was named or restored is listed, and the newest ${REVISIONS_SHOWN} made automatically. `}
-                          {olderAutos > 0 && (
-                            <Link
-                              prefetch={false}
-                              href={`/projects/${id}/history?before=${oldestAuto}`}
-                            >
-                              {olderAutos === 1
-                                ? 'One older automatic revision'
-                                : `${olderAutos} older automatic revisions`}
-                            </Link>
-                          )}{' '}
-                          {olderThan && (
-                            <Link prefetch={false} href={`/projects/${id}/history`}>
-                              Back to the newest
-                            </Link>
-                          )}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </section>
               </div>
-              <section id="comparison" aria-labelledby="history-compare" className="history-sheet">
-                <h2 id="history-compare">Comparison</h2>
-                {comparable ? (
-                  <ComparePicker
-                    action={compareHistoryAction.bind(null, id)}
-                    options={revisions.map((r) => ({ id: r.id, label: called(r) }))}
-                    now={writer ? NOW : null}
-                    from={comparing && byId.has(from) ? from : since(revisions, writer)}
-                    to={comparing && byId.has(to) ? to : writer ? NOW : revisions[0].id}
-                  />
-                ) : (
-                  <p>
-                    {revisions.length === 0
-                      ? 'Nothing to compare yet.'
-                      : 'There is one revision, so there is nothing to compare it with yet.'}
-                  </p>
-                )}
-                {diff && from && (
-                  <div className="history-diff">
-                    <h3>
-                      Revision {diff.from} to revision {diff.to}
-                    </h3>
-                    {diff.files.length === 0 && <p>Nothing differs between these two revisions.</p>}
-                    <FileDiffs id={id} diff={diff} other={from} rev={to!} Heading="h4" />
-                    {writer && (
-                      <RestoreButton
-                        number={diff.from}
-                        action={restoreHistoryAction.bind(null, id, from)}
-                      />
-                    )}
-                  </div>
-                )}
-                {acrossSection}
-              </section>
-            </div>
-          </CompareProvider>
+            </CompareProvider>
+          </div>
         </OverlayRoot>
       </KitProvider>
     </main>

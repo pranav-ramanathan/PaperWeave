@@ -4,7 +4,7 @@ import Link from '../../../../Go';
 import Once from '../../../../Once';
 import { notFound } from 'next/navigation';
 import { blobs, db, requireUser } from '../../../../../lib/server';
-import { FormPage, Say } from '../../../../../components/form-page';
+import { Foot, FormPage, Say } from '../../../../../components/form-page';
 import { renameLabelAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -34,8 +34,9 @@ export default async function RenameLabel({
   );
   if (typeof proposal === 'string')
     return (
-      <FormPage title="Rename a label" back={back}>
+      <FormPage title="Rename a label">
         <Say role="alert">{proposal}</Say>
+        <Foot>{back}</Foot>
       </FormPage>
     );
   const files = [...new Set(proposal.changes.map((c) => c.path))];
@@ -48,7 +49,6 @@ export default async function RenameLabel({
           Rename <code>{proposal.from}</code> to <code>{proposal.to}</code>
         </>
       }
-      back={back}
     >
       {error && <Result alert>{error}</Result>}
       <p>
@@ -62,7 +62,7 @@ export default async function RenameLabel({
             <code>{path}</code>
           </h2>
           {/* The - and + at the start of each line carry the meaning; the shading only helps. */}
-          <pre className="diff">
+          <pre className="diff lines">
             {proposal.changes
               .filter((c) => c.path === path)
               .map((c) => (
@@ -84,9 +84,12 @@ export default async function RenameLabel({
         <input type="hidden" name="from" value={proposal.from} />
         <input type="hidden" name="to" value={proposal.to} />
         <input type="hidden" name="digest" value={proposal.digest} />
-        <Once type="submit">
-          Rename in all {files.length === 1 ? 'of it' : `${files.length} files`}
-        </Once>
+        <Foot>
+          <Once type="submit">
+            Rename in all {files.length === 1 ? 'of it' : `${files.length} files`}
+          </Once>
+          {back}
+        </Foot>
       </form>
     </FormPage>
   );

@@ -52,8 +52,9 @@ export function CompareToggle({ id, number }: { id: string; number: number }) {
   return (
     <Button
       type="button"
-      variant={on ? 'secondary' : 'ghost'}
+      variant="link"
       size="sm"
+      className="history-compare"
       aria-pressed={on}
       aria-label={`Compare revision ${number}`}
       onClick={() => ctx.toggle({ id, number })}
@@ -103,42 +104,43 @@ export function ComparePicker({
       <p role="status" className="history-says">
         {says}
       </p>
-      <div className="history-lists">
-        <div>
-          <Label htmlFor="history-from">Changes from</Label>
-          <NativeSelect
-            id="history-from"
-            name="from"
-            value={chosen.from ?? ''}
-            onChange={(e) => setChosen((c) => ({ ...c, from: e.target.value }))}
-            wrapperClassName="w-full"
-          >
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-        <div>
-          <Label htmlFor="history-to">Changes up to</Label>
-          <NativeSelect
-            id="history-to"
-            name="to"
-            value={chosen.to ?? ''}
-            onChange={(e) => setChosen((c) => ({ ...c, to: e.target.value }))}
-            wrapperClassName="w-full"
-          >
-            {now && <option value={now}>The paper as it is now</option>}
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+      {/* A sentence with two blanks. Each list keeps its whole name for those who hear it. */}
+      <div className="history-sentence">
+        <label htmlFor="history-from">Changes from</label>
+        <NativeSelect
+          id="history-from"
+          name="from"
+          value={chosen.from ?? ''}
+          onChange={(e) => setChosen((c) => ({ ...c, from: e.target.value }))}
+          className="blank"
+          wrapperClassName="history-blank"
+        >
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </NativeSelect>
+        <label htmlFor="history-to">
+          <span className="sr-only">Changes </span>up to
+        </label>
+        <NativeSelect
+          id="history-to"
+          name="to"
+          value={chosen.to ?? ''}
+          onChange={(e) => setChosen((c) => ({ ...c, to: e.target.value }))}
+          className="blank"
+          wrapperClassName="history-blank"
+        >
+          {now && <option value={now}>The paper as it is now</option>}
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </NativeSelect>
+        <Once variant="outline">Show the changes</Once>
       </div>
-      <Once variant="outline">Show the changes</Once>
     </form>
   );
 }
@@ -150,7 +152,7 @@ export function RunShow({ count, children }: { count: number; children: ReactNod
     <>
       <Button
         type="button"
-        variant="ghost"
+        variant="link"
         size="sm"
         aria-expanded={open}
         aria-label={`${open ? 'Hide' : 'Show'} the ${count} automatic revision${count === 1 ? '' : 's'}`}
@@ -270,7 +272,7 @@ export function RowMenu({
               trigger.current?.focus();
             }}
           >
-            <form action={actions.name} className="grid gap-4">
+            <form action={actions.name} className="blanks grid gap-4">
               <DialogHeader>
                 <DialogTitle>Give revision {number} a name</DialogTitle>
                 <DialogDescription>
@@ -326,7 +328,7 @@ function RestoreDialog({
           }
         }}
       >
-        <form action={action} className="grid gap-4">
+        <form action={action} className="blanks grid gap-4">
           <DialogHeader>
             <DialogTitle>Restore revision {number}?</DialogTitle>
             <DialogDescription>
@@ -358,7 +360,13 @@ export function RestoreButton({
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button ref={button} type="button" variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        ref={button}
+        type="button"
+        variant="link"
+        className="history-restore-again"
+        onClick={() => setOpen(true)}
+      >
         Restore revision {number}
       </Button>
       <RestoreDialog
@@ -397,7 +405,7 @@ function StartVersionDialog({
           }
         }}
       >
-        <form action={action} className="grid gap-4">
+        <form action={action} className="blanks grid gap-4">
           <DialogHeader>
             <DialogTitle>Start a version from {what}</DialogTitle>
             <DialogDescription>
@@ -438,7 +446,7 @@ export function StartVersionButton({
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Button ref={button} type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button ref={button} type="button" variant="link" size="sm" onClick={() => setOpen(true)}>
         Start a version
       </Button>
       <StartVersionDialog
@@ -508,7 +516,7 @@ export function VersionMenuRow({
       {rename && (
         <Dialog open={dialog === 'rename'} onOpenChange={(o) => setDialog(o ? 'rename' : null)}>
           <DialogContent onCloseAutoFocus={refocus}>
-            <form action={rename} className="grid gap-4">
+            <form action={rename} className="blanks grid gap-4">
               <DialogHeader>
                 <DialogTitle>Rename the version {name}</DialogTitle>
                 <DialogDescription>
@@ -538,6 +546,7 @@ export function VersionMenuRow({
       {remove && (
         <Dialog open={dialog === 'delete'} onOpenChange={(o) => setDialog(o ? 'delete' : null)}>
           <DialogContent onCloseAutoFocus={refocus}>
+            {/* Not `blanks`: its label says the name to type, which small capitals would change. */}
             <form action={remove} className="grid gap-4">
               <DialogHeader>
                 <DialogTitle>Delete the version {name}?</DialogTitle>
@@ -549,7 +558,13 @@ export function VersionMenuRow({
               </DialogHeader>
               <div className="grid gap-1.5">
                 <Label htmlFor={`typed-${name}`}>Type the name of the version, {name}</Label>
-                <Input id={`typed-${name}`} name="typed" required autoComplete="off" />
+                <Input
+                  id={`typed-${name}`}
+                  name="typed"
+                  required
+                  autoComplete="off"
+                  className="blank"
+                />
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setDialog(null)}>

@@ -1,77 +1,76 @@
 /*
- * Prism-style manuscript-aware Assistant tab (`components/assistant-panel.tsx`): context chips,
- * quick actions, conversation stream, and proposed-edit cards. Populated by T1.8.
+ * The Assistant tab (`components/assistant-panel.tsx`): an instrument beside the page, not a chat
+ * product. No bubbles, no fills: the person's turns and the model's are told apart by a name in
+ * small capitals above each and a hairline between them. What the model proposes is shown as a
+ * proof is corrected (struck and underlined), with quiet text buttons. The composer is a ruled box
+ * at the foot, and its Send is the panel's one filled button. The model's colour (--model) marks
+ * the model's name and its proposals, and nothing else.
  */
 
 .assistant-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.75rem;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 0.75rem;
+  padding: 0.75rem 0.875rem 0.875rem;
   background: var(--background);
   color: var(--foreground);
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
 .assistant-panel button {
   max-width: 100%;
   white-space: normal;
-  text-align: center;
+  text-align: start;
 }
 
 .assistant-head {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.125rem;
   min-width: 0;
 }
 
+/* The drawer's own bar names the panel; here is what it promises, and Clear at its right. */
 .assistant-title-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
-.assistant-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-family: var(--font-heading);
-  font-size: 1rem;
-  font-weight: 600;
+.assistant-title-row > .assistant-subtitle {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
-.assistant-subtitle {
+.assistant-title-row > .review-act {
+  flex-shrink: 0;
+}
+
+.assistant-subtitle,
+.assistant-provider {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
   color: var(--muted-foreground);
 }
 
-/* Privacy-first opt-in gate when `canReview` is off */
+/* Off for this paper: said as text, with a rule at its left. Not a tinted box. */
 .assistant-privacy-gate {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.375rem;
   justify-items: start;
-  padding: 0.75rem;
-  border: 1px solid var(--model-line);
-  border-left-width: 4px;
-  border-radius: 8px;
-  background: var(--model-wash);
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line-strong);
   color: var(--foreground);
-  box-shadow: var(--shadow-rest);
 }
 
 .assistant-privacy-head {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--model);
   font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .assistant-privacy-gate p {
@@ -84,55 +83,64 @@
   color: var(--muted-foreground);
 }
 
-/* Attached context chips + outline/bib toggle */
+/* What goes with a question: the file, the selected words, a build error. A line each, under a
+   label in small capitals; no box and no pills. */
 .assistant-context {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  gap: 0.375rem;
   min-width: 0;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--border);
 }
 
 .assistant-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
+  display: grid;
+  gap: 0.25rem;
   min-width: 0;
+}
+
+.assistant-chips::before {
+  content: 'about';
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  letter-spacing: 0.045em;
+  color: var(--muted-foreground);
 }
 
 .assistant-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
   max-width: 100%;
   min-width: 0;
-  padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--muted);
   color: var(--foreground);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.assistant-chip > .assistant-chip-text {
+  font-family: var(--font-mono);
+  font-size: 0.78125rem;
+}
+
+/* The selected words are the paper's own: in the paper's type. */
+.assistant-chip-selection > .assistant-chip-text {
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
   line-height: 1.3;
 }
 
-.assistant-chip svg {
-  width: 0.8125rem;
-  height: 0.8125rem;
-  flex-shrink: 0;
-}
-
-.assistant-chip-selection {
-  border-color: var(--proposal-line);
-  background: var(--proposal-wash);
-  color: var(--foreground);
-}
-
+/* A build error is a mark: the finding colour, and a rule at its left. */
 .assistant-chip-error {
-  border-color: var(--finding-line);
-  background: var(--finding-wash);
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--finding-line);
   color: var(--finding);
+}
+
+.assistant-chip-error > .assistant-chip-text {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
 }
 
 .assistant-chip-text {
@@ -145,41 +153,54 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.25rem;
-  min-height: 1.25rem;
+  align-self: center;
+  flex-shrink: 0;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
-  color: inherit;
+  color: var(--muted-foreground);
   cursor: pointer;
+  transition:
+    color var(--pw-fast) var(--ease-pw),
+    background-color var(--pw-fast) var(--ease-pw);
 }
 
-.assistant-chip-remove:hover {
-  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+.assistant-chip-remove svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .assistant-chip-remove:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
 }
 
 .assistant-context-toggle {
   display: flex;
   align-items: center;
   gap: 0.4375rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.35;
   color: var(--muted-foreground);
   cursor: pointer;
 }
 
 .assistant-context-toggle input[type='checkbox'] {
-  accent-color: var(--primary);
+  accent-color: var(--pw-ink);
   margin: 0;
   flex-shrink: 0;
 }
 
-/* Quick action chips */
+/* The ready-made questions: a line of words, each a link on the sheet. */
 .assistant-quick-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: 0 0.875rem;
   min-width: 0;
 }
 
@@ -187,28 +208,36 @@
   display: inline-flex;
   align-items: center;
   min-height: 1.75rem;
-  padding: 0.2rem 0.5625rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--card);
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
   color: var(--foreground);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.25;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in oklch, currentColor 40%, transparent);
   cursor: pointer;
-  transition:
-    background-color var(--pw-fast) var(--ease-pw),
-    border-color var(--pw-fast) var(--ease-pw);
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
 }
 
-.assistant-action-chip:hover:not(:disabled) {
-  border-color: var(--model-line);
-  background: var(--model-wash);
-  color: var(--model);
+@media (hover: hover) and (pointer: fine) {
+  .assistant-action-chip:hover:not(:disabled) {
+    text-decoration-color: currentColor;
+  }
+}
+
+.assistant-action-chip:active:not(:disabled) {
+  scale: 0.98;
 }
 
 .assistant-action-chip:disabled {
-  opacity: 0.5;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 
@@ -217,29 +246,26 @@
     min-height: 2.5rem;
   }
   .assistant-chip-remove {
-    min-width: 1.75rem;
-    min-height: 1.75rem;
+    min-width: 2rem;
+    min-height: 2rem;
   }
 }
 
-/* Conversation stream */
+/* The conversation: turns one under another, a hairline between them. */
 .assistant-stream {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
   min-height: 8rem;
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-inline-end: 0.125rem;
+  border-top: 1px solid var(--border);
 }
 
 .assistant-empty {
-  padding: 0.75rem;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  padding-top: 0.75rem;
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -251,24 +277,15 @@
 
 .assistant-msg {
   display: grid;
-  gap: 0.375rem;
+  gap: 0.25rem;
   min-width: 0;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
+  padding-block: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
-.assistant-msg-user {
-  border-color: var(--proposal-line);
-  background: var(--proposal-wash);
-}
-
-.assistant-msg-bot {
-  border-left: 3px solid var(--model-line);
+.assistant-msg + .assistant-msg {
+  border-top: 1px solid var(--border);
 }
 
 .assistant-msg-meta {
@@ -276,22 +293,26 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
+  gap: 0.125rem 0.5rem;
   color: var(--muted-foreground);
 }
 
-.assistant-msg-user .assistant-msg-meta {
-  color: var(--proposal);
+/* Who speaks: small capitals. The model's name is in the model's colour. */
+.assistant-msg-who {
+  font-family: var(--font-caps);
+  font-size: 1rem;
+  line-height: 1.2;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--foreground);
 }
 
-.assistant-msg-bot .assistant-msg-meta {
+.assistant-msg-bot .assistant-msg-who {
   color: var(--model);
 }
 
 .assistant-msg-ctx {
-  font-weight: 400;
+  font-size: 0.75rem;
   color: var(--muted-foreground);
 }
 
@@ -302,18 +323,15 @@
 
 .assistant-msg-error {
   margin: 0;
-  padding: 0.4375rem 0.625rem;
-  border: 1px solid var(--finding-line);
-  border-left-width: 3px;
-  border-radius: 6px;
-  background: var(--finding-wash);
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--finding-line);
   color: var(--finding);
   font-size: 0.8125rem;
 }
 
 .assistant-thinking {
   margin: 0;
-  padding: 0.375rem 0.625rem;
+  padding-block: 0.5rem;
   font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
@@ -332,29 +350,32 @@
 .assistant-markdown code,
 .assistant-math-fallback {
   padding: 0.05rem 0.25rem;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--muted);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
 
 .assistant-markdown a {
-  color: var(--primary);
+  color: inherit;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
 }
 
 .assistant-md-heading {
   margin: 0.25rem 0 0;
-  font-family: var(--font-heading);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .assistant-md-quote {
   margin: 0;
   padding-inline-start: 0.625rem;
-  border-inline-start: 3px solid var(--border);
+  border-inline-start: 2px solid var(--border);
   color: var(--muted-foreground);
 }
 
@@ -379,8 +400,8 @@ ol.assistant-md-list {
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--muted);
+  border-radius: 0;
+  background: transparent;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1.45;
@@ -401,11 +422,12 @@ ol.assistant-md-list {
   max-width: 100%;
 }
 
-/* Proposed Edit Cards */
+/* What the model proposes: a mark of the model's, so its rule is in the model's colour. Set as a
+   proof is corrected: the old words struck, the new underlined. */
 .assistant-edits {
   display: grid;
-  gap: 0.5rem;
-  margin: 0.25rem 0 0;
+  gap: 1rem;
+  margin: 0.5rem 0 0;
   padding: 0;
   list-style: none;
   min-width: 0;
@@ -413,88 +435,69 @@ ol.assistant-md-list {
 
 .assistant-edit-card {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.4375rem;
   min-width: 0;
-  padding: 0.625rem;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--proposal-line);
-  border-radius: 8px;
-  background: var(--background);
+  padding: 0.125rem 0 0.125rem 0.75rem;
+  border-left: 2px solid var(--model-line);
 }
 
 .assistant-edit-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 0.375rem;
+  gap: 0.25rem 0.5rem;
 }
 
 .assistant-edit-file {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--proposal);
+  color: var(--muted-foreground);
 }
 
+/* More than the wording changes: said in small capitals, in the comment colour. */
 .assistant-material-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.4375rem;
-  border: 1px solid var(--comment-line);
-  border-radius: 999px;
-  background: var(--comment-wash);
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
   color: var(--comment);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.assistant-material-badge svg {
-  width: 0.75rem;
-  height: 0.75rem;
 }
 
 .assistant-diff {
   display: grid;
-  gap: 0.375rem;
+  gap: 0.25rem;
   min-width: 0;
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--card);
 }
 
 .assistant-diff .change {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.4;
   white-space: pre-wrap;
 }
 
 .assistant-diff .change > span:first-child {
   font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
   color: var(--muted-foreground);
 }
 
 .assistant-diff del {
-  padding-inline: 0.125rem;
-  border-radius: 2px;
-  background: var(--removed);
-  color: var(--foreground);
+  color: var(--muted-foreground);
   text-decoration: line-through;
+  text-decoration-color: var(--model);
+  text-decoration-thickness: 1.5px;
 }
 
 .assistant-diff ins {
-  padding-inline: 0.125rem;
-  border-radius: 2px;
-  background: var(--added);
   color: var(--foreground);
-  font-weight: 600;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--model);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.18em;
 }
 
 .assistant-edit-reason {
@@ -506,13 +509,14 @@ ol.assistant-md-list {
 .assistant-edit-flags {
   display: grid;
   gap: 0.25rem;
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--comment-line);
-  border-left-width: 4px;
-  border-radius: 6px;
-  background: var(--comment-wash);
+  padding-left: 0.625rem;
+  border-left: 2px solid var(--comment-line);
   color: var(--foreground);
   font-size: 0.8125rem;
+}
+
+.assistant-edit-flags strong {
+  font-weight: 600;
 }
 
 .assistant-edit-flags ul {
@@ -521,23 +525,41 @@ ol.assistant-md-list {
   list-style: disc;
 }
 
+/* The card's buttons are review.css's text buttons (.review-act): quiet until the card is
+   pointed at or holds the keyboard. */
 .assistant-edit-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
 }
 
-/* Composer */
+.assistant-edit-card:focus-within .review-act {
+  color: var(--foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .assistant-edit-card:hover .review-act,
+  .assistant-title-row .review-act:hover {
+    color: var(--foreground);
+  }
+}
+
+/* The composer: a ruled box at the foot. Its Send is the panel's one filled button. */
 .assistant-composer {
   display: grid;
-  gap: 0.375rem;
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
+  gap: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
   min-width: 0;
+  transition:
+    border-color var(--pw-fast) var(--ease-pw),
+    box-shadow var(--pw-fast) var(--ease-pw);
+}
+
+.assistant-composer:focus-within {
+  border-color: var(--pw-ink);
+  box-shadow: 0 0 0 1px var(--pw-ink);
 }
 
 .assistant-composer-label {
@@ -553,10 +575,10 @@ ol.assistant-md-list {
   display: block;
   width: 100%;
   min-width: 0;
-  padding: 0.375rem 0.5rem;
-  border: 1px solid var(--input);
-  border-radius: 6px;
-  background: var(--background);
+  padding: 0.5rem 0.625rem 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--foreground);
   font: inherit;
   font-size: 0.875rem;
@@ -564,9 +586,23 @@ ol.assistant-md-list {
   resize: vertical;
 }
 
+/* The box shows where the keyboard is. */
+.assistant-composer textarea:focus-visible {
+  outline: none;
+}
+
 .assistant-composer textarea:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Until there is something to send, Send is an outline: the filled ink button is for when it
+   can be pressed. */
+.assistant-composer-foot button[type='submit']:disabled {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--muted-foreground);
+  opacity: 1;
 }
 
 .assistant-composer-foot {
@@ -575,6 +611,7 @@ ol.assistant-md-list {
   align-items: center;
   justify-content: space-between;
   gap: 0.375rem;
+  padding: 0.25rem 0.375rem 0.375rem 0.625rem;
 }
 
 .assistant-composer-hint {

@@ -12,14 +12,11 @@ import {
   FileCode2,
   FilePlus2,
   FileText,
-  FolderOpen,
   MessageSquare,
   Pencil,
-  Plus,
   Search,
   Settings2,
   Sigma,
-  SlidersHorizontal,
   Trash2,
   Upload,
   Users,
@@ -28,7 +25,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '../../components/ui/badge';
-import { Button, buttonVariants } from '../../components/ui/button';
+import { Button } from '../../components/ui/button';
 import {
   Dialog,
   DialogClose,
@@ -51,12 +48,11 @@ import { Label } from '../../components/ui/label';
 import { NativeSelect } from '../../components/ui/native-select';
 import { Notice } from '../../components/notice';
 import { reviewWaiting } from '../../lib/review';
-import { cn } from '../../lib/utils';
-import DirectUpload from '../DirectUpload';
 import Link from '../Go';
 import Once from '../Once';
 import Result from '../Result';
 import { createAction, deletePaperAction } from './actions';
+import ImportDialog from './ImportDialog';
 
 export type TemplateSummary = { id: string; name: string; about: string };
 
@@ -64,58 +60,18 @@ type FilterView = 'all' | 'owned' | 'shared' | 'review';
 type SortField = 'updated' | 'title';
 type SortDir = 'asc' | 'desc';
 
-const STARTER_CARDS = [
-  {
-    id: 'article',
-    title: 'Blank Article',
-    tag: 'Ready to compile',
-    description: 'A clean single-file LaTeX article with sections, equations, and bibliography.',
-    icon: FileText,
-    kind: 'template' as const,
-  },
-  {
-    id: 'ieee',
-    title: 'IEEE Conference',
-    tag: 'Two-column',
-    description: 'Two-column IEEEtran conference manuscript with modular section files.',
-    icon: BookOpen,
-    kind: 'template' as const,
-  },
-  {
-    id: 'ams',
-    title: 'AMS Math',
-    tag: 'Theorems & proofs',
-    description: 'AMS math article class pre-configured with theorem, lemma, and proof blocks.',
-    icon: Sigma,
-    kind: 'template' as const,
-  },
-  {
-    id: 'import',
-    title: 'Import Overleaf / Prism ZIP',
-    tag: '.zip · .tar.gz',
-    description: 'Upload a ZIP or tar archive from Overleaf, arXiv, Git, or your computer.',
-    icon: Upload,
-    kind: 'import' as const,
-  },
-] as const;
+const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const shortDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
 
 function formatRelativeTime(iso: string, now: number | null): string {
-  if (now === null) return iso.slice(0, 10);
   const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return iso.slice(0, 10);
-  const diffSec = Math.max(0, Math.floor((now - ts) / 1000));
-  if (diffSec < 45) return 'Just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return diffMin === 1 ? '1 minute ago' : `${diffMin} minutes ago`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return diffHours === 1 ? '1 hour ago' : `${diffHours} hours ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return diffDays === 1 ? '1 day ago' : `${diffDays} days ago`;
-  return new Date(ts).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  if (now === null || Number.isNaN(ts)) return iso.slice(0, 10);
+  const minutes = Math.floor((now - ts) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return relativeTime.format(-minutes, 'minute');
+  if (minutes < 1440) return relativeTime.format(-Math.floor(minutes / 60), 'hour');
+  if (minutes < 30 * 1440) return relativeTime.format(-Math.floor(minutes / 1440), 'day');
+  return shortDate.format(ts);
 }
 
 function ownerLabel(project: ListedProject, currentEmail: string): { short: string; full: string } {
@@ -157,7 +113,6 @@ export default function PapersClient({
   const [query, setQuery] = useState('');
   const [sortField, setSortField] = useState<SortField>('updated');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
-  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Hydrated post-SSR to avoid server/client clock hydration mismatch on relative timestamps.
   const [now, setNow] = useState<number | null>(null);
@@ -171,7 +126,8 @@ export default function PapersClient({
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('article');
   const [newName, setNewName] = useState('');
-  const [importOpen, setImportOpen] = useState(false);
+  const [importDialog, setImportDialog] = useState<{ dropped?: File } | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const [renameTarget, setRenameTarget] = useState<ListedProject | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -203,14 +159,12 @@ export default function PapersClient({
     return { all: projects.length, owned, shared, review };
   }, [projects]);
 
-  const filterItems: { id: FilterView; label: string; count: number; icon: typeof FolderOpen }[] = [
-    { id: 'all', label: 'All Papers', count: counts.all, icon: FolderOpen },
-    { id: 'owned', label: 'Your Papers', count: counts.owned, icon: FileText },
-    { id: 'shared', label: 'Shared with You', count: counts.shared, icon: Users },
-    { id: 'review', label: 'Needs Review', count: counts.review, icon: MessageSquare },
+  const filterItems: { id: FilterView; label: string; count: number }[] = [
+    { id: 'all', label: 'All Papers', count: counts.all },
+    { id: 'owned', label: 'Your Papers', count: counts.owned },
+    { id: 'shared', label: 'Shared with You', count: counts.shared },
+    { id: 'review', label: 'Needs Review', count: counts.review },
   ];
-
-  const activeFilter = filterItems.find((f) => f.id === filter) ?? filterItems[0];
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -247,7 +201,7 @@ export default function PapersClient({
 
   const openImportModal = (fromMenu = false) => {
     if (fromMenu) openingDialogFromMenu.current = true;
-    setImportOpen(true);
+    setImportDialog({});
   };
 
   const openRenameModal = (project: ListedProject) => {
@@ -327,112 +281,163 @@ export default function PapersClient({
   const { error, imported, left, deleted } = said;
 
   return (
-    <div className="papers-shell">
-      <aside className="papers-rail" aria-label="Paper navigation">
-        <div className="papers-rail-top">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" className="papers-new-btn">
-                <Plus aria-hidden="true" />
-                <span>New Paper</span>
-                <ChevronDown aria-hidden="true" className="papers-new-chevron" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-60"
-              onCloseAutoFocus={(e) => {
-                if (openingDialogFromMenu.current) {
-                  e.preventDefault();
-                  openingDialogFromMenu.current = false;
-                }
-              }}
+    <div
+      className="papers-shell sheet sheet-wide"
+      data-empty={projects.length === 0 ? 'true' : undefined}
+    >
+      <header className="papers-header">
+        <h1 id="papers-heading" className="sheet-title">
+          {headingText}
+        </h1>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant={projects.length > 0 ? 'default' : 'outline'}
+              className="papers-new-btn"
             >
-              <DropdownMenuLabel>Create from template</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => openCreateModal('article', true)}>
-                <FileText aria-hidden="true" />
-                <span>Blank Article</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => openCreateModal('ieee', true)}>
-                <BookOpen aria-hidden="true" />
-                <span>IEEE Conference</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => openCreateModal('ams', true)}>
-                <Sigma aria-hidden="true" />
-                <span>AMS Math</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => openImportModal(true)}>
-                <Upload aria-hidden="true" />
-                <span>Upload Project (ZIP/tar)</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => openCreateModal('', true)}>
-                <FilePlus2 aria-hidden="true" />
-                <span>Empty Paper</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="papers-rail-toggle"
-            aria-expanded={filtersOpen}
-            aria-controls="papers-filters"
-            onClick={() => setFiltersOpen((v) => !v)}
+              <span>New Paper</span>
+              <ChevronDown aria-hidden="true" className="papers-new-chevron" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="w-60"
+            onCloseAutoFocus={(e) => {
+              if (openingDialogFromMenu.current) {
+                e.preventDefault();
+                openingDialogFromMenu.current = false;
+              }
+            }}
           >
-            <SlidersHorizontal aria-hidden="true" />
-            <span>{activeFilter.label}</span>
-            <span className="papers-count">{activeFilter.count}</span>
-          </Button>
-        </div>
+            <DropdownMenuLabel>Create from template</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => openCreateModal('article', true)}>
+              <FileText aria-hidden="true" />
+              <span>Blank Article</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openCreateModal('ieee', true)}>
+              <BookOpen aria-hidden="true" />
+              <span>IEEE Conference</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openCreateModal('ams', true)}>
+              <Sigma aria-hidden="true" />
+              <span>AMS Math</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => openImportModal(true)}>
+              <Upload aria-hidden="true" />
+              <span>Upload Project (ZIP/tar)</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => openCreateModal('', true)}>
+              <FilePlus2 aria-hidden="true" />
+              <span>Empty Paper</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
 
-        <nav
-          id="papers-filters"
-          aria-label="Paper views"
-          className={cn('papers-nav', filtersOpen && 'is-open')}
-        >
+      <aside className="papers-rail" aria-label="Paper navigation">
+        <nav aria-label="Paper views" className="papers-nav">
           {filterItems.map((item) => {
-            const Glyph = item.icon;
             const active = filter === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-pressed={active}
-                data-active={active ? 'true' : undefined}
+                aria-current={active ? 'page' : undefined}
                 className="papers-nav-item"
-                onClick={() => {
-                  setFilter(item.id);
-                  setFiltersOpen(false);
-                }}
+                onClick={() => setFilter(item.id)}
               >
-                <Glyph className="size-4 shrink-0" aria-hidden="true" />
                 <span className="papers-nav-label">{item.label}</span>
                 <span className="papers-count">{item.count}</span>
               </button>
             );
           })}
         </nav>
+        {projects.length > 0 && (
+          <div className="papers-controls">
+            <div className="papers-search-wrap">
+              <Label htmlFor="papers-search" className="sr-only">
+                Search papers
+              </Label>
+              <Search aria-hidden="true" className="papers-search-icon" />
+              <Input
+                id="papers-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search papers…"
+                aria-label="Search papers"
+                className="papers-search-input"
+              />
+              {query && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="papers-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setQuery('')}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+
+            <div className="papers-sort-wrap">
+              <Label htmlFor="papers-sort" className="papers-sort-label">
+                Sort by
+              </Label>
+              <NativeSelect
+                id="papers-sort"
+                value={sortField}
+                onChange={(e) => {
+                  const nextField = e.target.value as SortField;
+                  setSortField(nextField);
+                  setSortDir(nextField === 'title' ? 'asc' : 'desc');
+                }}
+                wrapperClassName="papers-sort-select"
+              >
+                <option value="updated">Last modified</option>
+                <option value="title">Title A–Z</option>
+              </NativeSelect>
+            </div>
+          </div>
+        )}
       </aside>
 
-      <section className="papers-main" aria-labelledby="papers-heading">
-        <div className="papers-header">
-          <h1
-            id="papers-heading"
-            className="font-heading text-3xl leading-tight font-semibold tracking-tight text-balance"
-          >
-            {headingText}
-          </h1>
-          {projects.length > 0 && (
-            <p className="papers-subtitle">
-              {visible.length === projects.length
-                ? `${projects.length} ${projects.length === 1 ? 'paper' : 'papers'}`
-                : `${visible.length} of ${projects.length} papers`}
-            </p>
-          )}
-        </div>
-
+      <section
+        className="papers-main"
+        aria-labelledby="papers-heading"
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          const next = event.relatedTarget;
+          if (!(next instanceof Node) || !event.currentTarget.contains(next)) setDragging(false);
+        }}
+        onDrop={(event) => {
+          setDragging(false);
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          const files = event.dataTransfer.files;
+          if (files.length !== 1 || !/\.(zip|tar\.gz|tgz|tar)$/i.test(files[0].name)) {
+            setClientNotice({ kind: 'error', text: 'Drop one .zip, .tar.gz, .tgz or .tar file.' });
+            return;
+          }
+          setClientNotice(null);
+          setImportDialog({ dropped: files[0] });
+        }}
+      >
+        {dragging && (
+          <div className="papers-drop">
+            <span className="sticky top-4">Drop to import</span>
+          </div>
+        )}
         {(error || imported || left || deleted || clientNotice) && (
           <div className="papers-notices">
             {error && <Result alert>{error}</Result>}
@@ -442,7 +447,10 @@ export default function PapersClient({
               <Result>Deleted “{deleted}”. It is gone for everyone who was on it.</Result>
             )}
             {clientNotice && (
-              <Notice kind={clientNotice.kind} live="polite">
+              <Notice
+                kind={clientNotice.kind}
+                live={clientNotice.kind === 'error' ? 'alert' : 'polite'}
+              >
                 {clientNotice.text}
               </Notice>
             )}
@@ -451,55 +459,6 @@ export default function PapersClient({
 
         {projects.length > 0 ? (
           <>
-            <div className="papers-controls">
-              <div className="papers-search-wrap">
-                <Label htmlFor="papers-search" className="sr-only">
-                  Search papers
-                </Label>
-                <Search aria-hidden="true" className="papers-search-icon" />
-                <Input
-                  id="papers-search"
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search papers…"
-                  aria-label="Search papers"
-                  className="papers-search-input"
-                />
-                {query && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="papers-search-clear"
-                    aria-label="Clear search"
-                    onClick={() => setQuery('')}
-                  >
-                    <X aria-hidden="true" />
-                  </Button>
-                )}
-              </div>
-
-              <div className="papers-sort-wrap">
-                <Label htmlFor="papers-sort" className="papers-sort-label">
-                  Sort by
-                </Label>
-                <NativeSelect
-                  id="papers-sort"
-                  value={sortField}
-                  onChange={(e) => {
-                    const nextField = e.target.value as SortField;
-                    setSortField(nextField);
-                    setSortDir(nextField === 'title' ? 'asc' : 'desc');
-                  }}
-                  wrapperClassName="papers-sort-select"
-                >
-                  <option value="updated">Last modified</option>
-                  <option value="title">Title A–Z</option>
-                </NativeSelect>
-              </div>
-            </div>
-
             {visible.length > 0 ? (
               <div className="wide papers-table-wrap">
                 <table className="papers-table" aria-label="Papers">
@@ -532,9 +491,12 @@ export default function PapersClient({
                           )}
                         </button>
                       </th>
-                      <th scope="col">Owner</th>
+                      <th scope="col" className="papers-owner-col">
+                        Owner / role
+                      </th>
                       <th
                         scope="col"
+                        className="papers-updated-col"
                         aria-sort={
                           sortField === 'updated'
                             ? sortDir === 'desc'
@@ -586,8 +548,9 @@ export default function PapersClient({
                                 prefetch={false}
                                 href={editorHref}
                                 className="papers-title-link"
+                                title={p.name}
                               >
-                                {p.name}
+                                <span className="block truncate">{p.name}</span>
                               </Link>
                               {reviewCount > 0 && (
                                 <Link
@@ -604,49 +567,24 @@ export default function PapersClient({
                                 </Link>
                               )}
                             </div>
-                            <div className="papers-title-meta">
-                              {p.fileCount === 0
-                                ? 'Empty paper'
-                                : `${p.fileCount} ${p.fileCount === 1 ? 'file' : 'files'}`}
-                            </div>
                           </th>
                           <td className="papers-cell-owner">
                             <div className="papers-owner-wrap">
                               <span className="papers-owner-name" title={owner.full}>
                                 {owner.short}
                               </span>
-                              <Badge
-                                variant={p.role === 'owner' ? 'secondary' : 'outline'}
-                                className="role"
-                              >
-                                {p.role}
-                              </Badge>
+                              {p.role !== 'owner' && (
+                                <span className="papers-role caps">{p.role}</span>
+                              )}
                             </div>
                           </td>
                           <td className="papers-cell-updated">
                             <time dateTime={p.updatedAt} title={exactTime} className="papers-time">
-                              {formattedTime}
+                              Edited {formattedTime}
                             </time>
                           </td>
                           <td className="papers-cell-actions">
                             <div className="papers-row-actions">
-                              <a
-                                href={`/projects/${p.id}/export`}
-                                className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-                                aria-label={`Download ZIP for ${p.name}`}
-                                title="Download ZIP"
-                              >
-                                <Download aria-hidden="true" />
-                              </a>
-                              <Link
-                                prefetch={false}
-                                href={overviewHref}
-                                className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
-                                aria-label={`Paper overview for ${p.name}`}
-                                title="Paper overview"
-                              >
-                                <Settings2 aria-hidden="true" />
-                              </Link>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <Button
@@ -722,6 +660,11 @@ export default function PapersClient({
                     })}
                   </tbody>
                 </table>
+                <p className="papers-subtitle figures">
+                  {visible.length === projects.length
+                    ? `${projects.length} ${projects.length === 1 ? 'paper' : 'papers'}`
+                    : `${visible.length} of ${projects.length} papers`}
+                </p>
               </div>
             ) : (
               <div className="papers-no-matches">
@@ -742,40 +685,20 @@ export default function PapersClient({
           </>
         ) : (
           <section aria-labelledby="welcome" className="papers-empty">
-            <h2 id="welcome" className="font-heading text-[1.375rem] font-semibold">
+            <h2 id="welcome" className="sheet-section">
               Start your first paper
             </h2>
             <p className="papers-empty-lead">
-              Choose a ready-to-compile LaTeX starter template or import an existing project
-              archive.
+              Start a paper from a template, or import a .zip from Overleaf or your computer.
             </p>
-            <div className="papers-starter-grid">
-              {STARTER_CARDS.map((card) => {
-                const Glyph = card.icon;
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    className="papers-starter-card"
-                    onClick={() =>
-                      card.kind === 'import' ? openImportModal() : openCreateModal(card.id)
-                    }
-                  >
-                    <div className="papers-starter-head">
-                      <span className="papers-starter-icon" aria-hidden="true">
-                        <Glyph className="size-4" />
-                      </span>
-                      <Badge variant="secondary">{card.tag}</Badge>
-                    </div>
-                    <span className="papers-starter-title">{card.title}</span>
-                    <span className="papers-starter-desc">{card.description}</span>
-                  </button>
-                );
-              })}
+            <div className="papers-empty-actions">
+              <Button type="button" onClick={() => openCreateModal('article')}>
+                Blank Article
+              </Button>
+              <Button type="button" variant="link" onClick={() => openImportModal()}>
+                Import project
+              </Button>
             </div>
-            <p className="papers-invite-hint">
-              Invited to someone else’s paper? Open the link in their email to join.
-            </p>
           </section>
         )}
       </section>
@@ -833,38 +756,9 @@ export default function PapersClient({
         </DialogContent>
       </Dialog>
 
-      {/* Import ZIP/tar Dialog */}
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Import project</DialogTitle>
-            <DialogDescription>
-              Upload a ZIP, .tar.gz, .tgz, or .tar archive of a LaTeX project from Overleaf, arXiv,
-              Git, or your computer.
-            </DialogDescription>
-          </DialogHeader>
-          <DirectUpload action="/api/projects/import" kind="zip" field="zip" className="grid gap-4">
-            <div className="grid gap-1.5">
-              <Label htmlFor="import-zip">Archive file (.zip, .tar.gz, .tgz, .tar)</Label>
-              <Input
-                id="import-zip"
-                type="file"
-                name="zip"
-                accept=".zip,.tar.gz,.tgz,.tar,application/zip,application/gzip,application/x-gzip,application/x-tar"
-                required
-              />
-            </div>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Once>Import ZIP or tar</Once>
-            </DialogFooter>
-          </DirectUpload>
-        </DialogContent>
-      </Dialog>
+      {importDialog && (
+        <ImportDialog dropped={importDialog.dropped} onClose={() => setImportDialog(null)} />
+      )}
 
       {/* Rename Paper Dialog */}
       <Dialog

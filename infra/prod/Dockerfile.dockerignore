@@ -4,6 +4,7 @@
 .git
 **/.env*
 !.env.example
+**/github.env
 test-results
 playwright-report
 research

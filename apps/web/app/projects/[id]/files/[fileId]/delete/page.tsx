@@ -4,7 +4,7 @@ import Link from '../../../../../Go';
 import Once from '../../../../../Once';
 import { notFound } from 'next/navigation';
 import { blobs, db, requireUser } from '../../../../../../lib/server';
-import { FormPage, Say } from '../../../../../../components/form-page';
+import { Foot, FormPage, Say } from '../../../../../../components/form-page';
 import { deleteFileAction } from '../../../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -33,8 +33,9 @@ export default async function DeleteFile({
   );
   if (typeof uses === 'string')
     return (
-      <FormPage title="Delete a file" back={back}>
+      <FormPage title="Delete a file">
         <Say role="alert">{uses}</Say>
+        <Foot>{back}</Foot>
       </FormPage>
     );
   const files = [...new Set(uses.lines.map((l) => l.path))];
@@ -42,18 +43,20 @@ export default async function DeleteFile({
   const one = count === 1;
   return (
     <FormPage
-      wide
+      wide={count > 0}
       danger
       title={
         <>
           Delete <code>{uses.path}</code>
         </>
       }
-      back={back}
     >
       {error && <Result alert>{error}</Result>}
       {uses.root ? (
-        <Say role="alert">This is the root file. Make another file the root first.</Say>
+        <>
+          <Say role="alert">This is the root file. Make another file the root first.</Say>
+          <Foot>{back}</Foot>
+        </>
       ) : (
         <>
           {count === 0 ? (
@@ -62,7 +65,7 @@ export default async function DeleteFile({
               yet.
             </p>
           ) : (
-            <p>
+            <p className="warn">
               {count} {one ? 'line names' : 'lines name'} this file. Deleting it leaves{' '}
               {one ? 'that line' : 'those lines'} as {one ? 'it is' : 'they are'}: the paper will
               not build, or will lose that part, until {one ? 'it is' : 'they are'} changed. Nothing
@@ -74,7 +77,7 @@ export default async function DeleteFile({
               <h2>
                 <code>{path}</code>
               </h2>
-              <pre className="diff">
+              <pre className="diff lines">
                 {uses.lines
                   .filter((l) => l.path === path)
                   .map((l) => (
@@ -88,9 +91,12 @@ export default async function DeleteFile({
           ))}
           <form action={deleteFileAction.bind(null, id, fileId)}>
             <input type="hidden" name="sure" value="1" />
-            <Once type="submit">
-              {count === 0 ? `Delete ${uses.path}` : `Delete ${uses.path} anyway`}
-            </Once>
+            <Foot>
+              <Once type="submit" variant="destructive">
+                {count === 0 ? `Delete ${uses.path}` : `Delete ${uses.path} anyway`}
+              </Once>
+              {back}
+            </Foot>
           </form>
         </>
       )}

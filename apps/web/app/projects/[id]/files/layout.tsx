@@ -101,11 +101,11 @@ async function FilesLayout({
 
   // Menu at the left, before the mark, as in Overleaf; the paper's title is the page's <h1>.
   const bar = (
-    <div className="app-bar-row flex flex-wrap items-center gap-x-2 border-b bg-card pl-2">
+    <div className="app-bar-row flex flex-wrap items-center gap-x-2 border-b bg-background pl-2">
       <ExportMenu projectId={id} canExport={canWrite} />
       <AppBar
         home="/projects"
-        className="min-w-0 flex-1 border-b-0 pl-2"
+        className="min-w-0 flex-1 border-b-0 bg-transparent pl-2"
         crumbs={[
           {
             id: 'paper',
@@ -119,7 +119,7 @@ async function FilesLayout({
             <Link
               prefetch={false}
               href={`/projects/${id}/history`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               History
             </Link>

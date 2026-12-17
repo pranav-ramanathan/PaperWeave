@@ -3,6 +3,7 @@ import Result from '../../Result';
 import Once from '../../Once';
 import { currentUser, invitationOf, requireUser } from '../../../lib/server';
 import SignOut from '../../SignOut';
+import { Foot } from '../../../components/form-page';
 import { SmallPage } from '../../../components/small-page';
 import { joinAction } from '../../projects/actions';
 
@@ -38,9 +39,11 @@ export default async function Invitation({
         <p>
           It may have been used already or have expired. Ask the paper&rsquo;s owner for a new one.
         </p>
-        <Link prefetch={false} href="/projects">
-          Your papers
-        </Link>
+        <Foot>
+          <Link prefetch={false} href="/projects">
+            Your papers
+          </Link>
+        </Foot>
       </SmallPage>
     );
   if (invitation.memberRole)
@@ -48,13 +51,15 @@ export default async function Invitation({
       <SmallPage>
         <h1>You are already on &ldquo;{invitation.project}&rdquo;</h1>
         <p>
-          You are already on this paper as {invitation.memberRole === 'editor' ? 'an' : 'a'}{' '}
+          You are already on this paper as {/^[eo]/.test(invitation.memberRole) ? 'an' : 'a'}{' '}
           {invitation.memberRole}. This invitation does not change that: ask the owner to change
           your role.
         </p>
-        <Link prefetch={false} href={`/projects/${invitation.projectId}`}>
-          Open the paper
-        </Link>
+        <Foot>
+          <Link prefetch={false} href={`/projects/${invitation.projectId}`}>
+            Open the paper
+          </Link>
+        </Foot>
       </SmallPage>
     );
   if (invitation.email !== user.email.toLowerCase())
@@ -66,7 +71,9 @@ export default async function Invitation({
           This invitation is for {invitation.email}; you are signed in as {user.email}.
         </p>
         <p>Sign out, then open the link again with the right account.</p>
-        <SignOut next={`/invitations/${token}`} />
+        <Foot>
+          <SignOut next={`/invitations/${token}`} />
+        </Foot>
       </SmallPage>
     );
   return (
@@ -78,7 +85,12 @@ export default async function Invitation({
         signed in as {user.email}.
       </p>
       <form action={joinAction.bind(null, token)}>
-        <Once type="submit">Join this paper</Once>
+        <Foot>
+          <Once type="submit">Join this paper</Once>
+          <Link prefetch={false} href="/projects">
+            Not now
+          </Link>
+        </Foot>
       </form>
     </SmallPage>
   );

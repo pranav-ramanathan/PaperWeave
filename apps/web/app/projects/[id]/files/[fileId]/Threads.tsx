@@ -250,40 +250,53 @@ export default function Threads(props: {
 
   const standingNow = useRef(props.standing);
   standingNow.current = props.standing;
-  const read = useCallback(async () => {
-    const get = async () => {
-      const res = await fetch(`${url}?file=${fileId}`).catch(() => null);
-      return res?.ok ? ((await res.json()) as Thread[]) : null;
-    };
-    let found = await get();
-    if (!found) return false;
-    // After an undo, the words of a detached thread are written again as new characters. This
-    // tab knows where they stand, and tells the server, which checks them. A refusal (not saved
-    // yet, or not the same words) is silent: it is tried again at the next read.
-    if (canComment) {
-      const tried = await Promise.all(
-        found
-          .filter((t) => t.state === 'detached')
-          .flatMap((t) => {
-            const now = standingNow.current(t.from, t.to);
-            return now ? [{ id: t.id, from: now.from, to: now.to }] : [];
-          })
-          .map(({ id, from, to }) =>
-            fetch(`${url}/${id}`, {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ attach: true, from, to }),
+  // This person's own sends: how many are under way, and how many have ended. A read that one
+  // of them overlaps is not drawn: it says it has no answer, and is made again at the next poll.
+  // The send reads the threads itself once the server has answered, and what it changed is drawn
+  // then, in the commit that puts its form away and gives the keyboard back. Another read's
+  // answer (the first one's, or a poll's) could come before that with the new thread in it, and
+  // the thread was drawn under a form that still had the keyboard; or after it without the
+  // thread, which took it away again.
+  const sends = useRef({ underWay: 0, ended: 0 });
+  const read = useCallback(
+    async (own = false) => {
+      const { ended } = sends.current;
+      const get = async () => {
+        const res = await fetch(`${url}?file=${fileId}`).catch(() => null);
+        return res?.ok ? ((await res.json()) as Thread[]) : null;
+      };
+      let found = await get();
+      if (!found) return false;
+      // After an undo, the words of a detached thread are written again as new characters. This
+      // tab knows where they stand, and tells the server, which checks them. A refusal (not saved
+      // yet, or not the same words) is silent: it is tried again at the next read.
+      if (canComment) {
+        const tried = await Promise.all(
+          found
+            .filter((t) => t.state === 'detached')
+            .flatMap((t) => {
+              const now = standingNow.current(t.from, t.to);
+              return now ? [{ id: t.id, from: now.from, to: now.to }] : [];
             })
-              .then((r) => r.ok)
-              .catch(() => false),
-          ),
-      );
-      if (tried.some(Boolean)) found = (await get()) ?? found;
-    }
-    setThreads(found);
-    told.current(found);
-    return true;
-  }, [url, fileId, canComment]);
+            .map(({ id, from, to }) =>
+              fetch(`${url}/${id}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ attach: true, from, to }),
+              })
+                .then((r) => r.ok)
+                .catch(() => false),
+            ),
+        );
+        if (tried.some(Boolean)) found = (await get()) ?? found;
+      }
+      if (!own && (sends.current.underWay > 0 || sends.current.ended !== ended)) return false;
+      setThreads(found);
+      told.current(found);
+      return true;
+    },
+    [url, fileId, canComment],
+  );
   // Read when first shown, and then only when the build pane's poll says the paper's text or its
   // comments and proposals are not what they were, or after this person's own doing. A tab
   // that shows nothing new asks for nothing.
@@ -291,21 +304,27 @@ export default function Threads(props: {
 
   /** Post, read the threads again, and return what went wrong, if anything did. */
   const post = async (to: string, body: object, said = '') => {
-    const res = await fetch(to, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => null);
-    const answer = (await res?.json().catch(() => null)) as {
-      error?: string;
-      note?: string;
-    } | null;
-    if (!res?.ok)
-      return answer?.error ?? 'That could not be sent. Check the connection and try again.';
-    // What the server has to say about a comment that was saved (the limit on emails).
-    setNote(answer?.note || said);
-    await read();
-    return null;
+    sends.current.underWay++;
+    try {
+      const res = await fetch(to, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }).catch(() => null);
+      const answer = (await res?.json().catch(() => null)) as {
+        error?: string;
+        note?: string;
+      } | null;
+      if (!res?.ok)
+        return answer?.error ?? 'That could not be sent. Check the connection and try again.';
+      // What the server has to say about a comment that was saved (the limit on emails).
+      setNote(answer?.note || said);
+      await read(true);
+      return null;
+    } finally {
+      sends.current.underWay--;
+      sends.current.ended++;
+    }
   };
 
   // Once the threads are read: the one the address names is opened (if resolved), scrolled

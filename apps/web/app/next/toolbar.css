@@ -58,18 +58,21 @@
 }
 .editor-bar a,
 .editor-notice a {
-  color: var(--primary);
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
 }
 
-/* Buttons that sit in the bar and in the notice: outlined, 28 px. */
+/* Buttons that sit in the bar and in the notice: a hairline, 28 px, on the ground. */
 .editor-bar button,
 .editor-notice button {
   min-height: 1.75rem;
   padding: 0.125rem 0.625rem;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--card);
+  background: transparent;
   color: var(--foreground);
   font: inherit;
   font-size: 0.8125rem;
@@ -80,7 +83,8 @@
   background: var(--muted);
 }
 
-/* The toolbar. */
+/* The toolbar: a row of instruments on the ground, not a white box. Its edge is kept (clear) so
+   that the row is the size it was. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -88,9 +92,8 @@
   gap: 0.25rem;
   margin-bottom: 0.5rem;
   padding: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  border: 1px solid transparent;
+  background: var(--background);
 }
 .toolbar [role='group'] {
   display: flex;
@@ -150,26 +153,29 @@
     border-inline-start: 0;
   }
 }
-/* The View switch: two words as one segmented control; the one in use is raised on the sheet. */
+/* The View switch: words. The view in use is ink with an ink rule under it (as the view in use
+   is on the papers list); no pill and no shadow. */
 .toolbar [role='group'][aria-label='View'] {
   gap: 0;
   padding: 2px;
-  border-radius: 7px;
-  background: var(--secondary);
 }
 .toolbar [role='group'][aria-label='View'] button {
   padding-inline: 0.5rem;
   color: var(--muted-foreground);
+  text-decoration: underline 1.5px transparent;
+  text-underline-offset: 0.4em;
+  transition:
+    color var(--pw-fast) var(--ease-pw),
+    text-decoration-color var(--pw-fast) var(--ease-pw);
 }
 .toolbar [role='group'][aria-label='View'] button:hover {
   background: transparent;
   color: var(--foreground);
 }
 .toolbar [role='group'][aria-label='View'] button[aria-pressed='true'] {
-  background: var(--card);
   color: var(--foreground);
   font-weight: 600;
-  box-shadow: var(--shadow-rest);
+  text-decoration-color: var(--pw-ink);
 }
 .toolbar [role='group'][aria-label='View'] + [role='group'] {
   border-inline-start: 0;
@@ -200,7 +206,8 @@
   opacity: 0.75;
 }
 
-/* The notice above the text. */
+/* The notice above the text: a line of text with a 2 px rule at its left, not a box. The clear
+   edges and the 2 px more of padding keep it the size it was. */
 .editor-notice {
   display: flex;
   flex-wrap: wrap;
@@ -208,10 +215,9 @@
   gap: 0.25rem 1rem;
   margin-bottom: 0.5rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--comment-line);
-  border-radius: 6px;
-  background: var(--card);
+  padding-inline-start: calc(0.75rem + 2px);
+  border: 1px solid transparent;
+  border-inline-start: 2px solid var(--comment-line);
   font-size: 0.875rem;
 }
 .editor-notice [role='group'] {
@@ -240,9 +246,9 @@
   gap: 0.25rem 0.5rem;
   margin-bottom: 0.5rem;
   padding: 0.375rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  border: 1px solid transparent;
+  border-top-color: var(--border);
+  background: var(--background);
   font-size: 0.8125rem;
 }
 .editor-find label {
@@ -265,7 +271,7 @@
   font: inherit;
 }
 .editor-find input[type='checkbox'] {
-  accent-color: var(--primary);
+  accent-color: var(--pw-ink);
 }
 .editor-find [aria-live]:not(.note) {
   color: var(--muted-foreground);
@@ -276,7 +282,7 @@
   padding: 0.125rem 0.625rem;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--card);
+  background: transparent;
   color: var(--foreground);
   font: inherit;
   cursor: pointer;
@@ -289,7 +295,7 @@
   cursor: not-allowed;
 }
 .editor-find button:disabled:hover {
-  background: var(--card);
+  background: transparent;
 }
 .editor-find .note {
   flex-basis: 100%;

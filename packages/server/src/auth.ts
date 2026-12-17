@@ -1,15 +1,21 @@
 // Sign-in. Better Auth owns the user, session, account and verification tables.
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
-import { magicLink } from 'better-auth/plugins';
+import { verifyJWT } from 'better-auth/crypto';
+import { emailOTP, haveIBeenPwned, magicLink } from 'better-auth/plugins';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import type pg from 'pg';
+import { sendEmail } from './email.ts';
+import { recordWaitlist } from './waitlist.ts';
 
+type DeferMail = (send: () => Promise<void>) => void;
 type Env = Record<string, string | undefined>;
 /** `url` is the page that asks the person to confirm; `token` is only ever read by that page's action. */
-export type SendLink = (to: { email: string; url: string; token: string }) => Promise<void>;
+type Link = { email: string; url: string; token: string };
+export type SendLink = (to: Link & { otp: string }) => Promise<void>;
+type SendMail = typeof sendEmail;
 
 /**
  * Only ever send people to a path on this site. Browsers drop tab, newline and return from an
@@ -34,14 +40,19 @@ export const safePath = (next: unknown, fallback = '/projects') => {
  * own link signs in on a plain GET, which mail scanners make before the person sees the email.
  * `libraryUrl` is read only for where the person was going.
  */
-export const confirmUrl = (base: string, token: string, libraryUrl: string) => {
+export const confirmUrl = (
+  base: string,
+  token: string,
+  libraryUrl: string,
+  page = '/sign-in/confirm',
+) => {
   let next: string | null = null;
   try {
     next = new URL(libraryUrl).searchParams.get('callbackURL');
   } catch {
     // no address, no destination
   }
-  const url = new URL('/sign-in/confirm', base);
+  const url = new URL(page, base);
   url.searchParams.set('token', token);
   url.searchParams.set('next', safePath(next));
   return url.href;
@@ -77,8 +88,59 @@ export const cleanName = (name: unknown): string =>
         .slice(0, 100)
     : '';
 
-export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = process.env) =>
-  ({
+export const authOptions = (
+  pool: pg.Pool,
+  queueLink: (link: Link) => Promise<void>,
+  env: Env = process.env,
+  deferMail: DeferMail = (send) => void send(),
+  send: SendMail = sendEmail,
+) => {
+  const base = env.BETTER_AUTH_URL ?? '';
+  /** An address that may not join is put on the waitlist and, the first time, told so. */
+  const joinWaitlist = async (email: string) => {
+    const limit = Number(env.WAITLIST_NOTICES_PER_HOUR);
+    const notify = await recordWaitlist(
+      pool,
+      email,
+      Number.isInteger(limit) && limit >= 0 ? limit : 20,
+    ).catch(() => {
+      console.error('Could not record a waitlist request.');
+      return false;
+    });
+    if (notify)
+      deferMail(async () => {
+        await send(
+          email,
+          'PaperWeave waitlist',
+          "You're on the PaperWeave waitlist; we'll email you when your invitation is ready.",
+        ).catch(() => console.error('Could not send a waitlist notice.'));
+      });
+  };
+  /**
+   * An email about a password account, within the limits sign-in links have: the burst and the
+   * spacing for one address, and the hour's cap for all. Each kind is counted apart from the
+   * others and from the links, so that asking for one cannot hold up another. Past a limit
+   * nothing is sent and nothing is said: the answer to the request must not tell who has an
+   * account, and whoever is refused was sent the same email in the last few minutes.
+   */
+  const sendAccountMail = async (kind: string, email: string, subject: string, text: string) => {
+    const counted = `${kind} ${email}`;
+    if ((await maySendSignInLink(pool, counted, perHour(env))) !== 'ok') {
+      console.warn(`${kind} email not sent to ${hiddenAddress(email)}: over the limit`);
+      return;
+    }
+    deferMail(async () => {
+      try {
+        await send(email, subject, text);
+      } catch {
+        console.error(`Could not send a ${kind} email.`);
+        await forgetSignInLink(pool, counted).catch(() =>
+          console.error('Could not release a sign-in mail reservation.'),
+        );
+      }
+    });
+  };
+  return {
     database: pool,
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
@@ -106,17 +168,70 @@ export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = proces
           isIP(req.headers.get(trustedHeader(env) ?? '')?.trim() ?? '') ? rule : false,
       },
     },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-in/email' || typeof ctx.body?.email !== 'string') return;
+        if ((await passwordTries(pool, ctx.body.email)) >= PASSWORD_TRIES)
+          throw new APIError('TOO_MANY_REQUESTS', { message: PASSWORD_REFUSED });
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-in/magic-link') ctx.setHeader('X-PaperWeave-Email-OTP', '1');
+        // Expiration or lockout would reveal which addresses received a code.
+        const error = ctx.context.returned;
+        // A wrong password, or an address with none, is counted against the address.
+        if (
+          ctx.path === '/sign-in/email' &&
+          isAPIError(error) &&
+          error.statusCode === 401 &&
+          typeof ctx.body?.email === 'string'
+        )
+          await countWrongPassword(pool, ctx.body.email);
+        // One answer for an account made, an address that has one already and an address that may
+        // not join: the library's own answers differ in the name as stored and in the fields.
+        if (ctx.path === '/sign-up/email' && !isAPIError(error))
+          return Response.json({ status: true });
+        if (
+          ctx.request &&
+          ctx.path === '/sign-in/email-otp' &&
+          isAPIError(error) &&
+          ['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS'].includes(error.body?.code ?? '')
+        )
+          return Response.json(
+            { code: 'INVALID_OTP', message: 'Invalid or expired code.' },
+            { status: 400 },
+          );
+      }),
+    },
     databaseHooks: {
       user: {
-        create: { before: async (user) => ({ data: { ...user, name: cleanName(user.name) } }) },
+        create: {
+          before: async (user, ctx) => {
+            // The one gate for every way in. An invitation can expire between sending the email
+            // and using either credential; a password sign-up has asked nothing before this.
+            const allow = signUpAllow(env);
+            if (allow && !(await mayJoin(pool, user.email, allow))) {
+              // The sign-up form answers a 403 from here as it answers an account made.
+              if (ctx?.path === '/sign-up/email') {
+                console.warn(`sign-up refused for ${hiddenAddress(user.email)}: not invited`);
+                await joinWaitlist(user.email);
+              }
+              throw new APIError('FORBIDDEN', { message: 'Sign-in is unavailable.' });
+            }
+            return { data: { ...user, name: cleanName(user.name), image: null } };
+          },
+        },
         update: {
-          before: async (user) => ({
-            data: 'name' in user ? { ...user, name: cleanName(user.name) } : user,
-          }),
+          before: async (user) => {
+            if (user.image !== undefined)
+              throw new APIError('BAD_REQUEST', { message: 'Profile images cannot be changed.' });
+            return { data: 'name' in user ? { ...user, name: cleanName(user.name) } : user };
+          },
         },
       },
     },
     session: {
+      expiresIn: 30 * 24 * 60 * 60,
+      updateAge: 24 * 60 * 60,
       // Pages and actions are read with the session as the browser last kept it, for up to
       // this many seconds, without asking the database who is signed in. It costs this: a
       // session ended on another device goes on working in this browser for pages and actions
@@ -126,46 +241,138 @@ export const authOptions = (pool: pg.Pool, sendLink: SendLink, env: Env = proces
       // the cache is not read). A fixed value, not a setting: docs/settings.md.
       cookieCache: { enabled: true, maxAge: SESSION_CACHE_SECONDS },
     },
-    // The library's own link signs in on a plain GET. It is not reachable through the handler;
-    // the confirm page's action calls `magicLinkVerify` directly.
-    disabledPaths: ['/magic-link/verify'],
+    emailAndPassword: {
+      enabled: true,
+      // No session until the address is confirmed: whoever signs up must own it.
+      requireEmailVerification: true,
+      minPasswordLength: 10,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        const url = new URL('/reset-password', base);
+        url.searchParams.set('token', token);
+        await sendAccountMail(
+          'password reset',
+          user.email,
+          'Choose a new PaperWeave password',
+          `To choose a new password for PaperWeave, go to this page:\n\n${url.href}\n\nThe link works once and expires in an hour. If you did not ask for it, ignore this email: your password stays as it is.`,
+        );
+      },
+      // The reset link went to the address, so whoever used it owns the address. This is also how
+      // an account made with a sign-in link gets a password, and how a lost confirmation is
+      // made up for.
+      onPasswordReset: async ({ user }) => {
+        await pool.query(
+          'update "user" set "emailVerified" = true where id = $1 and not "emailVerified"',
+          [user.id],
+        );
+      },
+      // The form says "check your email" whoever asks; the owner of the address is told why
+      // no confirmation came.
+      onExistingUserSignUp: async ({ user }) => {
+        await sendAccountMail(
+          'sign-up',
+          user.email,
+          'You already have a PaperWeave account',
+          `Someone, probably you, tried to create a PaperWeave account with this address, which already has one.\n\nTo sign in with a link or a code, go to:\n\n${new URL('/sign-in', base).href}\n\nTo sign in with a password, choose one at:\n\n${new URL('/reset-password', base).href}\n\nIf this was not you, ignore this email: nothing has changed.`,
+        );
+      },
+    },
+    emailVerification: {
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user, url, token }) => {
+        await sendAccountMail(
+          'sign-up',
+          user.email,
+          'Confirm your email address for PaperWeave',
+          `To finish creating your PaperWeave account, go to this page and enter the password you chose:\n\n${confirmUrl(base, token, url, '/sign-up/confirm')}\n\nThe link expires in an hour. If you did not create an account, ignore this email: without the password, the link confirms nothing.`,
+        );
+      },
+    },
+    // The library's own links act on a plain GET: signing in, and confirming an address. Neither
+    // is reachable through the handler; the confirm pages' actions call `magicLinkVerify` and
+    // `confirmSignUp` directly. A confirmation is asked for again by resetting the password.
+    // Only the combined email can issue a code. The other OTP flows are unused.
+    disabledPaths: [
+      '/magic-link/verify',
+      '/verify-email',
+      '/send-verification-email',
+      '/email-otp/send-verification-otp',
+      '/email-otp/check-verification-otp',
+      '/email-otp/verify-email',
+      '/email-otp/request-password-reset',
+      '/forget-password/email-otp',
+      '/email-otp/reset-password',
+      '/email-otp/request-email-change',
+      '/email-otp/change-email',
+    ],
     plugins: [
+      // Asks haveibeenpwned.com whether a new password is in a known leak, sending the first five
+      // characters of its SHA-1 hash. Off unless asked for: it is a call to another service.
+      ...(env.PASSWORD_LEAK_CHECK === 'on'
+        ? [
+            haveIBeenPwned({
+              customPasswordCompromisedMessage:
+                'That password has appeared in a data leak, so it is not safe to use. Choose a different one.',
+            }),
+          ]
+        : []),
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 15 * 60,
+        allowedAttempts: 5,
+        storeOTP: 'hashed',
+        rateLimit: { window: 60, max: 5 },
+        sendVerificationOTP: async () => {},
+      }),
       magicLink({
         // The link is the credential: store only its hash.
         storeToken: 'hashed',
         expiresIn: 15 * 60,
         sendMagicLink: async ({ email, url, token }) => {
-          // Said to the person asking as "too many requests", not as a fault of the server.
-          const may = await maySendSignInLink(pool, email, perHour(env));
+          const allow = signUpAllow(env);
+          const waitlisted = !!allow && !(await mayJoin(pool, email, allow));
+          const may = await maySendSignInLink(pool, email, perHour(env), waitlisted);
           if (may === 'address')
             throw new APIError('TOO_MANY_REQUESTS', { message: ADDRESS_REFUSED });
           if (may === 'busy') throw new APIError('TOO_MANY_REQUESTS', { message: BUSY_REFUSED });
-          // Someone who may not join is answered as if the link were sent, so that the form does
-          // not tell who has an account. Decided after the limits, which answer alike for both.
-          const allow = signUpAllow(env);
-          if (allow && !(await mayJoin(pool, email, allow))) {
+
+          if (waitlisted) {
             console.warn(`sign-in link not sent to ${hiddenAddress(email)}: not invited`);
+            await joinWaitlist(email);
             return;
           }
-          try {
-            await sendLink({
-              email,
-              url: confirmUrl(env.BETTER_AUTH_URL ?? '', token, url),
-              token,
-            });
-          } catch (err) {
-            // Not sent, so not counted: someone trying again while the mail is down should
-            // not find themselves shut out once it is back.
-            await forgetSignInLink(pool, email);
-            throw err;
-          }
+          await queueLink({ email, url: confirmUrl(base, token, url), token });
         },
       }),
     ],
-  }) satisfies BetterAuthOptions;
+  } satisfies BetterAuthOptions;
+};
 
-export const createAuth = (pool: pg.Pool, sendLink: SendLink, env: Env = process.env) =>
-  betterAuth(authOptions(pool, sendLink, env));
+export const createAuth = (
+  pool: pg.Pool,
+  sendLink: SendLink,
+  env: Env = process.env,
+  deferMail: DeferMail = (send) => void send(),
+  send: SendMail = sendEmail,
+) => {
+  const queueLink = async (link: Link): Promise<void> => {
+    const otp = await auth.api.createVerificationOTP({
+      body: { email: link.email, type: 'sign-in' },
+    });
+    deferMail(async () => {
+      try {
+        await sendLink({ ...link, otp });
+      } catch {
+        console.error('Could not send a sign-in link.');
+        await forgetSignInLink(pool, link.email).catch(() =>
+          console.error('Could not release a sign-in mail reservation.'),
+        );
+      }
+    });
+  };
+  const auth = betterAuth(authOptions(pool, queueLink, env, deferMail, send));
+  return auth;
+};
 export type Auth = ReturnType<typeof createAuth>;
 
 /** Links to one address: a burst of this many, then one more each `SIGN_IN_SPACING_MINUTES`. */
@@ -178,6 +385,11 @@ export const ADDRESS_REFUSED =
   'A sign-in link was sent to this address a few minutes ago. Use the newest email, or try again in a few minutes.';
 export const BUSY_REFUSED =
   'Sign-in emails are being sent at the most this service allows for the hour. Try again in a little while.';
+/** Wrong passwords for one address in `PASSWORD_TRIES_MINUTES` before the next is not looked at. */
+export const PASSWORD_TRIES = 10;
+export const PASSWORD_TRIES_MINUTES = 15;
+export const PASSWORD_REFUSED =
+  'Too many wrong passwords for this address. Try again in a few minutes, or use a sign-in link instead.';
 
 /**
  * Who may be sent a sign-in link (SIGNUP_ALLOW: addresses and `@domain` entries, comma-separated),
@@ -197,18 +409,28 @@ const listed = (allow: string[], email: string) => {
 
 /**
  * Whether an address may be sent a sign-in link while sign-up is closed: it has an account, it is
- * on the list, or it holds an unused invitation from someone on the list. Only a listed person's
- * invitations count, so that people let in by an invitation cannot let in others in turn.
+ * listed, approved on the waitlist, or holds an unused invitation from someone on the list.
+ * Only a listed person's invitations count, so invitees cannot let in others in turn.
  */
 export async function mayJoin(pool: pg.Pool, email: string, allow: string[]): Promise<boolean> {
   if (listed(allow, email)) return true;
   const { rows } = await pool.query<{ known: boolean; inviters: string[] }>(
-    `select exists (select 1 from "user" where lower(email) = $1) as known,
+    `select exists (select 1 from "user" where lower(email) = $1)
+       as known,
        array(select u.email from invitations i join "user" u on u.id = i.invited_by
              where i.email = $1 and i.accepted_at is null and i.expires_at > now()) as inviters`,
     [email.trim().toLowerCase()],
   );
-  return rows[0].known || rows[0].inviters.some((by) => listed(allow, by));
+  if (rows[0].known || rows[0].inviters.some((by) => listed(allow, by))) return true;
+  const approved = await pool
+    .query('select 1 from waitlist where email = $1 and approved_at is not null', [
+      email.trim().toLowerCase(),
+    ])
+    .catch(() => {
+      console.error('Could not check waitlist approval.');
+      return null;
+    });
+  return Boolean(approved?.rowCount);
 }
 
 /** The header an operator has said their own proxy sets to the client's address, if any. */
@@ -221,11 +443,71 @@ const perHour = (env: Env) => {
 const addressHash = (email: string) =>
   createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
 
+/**
+ * Wrong passwords tried for an address in the last `PASSWORD_TRIES_MINUTES`, whoever tried them
+ * and whether or not it has an account. Kept with the sign-in links (a hash, for a day), marked
+ * as no email, so that they take nothing from the hour's cap. Only the password is held up: a
+ * sign-in link is counted apart, so nobody can be shut out of their account this way.
+ */
+const passwordTries = async (pool: pg.Pool, email: string) =>
+  Number(
+    (
+      await pool.query(
+        `select count(*) as n from sign_in_links
+         where email_hash = $1 and sent_at > now() - make_interval(mins => $2)`,
+        [addressHash(`password ${email}`), PASSWORD_TRIES_MINUTES],
+      )
+    ).rows[0].n,
+  );
+
+const countWrongPassword = (pool: pg.Pool, email: string) =>
+  pool.query('insert into sign_in_links (email_hash, waitlisted) values ($1, true)', [
+    addressHash(`password ${email}`),
+  ]);
+
+/**
+ * Confirm the address of a password account and start a session: what the button on the page in
+ * the sign-up email does. It takes the emailed link and the password chosen at sign-up, both.
+ * Anyone can sign up with an address that is not theirs; if the link alone confirmed it, its
+ * owner pressing the button would make a stranger's password work. With the password asked for,
+ * only whoever chose it and can read the address's mail can confirm.
+ *
+ * 'invalid': the link is not the service's own, has expired, or is for an account with no
+ * password (its owner signed in by link since, which removed it). 'wrong': not the password;
+ * nothing is confirmed, and it counts as a wrong password at sign-in does. 'held': too many of
+ * those, so the password was not looked at.
+ */
+export async function confirmSignUp(
+  auth: Auth,
+  pool: pg.Pool,
+  token: string,
+  password: string,
+  headers: Headers,
+): Promise<Headers | 'invalid' | 'wrong' | 'held'> {
+  const context = await auth.$context;
+  // The signature first: without the emailed link, no password is looked at.
+  const email = (await verifyJWT<{ email?: unknown }>(token, context.secret))?.email;
+  if (typeof email !== 'string') return 'invalid';
+  if ((await passwordTries(pool, email)) >= PASSWORD_TRIES) return 'held';
+  const found = await context.internalAdapter.findUserByEmail(email, { includeAccounts: true });
+  const hash = found?.accounts.find((a) => a.providerId === 'credential')?.password;
+  if (!hash) return 'invalid';
+  if (!(await context.password.verify({ hash, password }))) {
+    await countWrongPassword(pool, email);
+    return 'wrong';
+  }
+  try {
+    return (await auth.api.verifyEmail({ query: { token }, headers, returnHeaders: true })).headers;
+  } catch {
+    return 'invalid';
+  }
+}
+
 /** Take the newest sign-in link off the record for an address: it was not sent after all. */
 export async function forgetSignInLink(pool: pg.Pool, email: string): Promise<void> {
   await pool.query(
     `delete from sign_in_links where ctid = (
-       select ctid from sign_in_links where email_hash = $1 order by sent_at desc limit 1
+       select ctid from sign_in_links where email_hash = $1 and not waitlisted order by sent_at desc limit 1
      )`,
     [addressHash(email)],
   );
@@ -247,6 +529,7 @@ export async function maySendSignInLink(
   pool: pg.Pool,
   email: string,
   perHour = SIGN_IN_EMAILS_PER_HOUR,
+  waitlisted = false,
 ): Promise<'ok' | 'address' | 'busy'> {
   const hash = addressHash(email);
   const client = await pool.connect();
@@ -274,12 +557,15 @@ export async function maySendSignInLink(
     if (rows.length && tokens < 1) answer = 'address';
     else {
       const { rows: n } = await client.query<{ n: string }>(
-        "select count(*) as n from sign_in_links where sent_at > now() - interval '1 hour'",
+        "select count(*) as n from sign_in_links where not waitlisted and sent_at > now() - interval '1 hour'",
       );
       if (Number(n[0].n) >= perHour) answer = 'busy';
     }
     if (answer === 'ok')
-      await client.query('insert into sign_in_links (email_hash) values ($1)', [hash]);
+      await client.query('insert into sign_in_links (email_hash, waitlisted) values ($1, $2)', [
+        hash,
+        waitlisted,
+      ]);
     await client.query('commit');
     return answer;
   } catch (err) {
@@ -307,6 +593,31 @@ export async function signInLinkAddress(auth: Auth, token: string): Promise<stri
     return null;
   }
 }
+
+/**
+ * Whether a password reset link can still be used. Only reads, as `signInLinkAddress` does: the
+ * page that asks for the new password says so first if the link is spent.
+ */
+export async function resetLinkGood(auth: Auth, token: string): Promise<boolean> {
+  const context = await auth.$context;
+  const row = await context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+  return Boolean(row && row.expiresAt.getTime() > Date.now());
+}
+
+/**
+ * The address an emailed confirmation is for, partly hidden, or null if it cannot be read. Read
+ * without checking the signature: this is only what the confirm page shows, and the page's action
+ * is what checks it.
+ */
+export const confirmationAddress = (token: string): string | null => {
+  try {
+    return hiddenAddress(
+      JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).email,
+    );
+  } catch {
+    return null;
+  }
+};
 
 /**
  * An address as a page that anyone can open shows it: the first letter and the domain. Enough

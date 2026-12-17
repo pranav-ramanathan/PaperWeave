@@ -167,7 +167,7 @@ test("Caddy sends the built files precompressed, compresses the app's answers, a
       '-e',
       'CADDY_TLS=internal',
       '-v',
-      `${resolve(INFRA, 'prod/Caddyfile')}:${mount('/Caddyfile').target}:ro`,
+      `${resolve(INFRA, 'prod/caddy')}:${mount('/caddy').target}:ro`,
       '-v',
       `${join(dir, 'static')}:${mount('/static').target}:ro`,
       caddy.image!,

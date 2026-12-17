@@ -1,350 +1,648 @@
 /*
- * The history page (app/projects/[id]/history), drawn in the new look for everyone who reaches it:
- * it has no classic version. Read next.css first: every selector here is prefixed with
+ * The history page (app/projects/[id]/history): the paper's record, printed on one sheet. Read
+ * .claude/design/DESIGN.md and next/sheet.css first. Every selector here is prefixed with
  * :where([data-ui='next']), and `:root` stands for that element, which on this page is
- * <main class='page history'>. Every rule starts with `:root.history` so that it reaches no other
- * page. Two parts side by side on a wide window, the timeline and the sheet that holds the
- * comparison; stacked on a narrow one, in that order (the versions list of PLAN.md section 14.1
- * is not built yet and would go before them).
+ * <main class='page history'>. A rule that starts with `:root.history` reaches no other page.
+ *
+ * The sheet holds, in the order a person wants them: the ledger of revisions (a booktabs table
+ * with leaders from each name to when it was made), comparing two of them (a sentence with two
+ * blanks, then the changes set as a proof with corrections), and the versions (next/versions.css).
+ *
+ * `.proof` and `.file-diff` at the foot are the marks of components/file-diffs.tsx, wherever it is
+ * drawn: here, and on the page of two revisions (revisions/[rev]/diff/[other]).
  */
 
-:root.history {
-  min-height: 100vh;
-  background: var(--background);
+/* The desk holds the sheet's margins, so it reaches the foot of a long page. */
+:root:is(.history, .merge, .revisions, .check-page) > .desk,
+:root:is(.history, .merge, .revisions, .check-page) .desk {
+  display: flow-root;
 }
 
-:root.history .history-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  max-width: 90rem;
-  margin-inline: auto;
-}
-@media (min-width: 64rem) {
-  :root.history .history-grid {
-    grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr);
+@media (max-width: 40rem) {
+  /* A button, a field and a choice are as tall as a finger by the width, not by the pointer, so
+     the page is one height however it is pointed at and the desk ends where the page does. */
+  :root:is(.history, .merge, .revisions, .check-page)
+    :is(.group\/button, [data-slot='input'], [data-slot='native-select']) {
+    min-height: 2.5rem;
+  }
+
+  /* The bar on a phone is one row: the mark, then the controls. The paper's name is printed under
+     the title, so the crumb is not drawn, and the word beside the mark is kept for a screen reader
+     where the controls need its room. A long version name is cut at the edge of its button. */
+  :root:is(.history, .merge) .desk-bar {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  :root:is(.history, .merge) .desk-bar > nav {
+    display: none;
+  }
+  :root:is(.history, .merge) .desk-bar > a:first-child {
+    flex: none;
+  }
+  :root.history .desk-bar > a:first-child > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :root:is(.history, .merge) .desk-bar > div {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  :root:is(.history, .merge) .desk-bar > div > * {
+    flex: none;
+  }
+  :root.history .desk-bar > div > button[aria-haspopup='menu'] {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    min-width: 0;
+    overflow: hidden;
   }
 }
 
-:root.history h2 {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.375rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+/* What a form on one of these sheets said: a line of text; a problem has a rule at its left. */
+:root :is(.history-said, .merge-said, .check-said) {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+:root :is(.history-said, .merge-said, .check-said) > [role] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root :is(.history-said, .merge-said, .check-said) > [role='alert'] {
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--finding);
+}
+:root :is(.history-said, .merge-said, .check-said) > [role] > svg {
+  display: none;
 }
 
-/* The timeline, on the desk colour. */
-:root.history .history-line {
-  display: grid;
-  align-content: start;
-  gap: 1rem;
-  padding: 1.5rem 1rem 3rem;
-  min-width: 0;
+/* The title, and whose history this is. */
+:root.history .history-head {
+  margin-bottom: 2rem;
 }
-:root.history .history-said {
-  display: grid;
-  gap: 0.5rem;
-}
-:root.history .history-save {
-  display: grid;
-  gap: 0.375rem;
-}
-:root.history .history-save > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-:root.history .history-save input {
-  flex: 1 1 12rem;
-}
-:root.history .history-empty {
-  display: grid;
-  gap: 1rem;
-  color: var(--muted-foreground);
-}
-:root.history .history-now {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-}
-:root.history .history-days {
-  display: grid;
-  gap: 1.5rem;
-}
-:root.history .history-day h3 {
-  margin-bottom: 0.5rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-:root.history .history-day > ol {
-  position: relative;
-  display: grid;
-}
-/* The rule the dots hang on. */
-:root.history .history-day > ol::before {
-  content: '';
-  position: absolute;
-  top: 0.75rem;
-  bottom: 0.75rem;
-  left: 0.875rem;
-  width: 1px;
-  background: var(--border);
-}
-:root.history .history-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
-  gap: 0 0.75rem;
-  padding: 0.5rem 0;
-}
-:root.history .history-body {
-  min-width: 0;
-  font-size: 0.875rem;
+:root .sheet-of {
+  margin-top: 0.5rem;
+  font-family: var(--font-roman);
+  font-size: 1.3125rem;
+  font-style: italic;
+  line-height: 1.3;
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
-:root.history .history-title {
-  color: var(--foreground);
+
+/* Saving a revision under a name: one blank and the sheet's one filled button. */
+:root.history .history-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-bottom: 2.5rem;
 }
-:root.history .history-named .history-name,
-:root.history .history-merge .history-name {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.125rem;
-  font-weight: 650;
-  line-height: 1.25;
-}
-:root.history .history-restore .history-name {
-  font-weight: 600;
-}
-:root.history .history-number {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 400;
-}
-:root.history .history-note {
-  display: block;
-}
-:root.history .history-dot {
-  position: relative;
-  z-index: 1;
+:root.history .history-save > div {
   display: grid;
-  place-items: center;
-  align-self: start;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 999px;
-  background: var(--background);
-  border: 1px solid var(--line-strong);
-  color: var(--foreground);
+  flex: 1 1 14rem;
+  gap: 0.125rem;
+  max-width: 26rem;
 }
-:root.history .history-named .history-dot {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-foreground);
+
+/* ===== The ledger ===== */
+
+:root.history .history-ledger {
+  border-top: 1.5px solid var(--pw-ink);
+  border-bottom: 1.5px solid var(--pw-ink);
+  padding-bottom: 0.75rem;
+  /* The width kept at the end of every row for what is pressed there. */
+  --history-acts: 7.5rem;
 }
-:root.history .history-restore .history-dot {
-  border-color: var(--comment-line);
-  color: var(--comment);
+/* The head: small capitals over a light rule. The section's heading is its first column. */
+:root.history .history-cols {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.375rem 0 0.3125rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--pw-ink) 55%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
 }
-:root.history .history-merge .history-dot {
-  border-color: var(--proposal-line);
-  color: var(--proposal);
+:root.history .history-cols .caps {
+  font-size: 0.9375rem;
 }
-:root.history .history-run > .history-dot {
-  width: 0.625rem;
-  height: 0.625rem;
-  margin: 0.4rem 0 0 0.6875rem;
-  background: var(--line-strong);
-  border: 0;
+:root.history .history-cols > span {
+  /* Over the dates, which end where the row's instruments begin. */
+  margin-right: var(--history-acts);
 }
-:root.history .history-dot svg {
-  width: 0.875rem;
-  height: 0.875rem;
+:root.history .history-empty {
+  padding: 1.25rem 0 0.75rem;
+  color: var(--muted-foreground);
+}
+
+:root.history .history-days,
+:root.history .history-day > ol {
+  display: grid;
+}
+/* A day: its name in small capitals, as a table's group label. */
+:root.history .history-day > h3 {
+  margin-top: 1.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+}
+
+/* One entry: the name, leaders, when and by whom; then what is pressed; then notes under it. */
+:root.history .history-row {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(1.5rem, 1fr) fit-content(45%) var(--history-acts);
+  grid-template-areas:
+    'title lead made acts'
+    'body body body acts';
+  align-items: baseline;
+  padding: 0.5625rem 0;
+  min-width: 0;
+}
+:root.history .history-title {
+  grid-area: title;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root.history .history-row > .leaders {
+  grid-area: lead;
+  /* A grid item, not a flex one: it is as tall as its dots and sits on the line. */
+  align-self: end;
+  margin-bottom: 0.4em;
+}
+:root.history .history-made {
+  grid-area: made;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-family: var(--font-roman);
+  font-size: 1.125rem;
+  line-height: 1.25;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+:root.history .history-acts,
+:root.history .history-run-toggle {
+  grid-area: acts;
+  justify-self: end;
 }
 :root.history .history-acts {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.125rem;
+  /* On the first line, whatever is under it. */
+  align-self: start;
 }
-/* Revisions of a run, once it is open: under the run, in the same column as its text. */
-:root.history .history-run-rows {
-  grid-column: 2 / -1;
+:root.history .history-body {
+  grid-area: body;
   display: grid;
-  margin-top: 0.25rem;
-  padding-left: 0.75rem;
-  border-left: 1px solid var(--border);
+  gap: 0.125rem;
+  margin-top: 0.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:root.history .history-body:empty {
+  display: none;
+}
+:root.history .history-note {
+  display: block;
+  font-size: inherit;
+}
+/* The number of a named revision: after its name, small and quiet. */
+:root.history .history-name + .history-number,
+:root.history .history-title > .history-number.caps {
+  margin-left: 0.375rem;
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+/* The paper as it is now is not a revision yet: it is said in italic, first. */
+:root.history .history-now {
+  grid-template-areas: 'title lead made acts';
+}
+:root.history .history-now .history-name {
+  grid-area: title;
+  font-style: italic;
+}
+/* Revisions nobody named are lesser entries: lighter, and a run of them is one line. */
+:root.history .history-run > .history-title .history-name,
+:root.history .history-auto .history-number {
+  color: var(--muted-foreground);
+  font-size: 1.1875rem;
 }
 :root.history .history-run {
-  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title lead made acts'
+    'body body body acts'
+    'rows rows rows rows';
 }
-:root.history .history-auto {
-  grid-template-columns: minmax(0, 1fr) auto;
+/* The revisions of a run, once it is open: under it, set in from the margin. */
+:root.history .history-run-rows {
+  grid-area: rows;
+  display: grid;
+  margin: 0.25rem 0 0.25rem 1.5rem;
+  --history-acts: 7.5rem;
 }
 :root.history .history-more {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
+  margin-top: 0.75rem;
 }
 
-/* The sheet: the comparison, on the PDF desk colour. */
-:root.history .history-sheet {
-  display: grid;
-  align-content: start;
-  gap: 1rem;
-  padding: 1.5rem 1rem 3rem;
-  min-width: 0;
-  background: var(--desk);
-  border-top: 1px solid var(--border);
-  min-height: 20rem;
+/* What is pressed on a row: a quiet link; pressed, it is ruled round. */
+:root.history .history-compare,
+:root.history .history-run-toggle {
+  min-height: 1.75rem;
+  padding-inline: 0.375rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
 }
-@media (min-width: 64rem) {
-  :root.history .history-sheet {
-    min-height: calc(100vh - 3rem);
-    border-top: 0;
-    border-left: 1px solid var(--border);
-    padding-inline: 1.5rem;
+:root.history .history-compare[aria-pressed='true'] {
+  border-color: var(--pw-ink);
+  color: var(--foreground);
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root.history :is(.history-compare, .history-run-toggle):hover {
+    color: var(--foreground);
   }
 }
-:root.history .history-picker,
-:root.history .history-diff {
+
+/* ===== Comparing two revisions ===== */
+
+:root.history .history-sheet {
   display: grid;
   gap: 1rem;
-  padding: 1.25rem;
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-rest);
+  min-width: 0;
+  margin-top: 3rem;
+}
+:root.history .history-picker {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
 }
 :root.history .history-says {
-  min-height: 1.25rem;
   color: var(--muted-foreground);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 :root.history .history-says:empty {
   display: none;
 }
-:root.history .history-lists {
-  display: grid;
-  gap: 0.75rem;
-}
-@media (min-width: 40rem) {
-  :root.history .history-lists {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-:root.history .history-lists label {
-  margin-bottom: 0.25rem;
-}
-:root.history .history-picker > button {
-  justify-self: start;
-}
-:root.history .history-diff h3 {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.375rem;
-  font-weight: 650;
-  line-height: 1.2;
-}
-:root.history .history-diff section {
-  display: grid;
-  gap: 0.5rem;
-}
-:root.history .history-diff h4 {
+/* A sentence with two blanks in it, and the button that reads it. */
+:root.history .history-sentence {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+:root.history .history-blank {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+/* What is chosen, and the button that reads the sentence, are instruments: the sans face. */
+:root.history .history-sentence :is(select, button) {
+  font-family: var(--font-sans);
+}
+/* A long name stops short of the list's arrow. */
+:root.history .history-picker select {
+  padding-right: 1.75rem;
+  text-overflow: ellipsis;
+}
+:root.history .history-sentence > button {
+  margin-left: 0.25rem;
+}
+/* The other way to choose: labelled blanks side by side, for another version. */
+:root.history .history-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+}
+:root.history .history-fields > div:not(.history-lists),
+:root.history .history-lists > div {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.125rem;
+  max-width: 22rem;
+  min-width: 0;
+}
+:root.history .history-lists {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+:root.history .history-diff {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+  margin-top: 1rem;
+}
+/* Which two: a caption over the changes, in italic as a figure's is. */
+:root.history .history-caption {
+  font-family: var(--font-roman);
+  font-size: 1.3125rem;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.25;
+}
+:root.history .history-restore-again {
+  justify-self: start;
+  padding-inline: 0;
+}
+
+:root.history .history-across {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin-top: 2rem;
+}
+
+/* ===== On a phone: two lines to a row, no leaders ===== */
+
+@media (max-width: 40rem) {
+  :root.history .history-ledger,
+  :root.history .history-run-rows {
+    --history-acts: auto;
+  }
+  :root.history .history-row,
+  :root.history .history-now,
+  :root.history .history-run {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title acts'
+      'made made'
+      'body body';
+  }
+  :root.history .history-run {
+    grid-template-areas:
+      'title acts'
+      'made made'
+      'body body'
+      'rows rows';
+  }
+  :root.history .history-row > .leaders {
+    display: none;
+  }
+  :root.history .history-made {
+    font-size: 1.0625rem;
+    text-align: left;
+  }
+  :root.history .history-cols > span {
+    display: none;
+  }
+  :root.history .history-run-rows {
+    margin-left: 0.75rem;
+  }
+  :root.history .history-blank {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* ===== The changes to a file, as a proof with corrections (components/file-diffs.tsx) ===== */
+
+:root .file-diff {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+}
+/* A hairline between files. */
+:root .file-diff + .file-diff {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+:root .file-diff > :is(h2, h3, h4, h5) {
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
-:root.history .history-diff h4 code {
-  font-family: var(--pw-font-mono), ui-monospace, Menlo, monospace;
+:root .file-diff > :is(h2, h3, h4, h5) code {
+  font: inherit;
 }
-:root.history .history-diff .role {
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  background: var(--secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
+/* What happened to the file: small capitals after its name, not a tag. */
+:root .file-diff > :is(h2, h3, h4, h5) .role {
+  margin-left: 0.375rem;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
 }
-:root.history .history-diff button {
-  justify-self: start;
-}
-:root.history .diff {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  overflow-x: auto;
-  padding: 0.25rem 0;
-  font-family: var(--pw-font-mono), ui-monospace, Menlo, monospace;
+:root .file-diff > p {
+  max-width: 40rem;
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
-  line-height: 1.55;
+  line-height: 1.4;
 }
-:root.history .diff > span {
+
+/* LaTeX source in the mono face, on the sheet itself: no box round it. */
+:root .diff.proof {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+:root .diff.proof > span {
   display: block;
   /* A wrapped line hangs under its text, not under the + or -. */
-  padding: 0 0.75rem 0 calc(0.75rem + 2ch);
+  padding: 0 0 0 2ch;
+  background: none;
   text-indent: -2ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-:root.history .diff .gap {
-  padding-left: 0.75rem;
-  text-indent: 0;
+/* Where a run of lines is in the file: a note in the margin's voice. */
+:root .diff.proof .gap {
+  padding: 0;
   color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  text-indent: 0;
 }
-:root.history .diff .added {
-  background: color-mix(in oklch, var(--added) 45%, transparent);
+:root .diff.proof .gap:not(:first-child) {
+  margin-top: 0.75rem;
 }
-:root.history .diff .removed {
-  background: color-mix(in oklch, var(--removed) 45%, transparent);
+/* Struck through: what went. Underlined: what came. The + and - say it too. */
+:root .diff.proof .removed,
+:root .diff.proof .added.part,
+:root .diff.proof .removed.part {
+  color: var(--foreground);
 }
-:root.history .diff ins {
-  background: var(--added);
+:root .diff.proof .removed > .t,
+:root .diff.proof del {
+  color: var(--finding);
+  font-weight: 400;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
-:root.history .diff del {
+:root .diff.proof .added > .t,
+:root .diff.proof ins {
+  color: var(--ok);
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+/* The mark is the line through or under the words, so the line itself keeps its weight. */
+:root .diff.proof > span {
+  font-weight: 400;
+}
+/* A word that changed within a line that changed: the mark, and its wash. */
+:root .diff.proof del {
   background: var(--removed);
 }
+:root .diff.proof ins {
+  background: var(--added);
+}
 
-/* Comparing with another version: the same cards as the comparison above it, stacked. */
-:root.history .history-across {
+/* ===== Two revisions on a sheet of their own (revisions/[rev]/diff/[other]) ===== */
+
+:root.revisions .revisions-files {
   display: grid;
-  gap: 1rem;
+  gap: 1.5rem;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1.5px solid var(--pw-ink);
+}
+
+/* ===== The checks before submitting (app/projects/[id]/submit): a referee's checklist ===== */
+
+:root.check-page .check-head {
+  margin-bottom: 2rem;
+}
+:root.check-page .check-verdict {
+  margin-bottom: 1.5rem;
+}
+/* The list, ruled above and below as a table is. */
+:root.check-page .check-list {
+  display: grid;
+  gap: 1.75rem;
+  padding: 1.25rem 0;
+  border-top: 1.5px solid var(--pw-ink);
+  border-bottom: 1.5px solid var(--pw-ink);
+}
+:root.check-page .check-list > section {
+  display: grid;
+  gap: 0.25rem;
+}
+:root.check-page .check-list > section > h2 {
+  margin-bottom: 0.375rem;
+}
+/* What passes is the quiet part: after a hairline when something comes before it. */
+:root.check-page .check-list > section + .check-passing {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+:root.check-page .check-line {
+  display: flex;
+  align-items: baseline;
+  padding: 0.3125rem 0;
   min-width: 0;
 }
-:root.history .history-across h3 {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.25rem;
-  font-weight: 650;
-  line-height: 1.2;
+:root.check-page .check-line > .sheet-entry {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-:root.history .history-across .history-diff h4 {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.125rem;
-  font-weight: 650;
-  line-height: 1.25;
+:root.check-page .check-passing .sheet-entry {
+  font-size: 1.1875rem;
 }
-:root.history .history-across .history-diff h5 {
+/* The result: small capitals at the end of the line. Only a mark has a colour. */
+:root.check-page .check-result {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 1.0625rem;
+}
+:root.check-page .check-result.is-ok {
+  color: var(--ok);
+}
+:root.check-page .check-result.is-problem {
+  color: var(--finding);
+}
+:root.check-page .check-result.is-warning {
+  color: var(--foreground);
+}
+/* What a check found: under its line, set in from the margin. */
+:root.check-page .report {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 44rem;
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  list-style: none;
+}
+:root.check-page .report li {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+:root.check-page .report li::before {
+  content: '';
+  position: absolute;
+  top: 0.7em;
+  left: -1rem;
+  width: 0.375rem;
+  border-top: 1px solid var(--muted-foreground);
+}
+:root.check-page .report code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+/* The foot: the one thing to do, then the lesser downloads as links. */
+:root.check-page .check-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.75rem;
+  font-size: 0.875rem;
 }
-:root.history .history-across .history-diff h5 code {
-  font-family: var(--pw-font-mono), ui-monospace, Menlo, monospace;
+:root.check-page .check-foot:empty {
+  display: none;
 }
-:root.history .history-across .history-diff .role {
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  background: var(--secondary);
-  font-size: 0.75rem;
-  font-weight: 500;
+:root.check-page .check-foot > form {
+  margin-left: auto;
 }
-:root.history .history-across .history-picker > button {
-  justify-self: start;
+:root.check-page .check-foot > form:first-child {
+  margin-left: 0;
+}
+:root.check-page .check-held {
+  margin-top: 0.75rem;
+}
+/* On a phone the leaders go: the result stays at the end of the line. */
+@media (max-width: 40rem) {
+  :root.check-page .check-foot > form {
+    margin-left: 0;
+  }
+  :root.check-page .check-line {
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  :root.check-page .check-line > .leaders {
+    display: none;
+  }
 }

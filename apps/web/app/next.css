@@ -37,6 +37,10 @@
 @import './next/papers.css';
 @import './next/workspace-shell.css';
 @import './next/assistant.css';
+@import './next/sheet.css';
+@import './next/landing.css';
+@import './next/slips.css';
+@import './next/sign-in.css';
 
 /*
  * Dark is on the scope element or on any element above it (<html data-theme='dark'>, which the
@@ -62,6 +66,13 @@
   --font-heading: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
   --font-serif: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
   --font-mono: var(--pw-font-mono), ui-monospace, Menlo, monospace;
+  /* Latin Modern, the paper's own type, for what is printed on a sheet (next/sheet.css). */
+  --font-roman: var(--pw-font-roman), 'Latin Modern Roman', 'Iowan Old Style', Georgia, serif;
+  --font-titling: var(--pw-font-titling), var(--pw-font-roman), 'Iowan Old Style', Georgia, serif;
+  --font-caps: var(--pw-font-caps), var(--pw-font-roman), 'Iowan Old Style', Georgia, serif;
+  --color-ink: var(--pw-ink);
+  --color-ink-on: var(--pw-ink-on);
+  --color-sheet: var(--pw-sheet);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -117,6 +128,7 @@
   /* rest: sheets and cards. lift: menus, dialogs, the current card. Nothing else casts a shadow. */
   --shadow-rest: 0 1px 2px rgb(22 29 26 / 0.07), 0 0 0 1px rgb(22 29 26 / 0.03);
   --shadow-lift: 0 6px 18px rgb(22 29 26 / 0.12);
+  --shadow-sheet: var(--pw-shadow-sheet);
   /* Motion: 120 ms for hover and press, 180 ms for menus, dialogs and cards. */
   --ease-pw: cubic-bezier(0.2, 0, 0, 1);
 }
@@ -169,6 +181,13 @@
   --added: #d5f0dc;
   --removed: #fbdcd8;
   --desk: #dfe4e1;
+  /* Printed matter: the ink, what is written on ink, the sheet and how it lies on the desk. */
+  --pw-ink: #161d1a;
+  --pw-ink-on: #ffffff;
+  --pw-sheet: #ffffff;
+  --pw-shadow-sheet:
+    0 0 0 1px rgb(22 29 26 / 0.05), 0 1px 1px rgb(22 29 26 / 0.05),
+    0 14px 30px -18px rgb(22 29 26 / 0.28);
   --pw-fast: 120ms;
   --pw-base: 180ms;
 }
@@ -229,6 +248,10 @@
   --added: #1d4a2e;
   --removed: #5a2520;
   --desk: #0c0f0d;
+  --pw-ink: #e8ece9;
+  --pw-ink-on: #121614;
+  --pw-sheet: #1a1f1c;
+  --pw-shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.07), 0 14px 30px -18px rgb(0 0 0 / 0.7);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -281,6 +304,10 @@
     --added: #1d4a2e;
     --removed: #5a2520;
     --desk: #0c0f0d;
+    --pw-ink: #e8ece9;
+    --pw-ink-on: #121614;
+    --pw-sheet: #1a1f1c;
+    --pw-shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.07), 0 14px 30px -18px rgb(0 0 0 / 0.7);
   }
 }
 
@@ -304,7 +331,7 @@
   }
   /* A solid focus outline everywhere, as the app has today: stronger than the kit's soft ring. */
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--pw-ink);
     outline-offset: 2px;
   }
   /* Nothing animates and nothing transitions. Not "a duration of 0.01 ms": an element that had no

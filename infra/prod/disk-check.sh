@@ -8,6 +8,13 @@ case "$used" in
 esac
 echo "disk check: / is ${used}% used"
 if [ "$used" -gt 75 ]; then
-  exec "$(dirname "$0")/alert.sh" "PaperWeave disk usage is high on $(hostname)" \
+  cd "$(dirname "$0")"
+  today=$(date -u +%F)
+  stamp=.disk-alert-day
+  if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$today" ]; then
+    exit 0
+  fi
+  ./alert.sh "PaperWeave disk usage is high on $(hostname)" \
     "The root filesystem (/) is ${used}% used. The alert threshold is 75%."
+  printf '%s\n' "$today" > "$stamp"
 fi

@@ -95,13 +95,15 @@ test('one address is sent a burst of links, then one every six minutes, whoever 
 });
 
 test('with the mail down, a sign-in link is not counted and an invitation is not left behind', async () => {
-  // Sign-in: the request fails, and the address has nothing on record against it.
+  // Delivery starts after the response. A failed send gives its reservation back.
+  const pending: (() => Promise<void>)[] = [];
   const down = createAuth(
     t.pool,
     async () => {
       throw new Error('the mail server did not answer');
     },
     TEST_ENV,
+    (send) => pending.push(send),
   );
   const asked = await down.handler(
     new Request(`${TEST_ENV.BETTER_AUTH_URL}/api/auth/sign-in/magic-link`, {
@@ -110,7 +112,9 @@ test('with the mail down, a sign-in link is not counted and an invitation is not
       body: JSON.stringify({ email: 'mail-down@example.org' }),
     }),
   );
-  expect(asked.ok).toBe(false);
+  expect(asked.ok).toBe(true);
+  expect(pending).toHaveLength(1);
+  await pending[0]();
   for (let i = 0; i < 3; i++)
     expect(await maySendSignInLink(t.pool, 'mail-down@example.org')).toBe('ok');
 

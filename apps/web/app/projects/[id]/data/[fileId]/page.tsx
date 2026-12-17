@@ -76,7 +76,7 @@ export default async function Describe({
           {approved.approvedAt.slice(0, 10)}. Look at it again and approve this version.
         </Say>
       )}
-      <form action={approveDatasetAction.bind(null, id, fileId)}>
+      <form className="blanks" action={approveDatasetAction.bind(null, id, fileId)}>
         <input type="hidden" name="version" value={version} />
         <Wide label="Table of columns">
           <table>

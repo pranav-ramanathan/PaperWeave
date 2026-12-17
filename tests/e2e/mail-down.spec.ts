@@ -97,9 +97,7 @@ test('with the mail server not answering, a comment mentioning two people is sav
   });
 });
 
-test('with the mail server not answering, a sign-in link fails soon and says why', async ({
-  browser,
-}) => {
+test('sign-in answers without waiting for a stalled mail server', async ({ browser }) => {
   test.setTimeout(120_000);
   const visitor = await person(browser, 'down-signin');
   await visitor.page.goto('/sign-in');
@@ -107,13 +105,10 @@ test('with the mail server not answering, a sign-in link fails soon and says why
   await withMailPaused(async () => {
     const started = Date.now();
     await visitor.page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-    await expect(visitor.page.locator('main [role=alert]')).toHaveText(
-      'The link could not be sent: the email service did not answer. Try again in a few minutes.',
-      { timeout: 20_000 },
-    );
-    expect(Date.now() - started, 'the time to fail').toBeLessThan(20_000);
+    await expect(visitor.page.getByRole('status')).toContainText('Check', { timeout: 5_000 });
+    expect(Date.now() - started, 'the time to answer').toBeLessThan(5_000);
   });
-  // Not blamed on the address, and not counted against it: once the server answers, it works.
-  await visitor.page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-  await expect(visitor.page.getByRole('status')).toContainText('Check');
+  // Delivery can complete once the mail server is running again.
+  await visitor.page.goto(await emailedLink(visitor.email, '/sign-in/confirm'));
+  await expect(visitor.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 });

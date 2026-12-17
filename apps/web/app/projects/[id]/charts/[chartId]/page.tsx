@@ -138,7 +138,10 @@ export default async function ChartPage({
         </Say>
       ) : (
         writer && (
-          <form action={saveChartAction.bind(null, id, chart?.id ?? null, dataset.fileId)}>
+          <form
+            className="blanks"
+            action={saveChartAction.bind(null, id, chart?.id ?? null, dataset.fileId)}
+          >
             {!chart && (
               <>
                 <label>

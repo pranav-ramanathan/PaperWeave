@@ -1,17 +1,14 @@
 import type { Metadata } from 'next';
-import { SmallPage } from '../../components/small-page';
+import { PublicSheet } from '../landing/PublicSheet';
 
 // The text of docs/legal/terms.md, kept here as JSX: the app has no markdown renderer.
 export const metadata: Metadata = { title: 'Terms of use' };
 
-const LEGAL_SHEET =
-  '[&_h2]:mt-2 [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_td]:border-t [&_td]:py-1 [&_td]:pr-3 [&_td]:align-top [&_th]:py-1 [&_th]:pr-3 [&_th]:text-left';
-
 export default function Terms() {
   return (
-    <SmallPage wide className={LEGAL_SHEET}>
-      <h1>Terms of use</h1>
-      <p className="text-muted-foreground">Last updated 17 December 2026</p>
+    <PublicSheet>
+      <h1 className="sheet-title">Terms of use</h1>
+      <p className="doc-date">Last updated 17 December 2026</p>
       <p>
         These terms are an agreement between you and Pranav Ramanathan, who runs PaperWeave as an
         individual in the United Kingdom (“we”). By using PaperWeave you accept them.
@@ -74,10 +71,10 @@ export default function Terms() {
 
       <h2>Ending</h2>
       <p>
-        You can stop using PaperWeave at any time. To request account deletion, email{' '}
-        <a href="mailto:privacy@paperweave.tech">privacy@paperweave.tech</a>. We may suspend or end
-        your account if you break these terms, or close the beta. Where we can, we will give you
-        notice so you can download your papers.
+        You can stop using PaperWeave at any time. Delete your account at{' '}
+        <a href="/account">/account</a>. We may suspend or end your account if you break these
+        terms, or close the beta. Where we can, we will give you notice so you can download your
+        papers.
       </p>
 
       <h2>Changes</h2>
@@ -98,6 +95,6 @@ export default function Terms() {
         <a href="mailto:privacy@paperweave.tech">privacy@paperweave.tech</a>. See also our{' '}
         <a href="/privacy">privacy policy</a>.
       </p>
-    </SmallPage>
+    </PublicSheet>
   );
 }

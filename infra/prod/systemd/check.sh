@@ -18,24 +18,26 @@ grep -Fx 'TimeoutStartSec=6h' systemd/paperweave-backup.service
 grep -Fx 'OnCalendar=*-*-* 03:15:00 UTC' systemd/paperweave-backup.timer
 grep -Fx 'Persistent=true' systemd/paperweave-backup.timer
 grep -Fx 'OnCalendar=hourly' systemd/paperweave-disk-check.timer
-grep -Fx 'docker image prune -f' deploy.sh
 
 # Exercise the real rclone sync and retention against local directories.
 rclone_bin=$(command -v rclone)
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 export fixture rclone_bin
-mkdir -p "$fixture/bin" "$fixture/dumps" "$fixture/live/paperweave/tmp" \
+mkdir -p "$fixture/bin" "$fixture/dumps" "$fixture/live/paperweave/tmp" "$fixture/prod" "$fixture/tex" \
   "$fixture/offsite/store" "$fixture/offsite/db" \
   "$fixture/offsite/store-deleted/"{20261117T031459Z,20261117T031500Z}
 cp backup.sh alert.sh disk-check.sh "$fixture/"
+cp deploy.sh "$fixture/prod/"
+cp ../tex/Dockerfile "$fixture/tex/"
 printf 'keep me\n' > "$fixture/live/paperweave/live"
 printf 'ignore me\n' > "$fixture/live/paperweave/tmp/upload"
 printf 'lost from the store\n' > "$fixture/offsite/store/lost"
 printf 'expire me\n' > "$fixture/offsite/store-deleted/20261117T031459Z/old"
 printf 'keep me\n' > "$fixture/offsite/store-deleted/20261117T031500Z/boundary"
 touch -t 202001010000 "$fixture/offsite/store/lost" "$fixture/dumps/db-old.dump" \
-  "$fixture/offsite/db/db-old.dump"
+  "$fixture/offsite/db/db-old.dump" "$fixture/dumps/pre-deploy-old.dump"
+touch "$fixture/dumps/pre-deploy-recent.dump"
 cat > "$fixture/.env" <<ENV
 BACKUP_DIR=$fixture/dumps
 BACKUP_S3_ENDPOINT=local
@@ -52,12 +54,25 @@ cat > "$fixture/bin/date" <<'STUB'
 case "$*" in
   '-u +%Y%m%dT%H%M%SZ') echo 20261217T031500Z ;;
   '-u -d 30 days ago +%Y%m%d%H%M%S') echo 20261117031500 ;;
+  '-u +%F') echo "${TODAY:-2026-12-17}" ;;
   *) exit 2 ;;
 esac
 STUB
 cat > "$fixture/bin/docker" <<'STUB'
 #!/bin/sh
 set -eu
+case "$*" in
+  'image inspect '*) cksum < ../tex/Dockerfile | cut -d ' ' -f 1; exit ;;
+  'pull paperweave-app'|'run --rm --network none '*) exit 0 ;;
+  'compose ps -q postgres') exit 0 ;;
+  'compose up -d --wait --remove-orphans') echo up >> "$fixture/deploy-log"; exit 0 ;;
+  'compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile')
+    echo reload >> "$fixture/deploy-log"
+    exit "${RELOAD_STATUS:-0}"
+    ;;
+  'compose ps --format '*) exit 0 ;;
+  'image prune -f') echo prune >> "$fixture/deploy-log"; exit 44 ;;
+esac
 if [ "$*" = 'compose exec -T postgres pg_dump -U paperweave -d paperweave --format custom --no-owner' ]; then
   echo 'fixture dump'
 else
@@ -129,16 +144,54 @@ test ! -e "$fixture/offsite/store-deleted/20261217T031500Z"
 test ! -e "$fixture/offsite/store-deleted/20261117T031459Z"
 test -e "$fixture/offsite/store-deleted/20261117T031500Z/boundary"
 test ! -e "$fixture/dumps/db-old.dump"
+test ! -e "$fixture/dumps/pre-deploy-old.dump"
+test -e "$fixture/dumps/pre-deploy-recent.dump"
 test ! -e "$fixture/offsite/db/db-old.dump"
 echo 'Backup archive and retention passed'
 
 USED=75 "$fixture/disk-check.sh"
 test ! -e "$fixture/mail"
+if USED=76 CURL_STATUS=22 "$fixture/disk-check.sh"; then
+  echo 'expected disk alert failure when the HTTP request fails' >&2
+  exit 1
+fi
+rm "$fixture/mail"
 USED=76 "$fixture/disk-check.sh"
 grep -qF '"from":"PaperWeave \"Ops\" <alerts@example.test>","to":["owner@example.test"]' "$fixture/mail"
 grep -qF 'is 76% used' "$fixture/mail"
+rm "$fixture/mail"
+USED=77 "$fixture/disk-check.sh"
+test ! -e "$fixture/mail"
+USED=77 TODAY=2026-12-18 "$fixture/disk-check.sh"
+grep -qF 'is 77% used' "$fixture/mail"
 if CURL_STATUS=22 "$fixture/alert.sh" 'Backup failed' 'Check the journal.'; then
   echo 'expected alert failure when the HTTP request fails' >&2
   exit 1
 fi
 echo 'Disk threshold and alert passed'
+
+cat > "$fixture/prod/.env" <<ENV
+POSTGRES_PASSWORD=00000000000000000000000000000000
+S3_SECRET_KEY=00000000000000000000000000000000
+BETTER_AUTH_SECRET=00000000000000000000000000000000
+NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=00000000000000000000000000000000
+APP_DOMAIN=app.test
+SYNC_DOMAIN=sync.test
+FILES_DOMAIN=files.test
+CADDY_TLS=internal
+SMTP_URL=smtp://localhost
+EMAIL_FROM=alerts@example.test
+SIGNUP_ALLOW=*
+WORK_DIR=$fixture/work
+ENV
+if RELOAD_STATUS=43 "$fixture/prod/deploy.sh" --pull; then
+  echo 'expected deploy failure when Caddy reload fails' >&2
+  exit 1
+else
+  test "$?" -eq 43
+fi
+printf 'up\nreload\n' | cmp - "$fixture/deploy-log"
+: > "$fixture/deploy-log"
+"$fixture/prod/deploy.sh" --pull
+printf 'up\nreload\nprune\n' | cmp - "$fixture/deploy-log"
+echo 'Deploy reload and prune passed'

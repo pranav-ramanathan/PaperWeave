@@ -57,5 +57,5 @@ docker compose run --rm -T -e BACKUP_KEEP_DAYS="$keep" offsite '
   fi
   rclone delete offsite:db/ --min-age "${BACKUP_KEEP_DAYS}d"
 ' sh "$name" "$stamp" "$cutoff"
-find "$dir" -name 'db-*.dump' -mtime "+$((keep - 1))" -delete
+find "$dir" \( -name 'db-*.dump' -o -name 'pre-deploy-*.dump' \) -mtime "+$((keep - 1))" -delete
 echo "backup done: $name"

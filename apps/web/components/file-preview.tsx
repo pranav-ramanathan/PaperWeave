@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Download, ExternalLink, FileSpreadsheet, FileText, ImagePlus } from 'lucide-react';
 import Link from '../app/Go';
 import type { PaperFile } from '../lib/paperfiles';
 import { type ActiveEditorBridge, activeEditor, onActiveEditor } from '../lib/workspace-bus';
 import { Notice } from './notice';
-import { Badge } from './ui/badge';
 import { Button, buttonVariants } from './ui/button';
 import {
   Dialog,
@@ -138,7 +136,7 @@ function PdfFirstPageCanvas({ url, path }: { url: string; path: string }) {
   }, [url]);
 
   return (
-    <div ref={wrapRef} className="flex flex-col items-center gap-2 rounded-lg border bg-desk p-3">
+    <div ref={wrapRef} className="flex flex-col items-center gap-2 bg-desk p-3">
       {status === 'loading' && (
         <p className="text-xs text-muted-foreground" role="status">
           Loading PDF preview…
@@ -152,7 +150,7 @@ function PdfFirstPageCanvas({ url, path }: { url: string; path: string }) {
       <canvas
         ref={canvasRef}
         aria-label={`First page preview of ${path}`}
-        className={status === 'ready' ? 'max-w-full rounded bg-white shadow-rest' : 'hidden'}
+        className={status === 'ready' ? 'max-w-full bg-white shadow-sheet' : 'hidden'}
       />
       {pageCount !== null && <p className="text-xs text-muted-foreground">Page 1 of {pageCount}</p>}
     </div>
@@ -261,11 +259,11 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
 
         {data?.kind === 'image' && (
           <div className="flex flex-col items-center gap-3">
-            <div className="flex max-h-[55dvh] w-full items-center justify-center overflow-auto rounded-lg border bg-desk p-3">
+            <div className="flex max-h-[55dvh] w-full items-center justify-center overflow-auto bg-desk p-3">
               <img
                 src={data.rawUrl}
                 alt={data.path}
-                className="max-h-[48dvh] w-auto max-w-full rounded object-contain"
+                className="max-h-[48dvh] w-auto max-w-full object-contain"
               />
             </div>
           </div>
@@ -285,19 +283,18 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                     {data.totalRows === 1 ? 'row' : 'rows'} ({data.headers.length}{' '}
                     {data.headers.length === 1 ? 'column' : 'columns'})
                   </span>
-                  {data.totalRows > data.rows.length && (
-                    <Badge variant="outline">First {data.rows.length} rows</Badge>
-                  )}
+                  {data.totalRows > data.rows.length && <span>First {data.rows.length} rows</span>}
                 </div>
-                <div className="max-h-[45dvh] overflow-auto rounded-lg border bg-card">
+                {/* Ruled as booktabs rules a table: heavy above and below, light under the head. */}
+                <div className="max-h-[45dvh] overflow-auto border-y-[1.5px] border-ink">
                   <table className="w-full border-collapse text-left font-mono text-xs">
-                    <thead className="sticky top-0 bg-muted">
+                    <thead className="sticky top-0 bg-sheet shadow-[inset_0_-1px_0_color-mix(in_oklch,var(--pw-ink)_55%,transparent)]">
                       <tr>
                         {data.headers.map((header, idx) => (
                           <th
                             key={`${idx}-${header}`}
                             scope="col"
-                            className="border-b px-2.5 py-1.5 font-semibold whitespace-nowrap text-foreground"
+                            className="px-2.5 py-1.5 font-caps text-[0.9375rem] font-normal tracking-[0.045em] whitespace-nowrap text-foreground"
                           >
                             {header || `Column ${idx + 1}`}
                           </th>
@@ -306,7 +303,7 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                     </thead>
                     <tbody>
                       {data.rows.map((row, rIdx) => (
-                        <tr key={rIdx} className="border-b last:border-b-0 hover:bg-muted/40">
+                        <tr key={rIdx}>
                           {data.headers.map((_, cIdx) => (
                             <td
                               key={cIdx}
@@ -337,9 +334,8 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
         )}
 
         {(data?.kind === 'binary' || data?.kind === 'text') && (
-          <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-            <div className="flex items-center gap-2 font-medium text-foreground">
-              <FileText className="size-4 shrink-0" aria-hidden="true" />
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            <div className="font-medium text-foreground">
               <span>
                 {data.kind === 'binary'
                   ? 'This file cannot be edited as text.'
@@ -354,7 +350,6 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
           <div className="flex flex-wrap items-center gap-2">
             {canInsertGraphic && (
               <Button type="button" size="sm" onClick={handleInsertIncludegraphics}>
-                <ImagePlus className="size-3.5" aria-hidden="true" />
                 Insert \includegraphics
               </Button>
             )}
@@ -366,7 +361,6 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                   className={buttonVariants({ size: 'sm' })}
                   onClick={() => onOpenChange(false)}
                 >
-                  <FileSpreadsheet className="size-3.5" aria-hidden="true" />
                   Open in Data &amp; Charts
                 </Link>
                 {!data.readonly && (
@@ -389,7 +383,6 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                   rel="noopener noreferrer"
                   className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
-                  <ExternalLink className="size-3.5" aria-hidden="true" />
                   {data.kind === 'pdf' ? 'Open PDF' : 'Open image'}
                 </a>
                 <a
@@ -397,7 +390,6 @@ export function FilePreview({ projectId, file, open, onOpenChange, onInserted }:
                   download={fileNameOf(data.path)}
                   className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
-                  <Download className="size-3.5" aria-hidden="true" />
                   Download
                 </a>
               </>

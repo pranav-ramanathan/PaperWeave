@@ -247,7 +247,9 @@ test('a reviewer proposes a change; the owner accepts it, undoes that, and rejec
   ).toHaveCount(0);
   const file = owner.page.url();
   await owner.page.goto(`/projects/${paperId(owner.page)}/overview`);
-  const allow = owner.page.getByRole('checkbox', { name: /Allow passages of this paper/ });
+  const allow = owner.page.getByRole('checkbox', {
+    name: /Allow passages of this paper, including the open file, its outline, file names and bibliography, to be sent to Anthropic for AI assistance\. If the person asking has connected their own AI account, we send the text there instead\./,
+  });
   await expect(allow).not.toBeChecked();
   await allow.check();
   await owner.page

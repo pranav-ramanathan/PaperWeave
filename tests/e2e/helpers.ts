@@ -27,17 +27,32 @@ export const MAIL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 export const run = `${Date.now().toString(36)}w${process.env.TEST_PARALLEL_INDEX ?? '0'}`;
 export const address = (who: string) => `${who}-${run}@example.org`;
 
-/** The first link in the newest email sent to an address. */
-export async function emailedLink(to: string, containing: string): Promise<string> {
+/** The first link in the newest email sent to an address that has one, if any has come. */
+async function newestLink(to: string, containing: string): Promise<string | null> {
+  const found = await (
+    await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)
+  ).json();
+  for (const m of found.messages ?? []) {
+    const { Text } = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
+    const link = /https?:\/\/\S+/.exec(Text as string)?.[0];
+    if (link?.includes(containing)) return link;
+  }
+  return null;
+}
+
+/**
+ * The first link in the newest email sent to an address, waited for. `after` is the link that
+ * was the newest before the email was asked for: one that is still on its way is waited for,
+ * and the one before it is not taken for it.
+ */
+export async function emailedLink(
+  to: string,
+  containing: string,
+  after?: string | null,
+): Promise<string> {
   for (let i = 0; i < 40; i++) {
-    const found = await (
-      await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)
-    ).json();
-    for (const m of found.messages ?? []) {
-      const { Text } = await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json();
-      const link = /https?:\/\/\S+/.exec(Text as string)?.[0];
-      if (link?.includes(containing)) return link;
-    }
+    const link = await newestLink(to, containing);
+    if (link && link !== after) return link;
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`no email with a ${containing} link reached ${to}`);
@@ -50,6 +65,10 @@ export async function emailedLink(to: string, containing: string): Promise<strin
  * mention people and of invitations; every other test signs in with `signIn`.
  */
 export async function signInByEmail(page: Page, email: string) {
+  // The email is sent after the form has its answer. Someone who has signed in by email before
+  // has an older link in the same inbox, which is used up: read now, so that it is not followed
+  // in place of the one this asks for.
+  const before = await newestLink(email, '/sign-in/confirm');
   await page.getByLabel('Email address').fill(email);
   const [answer] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/auth/sign-in/magic-link')),
@@ -62,7 +81,7 @@ export async function signInByEmail(page: Page, email: string) {
     'the answer to asking for a sign-in link',
   ).toBe('200');
   await expect(page.getByRole('status')).toContainText('Check');
-  await confirmSignIn(page, await emailedLink(email, '/sign-in/confirm'));
+  await confirmSignIn(page, await emailedLink(email, '/sign-in/confirm', before));
 }
 
 // The same sign-in as the server's, in this test process: the link is asked for and confirmed
@@ -871,6 +890,30 @@ export const sticksOut = (page: Page) =>
     }
     return out;
   });
+
+/**
+ * Wait until React has taken this element over from the server's markup: its handlers answer
+ * from then on, and not before. The page is drawn, and `load` has fired, before that. For a
+ * test that sends one event of its own making (`dispatchEvent`) straight after a page opens;
+ * Playwright's own clicks and typing wait, and a person's drag sends its event again.
+ *
+ * React says so only in what it keeps on the element: the fiber it made for it. That is there
+ * from the moment React starts on the element, some frames before the handlers answer; they do
+ * once the tree the fiber is in is the one the root shows (`root.current`), and that is asked.
+ */
+export async function hydrated(target: Locator) {
+  await expect
+    .poll(() =>
+      target.evaluate((el) => {
+        type Fiber = { return: Fiber | null; stateNode?: { current?: Fiber } };
+        const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
+        let fiber = key ? (el as unknown as Record<string, Fiber>)[key] : null;
+        while (fiber?.return) fiber = fiber.return;
+        return !!fiber && fiber.stateNode?.current === fiber;
+      }),
+    )
+    .toBe(true);
+}
 
 /**
  * A drop as the browser makes it: a dragover and then a drop, at the middle of the element (or,

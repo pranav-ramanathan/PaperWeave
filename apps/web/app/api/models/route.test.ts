@@ -88,25 +88,29 @@ async function begin() {
   expect(cookie).toMatch(/SameSite=Lax/i);
   expect(cookie).toMatch(/Secure/i);
   expect(cookie).toMatch(/Max-Age=600/);
-  return { cookie: cookie.split(';')[0], url: new URL(redirect.headers.get('location')!) };
+  const url = new URL(redirect.headers.get('location')!);
+  const state = url.searchParams.get('state')!;
+  expect(state).toMatch(/^[\w-]{43}$/);
+  return { cookie: cookie.split(';')[0], url, state };
 }
 const saves = () =>
   mocks.query.mock.calls.filter(([query]) => query.includes('insert into model_credentials'));
-const finish = (cookie: string) =>
+const finish = ({ cookie, state }: { cookie: string; state: string }) =>
   callback(
-    new NextRequest(models + '/openrouter/callback?code=example', {
+    new NextRequest(models + '/openrouter/callback?code=example&state=' + state, {
       headers: { cookie, 'sec-fetch-site': 'cross-site' },
     }),
   );
 
 test('OpenRouter exchanges the S256 verifier once and saves the validated key without returning it', async () => {
-  const { cookie, url } = await begin();
+  const flow = await begin();
+  const { url } = flow;
   expect(url.origin + url.pathname).toBe('https://openrouter.ai/auth');
   expect(url.searchParams.get('callback_url')).toBe(models + '/openrouter/callback');
   expect(url.searchParams.get('code_challenge_method')).toBe('S256');
   const key = 'sk-or-private-test-key';
   request.mockResolvedValueOnce(Response.json({ key }));
-  const redirect = await finish(cookie);
+  const redirect = await finish(flow);
   expect(redirect.headers.get('location')).toBe(origin + '/projects?models=connected');
   expect(redirect.headers.get('set-cookie')).toContain('Max-Age=0');
   expect(JSON.stringify([...redirect.headers])).not.toContain(key);
@@ -123,14 +127,24 @@ test('OpenRouter exchanges the S256 verifier once and saves the validated key wi
   expect(saves()[0][1].slice(0, 3)).toEqual(['alice', 'openrouter', '-key']);
 });
 
-test('a missing cookie, changed account or failed exchange cannot save a key', async () => {
+test('a state from another connection is refused before any key check or exchange', async () => {
   const { cookie } = await begin();
-  await finish('');
+  const { state } = await begin();
+  const redirect = await finish({ cookie, state });
+  expect(redirect.headers.get('location')).toBe(origin + '/projects?models=error');
+  expect(redirect.headers.get('set-cookie')).toContain('Max-Age=0');
+  expect(mocks.query).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});
+
+test('a missing cookie, changed account or failed exchange cannot save a key', async () => {
+  const flow = await begin();
+  await finish({ ...flow, cookie: '' });
   mocks.currentUser.mockResolvedValueOnce({ id: 'bob' });
-  await finish(cookie);
+  await finish(flow);
   expect(request).not.toHaveBeenCalled();
   request.mockRejectedValueOnce(new Error(secret));
-  const redirect = await finish(cookie);
+  const redirect = await finish(flow);
   expect(redirect.headers.get('location')).toBe(origin + '/projects?models=error');
   expect(redirect.headers.get('set-cookie')).toContain('Max-Age=0');
   expect(saves()).toEqual([]);
@@ -144,7 +158,7 @@ test('past the hourly limit on key checks, no provider is asked and nothing is s
   const refused = await put();
   expect(refused.status).toBe(422);
   expect((await refused.json()).message).toMatch(/too many/);
-  const redirect = await finish((await begin()).cookie);
+  const redirect = await finish(await begin());
   expect(redirect.headers.get('location')).toBe(origin + '/projects?models=error');
   expect(request).not.toHaveBeenCalled();
   expect(saves()).toEqual([]);

@@ -7,6 +7,8 @@ test-results/
 playwright-report/
 .env*
 !.env.example
+# GitHub sync's client secret (infra/prod/github.env.example).
+github.env
 *.log
 .DS_Store
 next-env.d.ts
@@ -21,6 +23,7 @@ research/pdf-edit/results*/builds/
 .orchestra/
 # Next's built files, copied out of the image for Caddy by infra/prod/deploy.sh.
 infra/prod/static/
+infra/prod/.disk-alert-day
 .omc/
 .pnpm-store/
 

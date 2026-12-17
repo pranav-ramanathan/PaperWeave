@@ -51,7 +51,7 @@ export function RevisionsSection({
 }) {
   const writer = can(project.role, 'revision.write');
   return (
-    <>
+    <div className="matter wide">
       <h2 id="revisions" tabIndex={-1}>
         Revisions
       </h2>
@@ -62,7 +62,7 @@ export function RevisionsSection({
         A revision is the whole paper at one moment. Its ZIP and its PDF always belong together.
       </p>
       {writer && (
-        <form action={saveRevisionAction.bind(null, id)} className="stack">
+        <form action={saveRevisionAction.bind(null, id)} className="line">
           <label>
             Name for the paper as it is now
             <input name="name" required maxLength={200} placeholder="Submitted to the workshop" />
@@ -71,7 +71,7 @@ export function RevisionsSection({
         </form>
       )}
       {revisions.length > 0 && (
-        <form action={compareAction.bind(null, id)}>
+        <form action={compareAction.bind(null, id)} className="line">
           <label>
             Changes from
             <select name="from" defaultValue={since(revisions, writer)}>
@@ -98,7 +98,7 @@ export function RevisionsSection({
       )}
       {revisions.length > 0 && (
         <Wide label="Table of revisions">
-          <table>
+          <table className="booktabs">
             <thead>
               <tr>
                 <th scope="col">Revision</th>
@@ -129,12 +129,8 @@ export function RevisionsSection({
                           ZIP with build details
                         </a>{' '}
                         {heldLine(heldBy.get(r.id) ?? []) && (
-                          <>
-                            <br />
-                            <small>{heldLine(heldBy.get(r.id) ?? [])}</small>
-                            <br />
-                          </>
-                        )}
+                          <small>{heldLine(heldBy.get(r.id) ?? [])}</small>
+                        )}{' '}
                       </>
                     )}
                     {r.hasPdf ? (
@@ -197,6 +193,6 @@ export function RevisionsSection({
           History and versions
         </Link>
       </p>
-    </>
+    </div>
   );
 }

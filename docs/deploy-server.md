@@ -241,8 +241,8 @@ systemctl list-timers paperweave-backup.timer paperweave-disk-check.timer
 ```
 
 Backups run at 03:15 UTC. After downtime systemd catches up on a missed backup. A failed
-backup emails the owner. The disk check runs hourly and emails the owner when usage of
-`/` exceeds 75%.
+backup emails the owner. The disk check runs hourly and emails the owner at most once per
+UTC day when usage of `/` exceeds 75%.
 
 To run a backup now, use `sudo systemctl start paperweave-backup.service`. Check its
 output with `journalctl -u paperweave-backup.service`. To test email delivery, run
@@ -295,6 +295,8 @@ cd ~/paperweave && git pull && infra/prod/deploy.sh
 ```
 
 Before migrating it dumps the database to `/var/backups/paperweave/pre-deploy-<time>.dump`.
+The nightly backup prunes these dumps after `BACKUP_KEEP_DAYS` days. The deploy reloads
+`infra/prod/caddy/Caddyfile` after the services start.
 Editors see "Offline" for a few seconds while the sync server restarts, and lose nothing; Caddy
 holds requests to the web app while it restarts.
 

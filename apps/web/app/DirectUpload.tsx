@@ -56,6 +56,7 @@ export default function DirectUpload(props: {
   projectId?: string;
   /** The name of the form's file field. */
   field: string;
+  onSmallFile?: (event: React.FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
   /** For the form, where the page has the kit (a plain form is styled by its page). */
   className?: string;
@@ -99,6 +100,7 @@ export default function DirectUpload(props: {
         // is posted with the form, as it always was, in one step. Only one that a function
         // could not take (4.5 MB, with the form's own few bytes) goes by way of the store.
         if (!file || file.size <= DIRECT_ABOVE) {
+          if (file && props.onSmallFile) return props.onSmallFile(event);
           hold(); // the browser posts it; the waiting line speaks for it
           return;
         }

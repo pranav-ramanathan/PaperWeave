@@ -3,7 +3,9 @@ import Link from '../../../../../../Go';
 import { FileDiffs } from '../../../../../../../components/file-diffs';
 import { notFound } from 'next/navigation';
 import { blobs, db, requireUser } from '../../../../../../../lib/server';
-import { FormPage } from '../../../../../../../components/form-page';
+import { AppBar } from '../../../../../../../components/app-bar';
+import { KitProvider } from '../../../../../../../components/kit';
+import { buttonVariants } from '../../../../../../../components/ui/button';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,22 +32,34 @@ export default async function Diff({
     if (err instanceof AppError && err.code === 'not_found') notFound();
     throw err;
   });
+  // The changes on a sheet of their own, set as on the history page (app/next/history.css).
   return (
-    <FormPage
-      wide
-      title={
-        <>
-          Revision {diff.from} to revision {diff.to}
-        </>
-      }
-      back={
-        <Link prefetch={false} href={`/projects/${id}`}>
-          Paper overview
-        </Link>
-      }
-    >
-      {diff.files.length === 0 && <p>Nothing differs between these two revisions.</p>}
-      <FileDiffs id={id} diff={diff} other={other} rev={rev} />
-    </FormPage>
+    // `page` keeps the "Problem: " that functional.css puts before an alert.
+    <main data-ui="next" className="page revisions">
+      <KitProvider>
+        <div className="desk">
+          <AppBar home="/projects" className="desk-bar">
+            <Link
+              prefetch={false}
+              href={`/projects/${id}`}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              Paper overview
+            </Link>
+          </AppBar>
+          <div className="sheet sheet-wide">
+            <h1 className="sheet-title figures">
+              Revision {diff.from} to revision {diff.to}
+            </h1>
+            <div className="revisions-files">
+              {diff.files.length === 0 && (
+                <p className="sheet-text">Nothing differs between these two revisions.</p>
+              )}
+              <FileDiffs id={id} diff={diff} other={other} rev={rev} />
+            </div>
+          </div>
+        </div>
+      </KitProvider>
+    </main>
   );
 }

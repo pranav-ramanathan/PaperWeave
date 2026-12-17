@@ -4,7 +4,9 @@ import Link from '../../../Go';
 import Once from '../../../Once';
 import Result from '../../../Result';
 import { db, requireUser } from '../../../../lib/server';
-import { FormPage, Say } from '../../../../components/form-page';
+import { Foot, FormPage, Say } from '../../../../components/form-page';
+import { Label } from '../../../../components/ui/label';
+import { NativeSelect } from '../../../../components/ui/native-select';
 import { transferOwnerAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,19 +37,23 @@ export default async function HandOver({
   );
   if (!found || found.project.role !== 'owner')
     return (
-      <FormPage title="Hand the paper to someone" back={back}>
+      <FormPage title="Hand the paper to someone">
         <Say role="alert">Only the owner of a paper can hand it to someone else.</Say>
+        <Foot>{back}</Foot>
       </FormPage>
     );
   const others = found.members.filter((m) => m.role !== 'owner');
   return (
-    <FormPage title={<>Hand “{found.project.name}” to someone</>} back={back}>
+    <FormPage title={<>Hand “{found.project.name}” to someone</>}>
       {error && <Result alert>{error}</Result>}
       {others.length === 0 ? (
-        <p>
-          Nobody else is on this paper, so there is no one to hand it to. Invite someone first, and
-          they can become the owner once they have joined.
-        </p>
+        <>
+          <p>
+            Nobody else is on this paper, so there is no one to hand it to. Invite someone first,
+            and they can become the owner once they have joined.
+          </p>
+          <Foot>{back}</Foot>
+        </>
       ) : (
         <>
           <p>
@@ -59,18 +65,21 @@ export default async function HandOver({
             for everyone. Invitations not yet taken up stay as they are. Nothing has been changed
             yet.
           </p>
-          <form action={transferOwnerAction.bind(null, id)}>
-            <label>
-              The new owner
-              <select name="member" required>
+          <form className="blanks" action={transferOwnerAction.bind(null, id)}>
+            <div className="field">
+              <Label htmlFor="member">The new owner</Label>
+              <NativeSelect id="member" name="member" required wrapperClassName="w-full">
                 {others.map((m) => (
                   <option key={m.userId} value={m.userId}>
                     {m.email}, {m.role}
                   </option>
                 ))}
-              </select>
-            </label>
-            <Once type="submit">Hand over this paper</Once>
+              </NativeSelect>
+            </div>
+            <Foot>
+              <Once type="submit">Hand over this paper</Once>
+              {back}
+            </Foot>
           </form>
         </>
       )}

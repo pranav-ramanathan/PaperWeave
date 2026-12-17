@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { FormPage } from '../../components/form-page';
-import Link from '../Go';
+import { PublicSheet } from '../landing/PublicSheet';
 import { Wide } from '../Wide';
 
 export const metadata = { title: 'Help' };
@@ -41,9 +40,14 @@ const SHORTCUTS: readonly { action: string; mac: string; other: string }[] = [
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  // The number the contents give this section. Not read out: the section's name is its words.
+  const number = SECTIONS.findIndex((s) => s.id === id) + 1;
   return (
-    <section aria-labelledby={id} className="grid gap-2.5 border-t border-border pt-4">
+    <section aria-labelledby={id}>
       <h2 id={id} tabIndex={-1}>
+        <span className="doc-number" aria-hidden="true">
+          {number}
+        </span>
         {title}
       </h2>
       {children}
@@ -53,25 +57,22 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export default function HelpPage() {
   return (
-    <FormPage
-      wide
-      title="Help"
-      back={
-        <Link prefetch={false} href="/">
-          Open PaperWeave
-        </Link>
-      }
-    >
-      <p className="text-muted-foreground">
+    <PublicSheet>
+      <h1 className="sheet-title">Help</h1>
+      <p className="doc-lede">
         How to start, import, write, review, and export LaTeX papers in PaperWeave.
       </p>
 
-      <nav aria-label="On this page" className="grid gap-2 rounded-lg border border-border p-3">
-        <p className="text-xs font-semibold text-muted-foreground">On this page</p>
-        <ol className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-          {SECTIONS.map((s) => (
+      {/* The contents, as \tableofcontents sets them: leaders from each entry to its number. */}
+      <nav aria-label="On this page" className="doc-contents">
+        <ol>
+          {SECTIONS.map((s, i) => (
             <li key={s.id}>
               <a href={`#${s.id}`}>{s.title}</a>
+              <span className="leaders" aria-hidden="true" />
+              <span className="figures" aria-hidden="true">
+                {i + 1}
+              </span>
             </li>
           ))}
         </ol>
@@ -79,9 +80,11 @@ export default function HelpPage() {
 
       <Section id="getting-started" title="Getting started">
         <p>
-          Sign in with your email address — PaperWeave emails you a one-time link, so there is no
-          password to set. From your papers list, press <strong>New Paper</strong> to start from a
-          template (<strong>Blank Article</strong>, <strong>IEEE Conference</strong>, or{' '}
+          Sign in with your email address, in either of two ways. PaperWeave can email you a
+          one-time link and code each time, with no password to set. Or you can create an account
+          with a password: we email you a link to confirm the address, and you enter the password on
+          that page to finish. From your papers list, press <strong>New Paper</strong> to start from
+          a template (<strong>Blank Article</strong>, <strong>IEEE Conference</strong>, or{' '}
           <strong>AMS Math</strong>) or create an empty paper and add files yourself.
         </p>
         <p>
@@ -154,21 +157,21 @@ export default function HelpPage() {
         </p>
         <ul className="report">
           <li>
-            <strong>Owner</strong> — everything an editor can do, plus managing collaborators,
+            <strong>Owner</strong>: everything an editor can do, plus managing collaborators,
             renaming the paper and controlling AI access, transferring ownership, and deleting the
             paper.
           </li>
           <li>
-            <strong>Editor</strong> — edit files together in real time, change the main file,
+            <strong>Editor</strong>: edit files together in real time, change the main file,
             compiler and language settings, compile the PDF, save revisions, start and merge
             versions, export source archives, comment, and accept or reject suggested edits.
           </li>
           <li>
-            <strong>Reviewer</strong> — read the paper, start and reply to comment threads, and
+            <strong>Reviewer</strong>: read the paper, start and reply to comment threads, and
             propose edits without changing the manuscript directly.
           </li>
           <li>
-            <strong>Viewer</strong> — read the files and compiled PDF without editing or commenting.
+            <strong>Viewer</strong>: read the files and compiled PDF without editing or commenting.
           </li>
         </ul>
       </Section>
@@ -181,17 +184,17 @@ export default function HelpPage() {
         </p>
         <ul className="report">
           <li>
-            <strong>Comments</strong> — discussion threads anchored to a passage in the text, with
+            <strong>Comments</strong>: discussion threads anchored to a passage in the text, with
             replies and resolution.
           </li>
           <li>
-            <strong>Suggested edits</strong> — proposed wording changes shown as a before-and-after
+            <strong>Suggested edits</strong>: proposed wording changes shown as a before-and-after
             diff with a reason. PaperWeave checks for changes to numbers, units, negations,
             certainty, causation, scope and citations. An owner or editor can accept or reject each
             proposal.
           </li>
           <li>
-            <strong>Findings</strong> — spelling and grammar checks under <strong>Language</strong>{' '}
+            <strong>Findings</strong>: spelling and grammar checks under <strong>Language</strong>{' '}
             (checked on PaperWeave&rsquo;s own LanguageTool service, never sent to a third party),
             When the owner enables AI assistance, <strong>AI Review</strong> can propose changes and
             ask questions about a selected passage.
@@ -205,7 +208,7 @@ export default function HelpPage() {
           save named revisions.
         </p>
         <p>
-          When versions are enabled, owners and editors can start a <strong>version</strong> — a
+          When versions are enabled, owners and editors can start a <strong>version</strong>: a
           linked copy of a revision of <code>main</code> (up to 10 versions per paper) for trying a
           restructuring or preparing a venue-specific cut. Use the <strong>Version</strong> menu in
           the top bar to switch between <code>main</code> and another version, bring a version up to
@@ -303,6 +306,6 @@ export default function HelpPage() {
           <a href="mailto:support@paperweave.tech">support@paperweave.tech</a>.
         </p>
       </Section>
-    </FormPage>
+    </PublicSheet>
   );
 }

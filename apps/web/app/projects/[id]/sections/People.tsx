@@ -41,7 +41,7 @@ export function People({
       {removed && <Result>Removed {removed} from this paper.</Result>}
       {newOwner && <Result>{newOwner} is now the owner of this paper. You are an editor.</Result>}
       <Wide label="Table of people">
-        <table>
+        <table className="people-table">
           <thead>
             <tr>
               <th scope="col">Email</th>
@@ -54,8 +54,10 @@ export function People({
           <tbody>
             {members.map((m) => (
               <tr key={m.userId}>
-                <th scope="row">{m.email}</th>
-                <td>
+                <th scope="row">
+                  <span className="entry">{m.email}</span>
+                </th>
+                <td className="role-cell">
                   {owner && m.role !== 'owner' ? (
                     <form action={roleAction.bind(null, id, m.userId)} className="inline">
                       <select name="role" defaultValue={m.role} aria-label={`Role of ${m.email}`}>
@@ -66,7 +68,7 @@ export function People({
                       <Once type="submit">Change</Once>
                     </form>
                   ) : (
-                    m.role
+                    <span className="caps">{m.role}</span>
                   )}
                 </td>
                 <td className="actions">
@@ -93,6 +95,7 @@ export function People({
 export function HandOver({ id }: { id: string }) {
   return (
     <p>
+      The paper can have another owner, and you stay on it as an editor.{' '}
       <Link prefetch={false} href={`/projects/${id}/owner`}>
         Hand this paper to someone else…
       </Link>

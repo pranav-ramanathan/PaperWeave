@@ -36,6 +36,7 @@ sandbox:
   server: packages/server/
   sync: apps/sync/
   web: apps/web/
+  gitsync: apps/gitsync/
 
 rules:
   # Read by tests from disk, whatever the file's kind: the fixtures by everything, and the
@@ -144,6 +145,11 @@ rules:
   - paths: ['packages/server/**', 'packages/latex/**', 'packages/bridge/**', 'packages/layout/**']
     e2e: all
     sandbox: all
+  # GitHub sync's process: nothing else imports it, and no browser test starts it yet. Its own
+  # sandbox tests, against the fake GitHub.
+  - paths: ['apps/gitsync/**']
+    e2e: none
+    sandbox: [gitsync]
   # The build worker's TeX image: the browser tests, and the worker's sandbox tests. (The worker
   # itself and the sync server are core, above.)
   - paths: ['infra/tex/**']

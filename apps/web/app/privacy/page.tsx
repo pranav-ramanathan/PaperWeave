@@ -1,17 +1,14 @@
 import type { Metadata } from 'next';
-import { SmallPage } from '../../components/small-page';
+import { PublicSheet } from '../landing/PublicSheet';
 
 // The text of docs/legal/privacy.md, kept here as JSX: the app has no markdown renderer.
 export const metadata: Metadata = { title: 'Privacy policy' };
 
-const LEGAL_SHEET =
-  '[&_h2]:mt-2 [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_td]:border-t [&_td]:py-1 [&_td]:pr-3 [&_td]:align-top [&_th]:py-1 [&_th]:pr-3 [&_th]:text-left';
-
 export default function Privacy() {
   return (
-    <SmallPage wide className={LEGAL_SHEET}>
-      <h1>Privacy policy</h1>
-      <p className="text-muted-foreground">Last updated 17 December 2026</p>
+    <PublicSheet>
+      <h1 className="sheet-title">Privacy policy</h1>
+      <p className="doc-date">Last updated 17 December 2026</p>
       <p>
         This policy explains what PaperWeave collects, why, who else handles it, and what you can
         ask us to do with it.
@@ -33,7 +30,11 @@ export default function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Account details</strong>: your email address and display name.
+          <strong>Account details</strong>: your email address and display name. If you set a
+          password, we store only a salted hash of it, never the password itself; and where the
+          service&rsquo;s leaked-password check is turned on, the first five characters of the
+          password&rsquo;s SHA-1 hash are sent to haveibeenpwned.com to check it against known
+          leaks.
         </li>
         <li>
           <strong>Your work</strong>: papers and their files, comments, review items and version
@@ -136,6 +137,7 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <ul>
         <li>Account details and your work: while your account exists.</li>
+        <li>We remove unapproved waitlist entries 90 days after the first request.</li>
         <li>Backups: 30 days, then deleted.</li>
         <li>Server logs: a rolling 50 MB window.</li>
         <li>IP addresses for rate limits: only as long as the limit lasts.</li>
@@ -151,8 +153,7 @@ export default function Privacy() {
         <li>give you a copy of your data (access);</li>
         <li>correct it (rectification);</li>
         <li>
-          delete it (erasure). To request account deletion, email{' '}
-          <a href="mailto:privacy@paperweave.tech">privacy@paperweave.tech</a>;
+          delete it (erasure). Delete your account at <a href="/account">/account</a>;
         </li>
         <li>limit how we use it (restriction);</li>
         <li>
@@ -191,6 +192,6 @@ export default function Privacy() {
         If we change this policy in a way that matters, we will email you before the change takes
         effect. See also our <a href="/terms">terms of use</a>.
       </p>
-    </SmallPage>
+    </PublicSheet>
   );
 }

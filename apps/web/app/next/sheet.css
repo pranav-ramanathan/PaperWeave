@@ -1,0 +1,226 @@
+/*
+ * The sheet: what is outside the editor is printed matter too. A screen is a sheet of paper on the
+ * desk, set in the paper's own type (Latin Modern), with a LaTeX article's furniture: a title, a
+ * contents list with leaders, tables ruled as booktabs rules them, forms with blanks to fill in.
+ * The tools on it (buttons, menus, fields in a toolbar) stay in the sans face: instruments beside
+ * the page, not part of it. Read .claude/design/DESIGN.md before adding here.
+ *
+ * Every class here is a part someone else's screen uses; a screen's own rules go in its own file.
+ */
+
+/* The ground a sheet lies on. On the page's outermost box, in place of bg-background. */
+.desk {
+  min-height: 100dvh;
+  background: var(--desk);
+}
+
+/* The bar above a sheet: on the desk itself, no band and no rule. */
+.desk-bar {
+  border: 0;
+  background: transparent;
+}
+
+/*
+ * The sheet. Square corners, as paper has. Its margins are a page's: wide at the sides, wider at
+ * the foot. `sheet-narrow` is a slip (signing in, one question); `sheet-wide` holds a table.
+ */
+.sheet {
+  --sheet-pad-x: clamp(1.25rem, 6vw, 4.5rem);
+  width: min(100% - 3rem, 56rem);
+  margin: 1.5rem auto 4rem;
+  padding: clamp(2rem, 5vw, 4rem) var(--sheet-pad-x) clamp(3rem, 6vw, 5rem);
+  background: var(--pw-sheet);
+  box-shadow: var(--pw-shadow-sheet);
+  color: var(--foreground);
+}
+.sheet-narrow {
+  width: min(100% - 3rem, 30rem);
+}
+.sheet-wide {
+  width: min(100% - 3rem, 68rem);
+}
+/* On a phone the sheet is the screen: no desk around it, nothing to cast a shadow on. */
+@media (max-width: 40rem) {
+  .desk {
+    background: var(--pw-sheet);
+  }
+  .sheet,
+  .sheet-narrow,
+  .sheet-wide {
+    width: 100%;
+    margin: 0;
+    padding-top: 1.25rem;
+    box-shadow: none;
+  }
+}
+
+/* The title of a sheet: the 17 pt cut, at the weight it was drawn in. One to a sheet. */
+.sheet-title {
+  font-family: var(--font-titling);
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 2.875rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+/* A section of a sheet, as \section sets it: bold, at 14.4 on 10. */
+.sheet-section {
+  font-family: var(--font-roman);
+  font-size: 1.4375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+/* A lesser heading, as \subsection: bold at the reading size. */
+.sheet-subsection {
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* Reading text: the 12 pt cut, at a size where its small x-height still reads, on its measure. */
+.sheet-text {
+  max-width: 34rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  hanging-punctuation: first;
+}
+/* The name of a thing in a list (a paper, a file, a revision). */
+.sheet-entry {
+  font-family: var(--font-roman);
+  font-size: 1.3125rem;
+  line-height: 1.25;
+}
+/* A note beside or under something: the sans, small and quiet. */
+.sheet-note {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+/*
+ * Small capitals, from the caps-and-small-caps cut (not shrunk capitals): labels, column heads,
+ * roles. Write the text in lower case; a capital here is a real capital.
+ */
+.caps {
+  font-family: var(--font-caps);
+  font-size: 1.0625em;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+}
+/* Figures that line up in a column (dates, counts, sizes). */
+.figures {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/*
+ * Rules, as booktabs draws them: a heavy rule above and below a table, a light one under its
+ * head, and none between rows or columns.
+ */
+.rule-heavy {
+  border: 0;
+  border-top: 1.5px solid var(--pw-ink);
+}
+.rule-light {
+  border: 0;
+  border-top: 1px solid var(--pw-ink);
+  opacity: 0.55;
+}
+.rule-hair {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/*
+ * Leaders: the dots that lead from an entry to what is at the end of its line. A flex child, after
+ * the entry; the row is `display: flex; align-items: last baseline`.
+ */
+.leaders,
+.leaders-after::after {
+  flex: 1 1 2rem;
+  min-width: 1.5rem;
+  height: 0.3em;
+  margin: 0 0.5em;
+  background-image: radial-gradient(circle, currentColor 0.75px, transparent 0.9px);
+  background-position: left bottom;
+  background-size: 0.5em 2px;
+  background-repeat: repeat-x;
+  opacity: 0.45;
+}
+.leaders-after {
+  display: flex;
+  align-items: last baseline;
+}
+.leaders-after::after {
+  content: '';
+}
+
+/*
+ * A link on a sheet: the ink, underlined, as a reference in running text. Not a colour.
+ */
+.sheet-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sheet-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/*
+ * A blank to fill in: a field on a sheet is a ruled line, not a box. On the field itself
+ * (ui/input, ui/textarea, ui/native-select take it as className) or on a form (`blanks`) for
+ * every field in it.
+ */
+.blank,
+.blanks :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']) {
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0.125rem;
+  box-shadow: none;
+  transition:
+    border-color var(--pw-fast) var(--ease-pw),
+    box-shadow var(--pw-fast) var(--ease-pw);
+}
+.blank:hover,
+.blanks :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):hover {
+  border-bottom-color: var(--pw-ink);
+}
+.blank:focus-visible,
+.blanks
+  :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible {
+  outline: none;
+  border-bottom-color: var(--pw-ink);
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+/* A textarea is a ruled box all round: several lines need their edges. */
+.blanks [data-slot='textarea'],
+textarea.blank {
+  border: 1px solid var(--line-strong);
+  padding: 0.5rem 0.625rem;
+}
+.blanks [data-slot='textarea']:focus-visible,
+textarea.blank:focus-visible {
+  border-color: var(--pw-ink);
+  box-shadow: 0 0 0 1px var(--pw-ink);
+}
+/* The label of a blank: small capitals above it. */
+.blank-label,
+.blanks [data-slot='label'] {
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+}

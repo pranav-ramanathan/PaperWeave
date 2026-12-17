@@ -16,7 +16,7 @@ export function Assistance({
   saved?: string;
 }) {
   return (
-    <>
+    <div className="matter">
       <h2 id="assistance" tabIndex={-1}>
         Writing assistance
       </h2>
@@ -31,7 +31,9 @@ export function Assistance({
         <form action={modelProcessingAction.bind(null, id)} className="stack">
           <label>
             <input type="checkbox" name="allow" defaultChecked={allowModel} /> Allow passages of
-            this paper to be sent to the model provider when someone asks for a review
+            this paper, including the open file, its outline, file names and bibliography, to be
+            sent to Anthropic for AI assistance. If the person asking has connected their own AI
+            account, we send the text there instead.
           </label>
           <Once type="submit">Save</Once>
         </form>
@@ -42,6 +44,6 @@ export function Assistance({
             : 'The owner of this paper has not allowed it, so nothing is sent.'}
         </p>
       )}
-    </>
+    </div>
   );
 }
