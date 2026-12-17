@@ -52,7 +52,10 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn('fixed inset-0 isolate z-50 bg-foreground/40', className)}
+      className={cn(
+        'fixed inset-0 isolate z-50 bg-[color-mix(in_oklch,var(--desk)_30%,#0b0f0d)]/60',
+        className,
+      )}
       {...props}
     />
   );
@@ -72,7 +75,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-lift ring-1 ring-border outline-none sm:max-w-[34rem]',
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 blanks gap-5 overflow-y-auto bg-sheet p-6 text-sm text-popover-foreground shadow-sheet outline-none sm:max-w-[32rem] sm:p-8',
           className,
         )}
         {...props}
@@ -80,7 +83,11 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button variant="ghost" className="absolute top-2 right-2" size="icon-sm">
+            <Button
+              variant="ghost"
+              className="absolute top-3 right-3 text-muted-foreground"
+              size="icon-sm"
+            >
               <XIcon />
               <span className="sr-only">Close</span>
             </Button>
@@ -113,7 +120,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end',
+        'flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3',
         className,
       )}
       {...props}
@@ -132,7 +139,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('font-heading text-lg leading-tight font-[650]', className)}
+      className={cn('font-roman text-[1.4375rem] leading-tight font-bold text-balance', className)}
       {...props}
     />
   );

@@ -47,5 +47,37 @@ export const atkinsonMono = localFont({
   fallback: ['ui-monospace', 'Menlo', 'monospace'],
 });
 
-/** The three classes, for <html>. */
-export const fontClasses = `${literata.variable} ${atkinson.variable} ${atkinsonMono.variable}`;
+// Latin Modern, the face most LaTeX papers are set in (GUST Font License, beside the files): what
+// is outside the paper is set in the paper's own type. Three cuts, each drawn for its size, as TeX
+// uses them: the 17 pt for titles, the 12 pt for headings and reading text, and the caps-and-small-
+// caps for labels. Latin subset, made from TeX Live's OpenType files with pyftsubset.
+export const roman = localFont({
+  src: [
+    { path: './lmroman12-regular.woff2', style: 'normal', weight: '400' },
+    { path: './lmroman12-italic.woff2', style: 'italic', weight: '400' },
+    { path: './lmroman12-bold.woff2', style: 'normal', weight: '700' },
+  ],
+  variable: '--pw-font-roman',
+  display: 'swap',
+  preload: true,
+  fallback: ['Iowan Old Style', 'Georgia', 'serif'],
+});
+
+export const titling = localFont({
+  src: [{ path: './lmroman17-regular.woff2', style: 'normal', weight: '400' }],
+  variable: '--pw-font-titling',
+  display: 'swap',
+  preload: true,
+  fallback: ['Iowan Old Style', 'Georgia', 'serif'],
+});
+
+export const smallCaps = localFont({
+  src: [{ path: './lmromancaps10-regular.woff2', style: 'normal', weight: '400' }],
+  variable: '--pw-font-caps',
+  display: 'swap',
+  preload: false,
+  fallback: ['Iowan Old Style', 'Georgia', 'serif'],
+});
+
+/** The classes, for <html>. */
+export const fontClasses = `${literata.variable} ${atkinson.variable} ${atkinsonMono.variable} ${roman.variable} ${titling.variable} ${smallCaps.variable}`;

@@ -1,541 +1,441 @@
 /*
- * Overleaf-style `/projects` home dashboard (`app/projects/NextPapers.tsx`, `PapersClient.tsx`):
- * collapsible nav rail, filters, search/sort bar, compact project table, and first-run actions.
- * Every rule is auto-prefixed with `:where([data-ui='next'])` by postcss-prefix-selector.
+ * The papers list (/projects): a sheet on the desk, set as a contents page. A title, the views as
+ * a line of words, and the papers in a table ruled as booktabs rules one: a heavy rule above and
+ * below, a light rule under the head, nothing between rows; leaders run from each title.
+ * The parts are in next/sheet.css.
  */
 
 .papers-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  max-width: 78rem;
-  margin-inline: auto;
-  padding: 1.25rem 1rem 3rem;
-}
-
-@media (min-width: 48rem) {
-  .papers-shell {
-    grid-template-columns: 13.75rem minmax(0, 1fr);
-    align-items: start;
-    gap: 2rem;
-    padding: 2rem 1.5rem 4rem;
-  }
-}
-
-/* ===== Left Navigation Rail ===== */
-
-.papers-rail {
-  display: grid;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-@media (min-width: 48rem) {
-  .papers-rail {
-    position: sticky;
-    top: 1.5rem;
-  }
-}
-
-.papers-rail-top {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.papers-new-btn {
-  flex: 1 1 auto;
-  justify-content: flex-start;
-  min-height: 2.375rem;
-  padding-inline: 0.875rem;
-  font-weight: 600;
-  box-shadow: var(--shadow-rest);
-}
-
-@media (min-width: 48rem) {
-  .papers-new-btn {
-    width: 100%;
-  }
-}
-
-.papers-new-chevron {
-  margin-left: auto;
-  opacity: 0.85;
-}
-
-.papers-rail-toggle {
-  flex: 0 1 auto;
-  min-height: 2.375rem;
-  gap: 0.5rem;
-  border-color: var(--border);
-}
-
-@media (min-width: 48rem) {
-  .papers-rail-toggle {
-    display: none;
-  }
-}
-
-.papers-nav {
-  display: none;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
-}
-
-.papers-nav.is-open {
-  display: flex;
-}
-
-@media (min-width: 48rem) {
-  .papers-nav {
-    display: flex;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-}
-
-.papers-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  width: 100%;
-  min-width: 0;
-  min-height: 2.25rem;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--muted-foreground);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.papers-nav-item:not([aria-current]):hover {
-  background: var(--muted);
-  color: var(--foreground);
-}
-
-.papers-nav-item[aria-current='page'] {
-  box-shadow: inset 3px 0 var(--primary);
-  background: var(--accent);
-  color: var(--accent-foreground);
-  font-weight: 600;
-}
-
-.papers-nav-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.papers-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  padding: 0.0625rem 0.4375rem;
-  border-radius: 999px;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.papers-nav-item[aria-current='page'] .papers-count {
-  background: color-mix(in srgb, var(--primary) 16%, transparent);
-  color: var(--accent-foreground);
-}
-
-/* ===== Main Workspace Area ===== */
-
-.papers-drop {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  padding: 1rem;
-  text-align: center;
-  border: 2px dashed var(--primary);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--card) 92%, transparent);
-  color: var(--foreground);
-  font-weight: 600;
-}
-
-.papers-main {
   position: relative;
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-  align-content: start;
 }
 
 .papers-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: last baseline;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: 1rem 2rem;
+  margin-bottom: 2.25rem;
 }
 
-.papers-subtitle {
-  margin: 0;
+.papers-new-btn {
+  gap: 0.375rem;
+  padding-inline: 0.875rem 0.625rem;
+}
+.papers-new-chevron {
+  opacity: 0.7;
+}
+
+/* The views, then what narrows the list: one line under the title. */
+.papers-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  margin-bottom: 0.875rem;
+}
+.papers-shell[data-empty] .papers-rail {
+  display: none;
+}
+
+.papers-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.papers-nav-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3125rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--muted-foreground);
   font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--pw-fast) var(--ease-pw);
 }
-
-.papers-notices {
-  display: grid;
-  gap: 0.5rem;
+.papers-nav-label {
+  text-decoration: underline 1.5px transparent;
+  text-underline-offset: 0.4em;
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
 }
-
-/* ===== Search & Sort Bar ===== */
+@media (hover: hover) and (pointer: fine) {
+  .papers-nav-item:hover {
+    color: var(--foreground);
+  }
+}
+.papers-nav-item[aria-pressed='true'] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.papers-nav-item[aria-pressed='true'] .papers-nav-label {
+  text-decoration-color: var(--pw-ink);
+}
+/* How many: a small figure after the word, as a note's number is. */
+.papers-count {
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
 
 .papers-controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+  flex: 0 1 26rem;
+  align-items: end;
+  gap: 1.5rem;
 }
-
 .papers-search-wrap {
   position: relative;
-  flex: 1 1 14rem;
+  flex: 1 1 12rem;
   min-width: 0;
 }
-
 .papers-search-icon {
   position: absolute;
   top: 50%;
-  left: 0.6875rem;
+  left: 0;
   width: 0.9375rem;
   height: 0.9375rem;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   color: var(--muted-foreground);
   pointer-events: none;
 }
-
+/* A blank to fill in (sheet.css), with room for the glass and the clear button. */
 .papers-search-input {
-  padding-left: 2.125rem;
-  padding-right: 2rem;
+  padding-inline: 1.5rem 1.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
 }
-
+.papers-search-input:hover {
+  border-bottom-color: var(--pw-ink);
+}
+.papers-search-input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--pw-ink);
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+.papers-search-input::-webkit-search-cancel-button {
+  display: none;
+}
 .papers-search-clear {
   position: absolute;
   top: 50%;
-  right: 0.25rem;
-  transform: translateY(-50%);
+  right: 0;
+  translate: 0 -50%;
 }
-
 .papers-sort-wrap {
   display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
+  flex: none;
+  align-items: baseline;
   gap: 0.5rem;
 }
-
 .papers-sort-label {
   color: var(--muted-foreground);
   font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.papers-sort-select {
-  min-width: 9.5rem;
-}
-
-/* ===== Dense Sortable Project Table ===== */
-
-.papers-table-wrap {
-  container-type: inline-size;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
-}
-
-.papers-table {
-  table-layout: fixed;
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.875rem;
-}
-
-.papers-table thead th {
-  padding: 0.5rem 0.875rem;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--muted) 45%, transparent);
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
 }
-
-.papers-owner-col {
-  width: 26%;
+.papers-sort-select select {
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0.125rem;
+}
+.papers-sort-select select:hover {
+  border-bottom-color: var(--pw-ink);
 }
 
-.papers-updated-col {
-  width: 12rem;
-}
-
-.papers-actions-col {
-  width: 4rem;
-}
-
-.papers-table tbody tr {
+.papers-main {
   position: relative;
-  height: 3.5rem;
+}
+.papers-notices {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
-.papers-table tbody tr + tr {
-  border-top: 1px solid var(--border);
+/* A file held over the list. */
+.papers-drop {
+  position: absolute;
+  z-index: 1;
+  inset: -0.75rem;
+  padding: 1rem;
+  border: 1.5px dashed var(--pw-ink);
+  background: color-mix(in srgb, var(--pw-sheet) 92%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  text-align: center;
+  pointer-events: none;
 }
 
-.papers-table tbody tr:hover {
-  background: color-mix(in srgb, var(--muted) 45%, transparent);
+/* ===== The table ===== */
+
+.papers-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-top: 1.5px solid var(--pw-ink);
+  border-bottom: 1.5px solid var(--pw-ink);
+  text-align: left;
+}
+.papers-owner-col {
+  width: 11rem;
+}
+.papers-updated-col {
+  width: 11.5rem;
+}
+.papers-actions-col {
+  width: 2.25rem;
 }
 
-.papers-table tbody :is(th, td) {
-  padding-inline: 0.875rem;
-  vertical-align: middle;
+/* The head: small capitals over a light rule. */
+.papers-table thead th {
+  padding: 0.375rem 0 0.3125rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--pw-ink) 55%, transparent);
+  color: var(--muted-foreground);
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+  white-space: nowrap;
 }
-
-.papers-table tr[data-review] {
-  box-shadow: inset 3px 0 var(--comment-line);
+.papers-table thead th.papers-updated-col {
+  text-align: right;
 }
-
 .papers-th-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.125rem 0.25rem;
-  margin-left: -0.25rem;
+  gap: 0.25rem;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  background: none;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
   cursor: pointer;
+  transition: color var(--pw-fast) var(--ease-pw);
 }
-
-.papers-th-btn:hover {
-  background: var(--secondary);
+@media (hover: hover) and (pointer: fine) {
+  .papers-th-btn:hover {
+    color: var(--foreground);
+  }
+}
+.papers-table thead th[aria-sort]:not([aria-sort='none']) {
   color: var(--foreground);
 }
 
-.papers-cell-title {
-  min-width: 0;
+/* A row is 52 to 60 px tall at every width (projects.spec.ts measures it). */
+.papers-table tbody :is(th, td) {
+  padding: 0.8125rem 0;
   font-weight: 400;
-  text-align: left;
+  vertical-align: baseline;
 }
 
+/* The title, and the leaders that run from it to the rest of its line. */
 .papers-title-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  min-width: 0;
   gap: 0.625rem;
 }
-
+.papers-title-row::after {
+  content: '';
+  flex: 1 1 1.5rem;
+  min-width: 1.5rem;
+  height: 0.3em;
+  margin-right: 1rem;
+  background-image: radial-gradient(circle, var(--muted-foreground) 0.75px, transparent 0.95px);
+  background-position: left bottom;
+  background-size: 0.5rem 2px;
+  background-repeat: repeat-x;
+  opacity: 0.55;
+}
+.papers-review-link {
+  flex: none;
+  order: 1;
+  margin-right: 1rem;
+}
 .papers-title-link {
   min-width: 0;
-  border-radius: var(--radius-sm);
   color: var(--foreground);
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: normal;
-  text-decoration: none;
+  font-family: var(--font-roman);
+  font-size: 1.3125rem;
+  line-height: 1.3;
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
 }
-
-/* Stretch the link to the row, keeping the review link and menu above it. */
+/* The whole row opens the paper: the link is stretched over it, under the row's other controls. */
+.papers-table tbody tr {
+  position: relative;
+}
 .papers-title-link::after {
   content: '';
   position: absolute;
   inset: 0;
 }
-
 .papers-review-link,
 .papers-row-actions {
   position: relative;
 }
-
-.papers-title-link:hover {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.papers-review-link {
-  flex-shrink: 0;
-  display: inline-flex;
-  border-radius: 999px;
-  text-decoration: none;
-}
-
-.papers-review-link:hover [data-slot='badge'] {
-  filter: brightness(0.95);
-}
-
-.papers-owner-wrap,
-.papers-time {
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  white-space: nowrap;
+@media (hover: hover) and (pointer: fine) {
+  .papers-table tbody tr:hover .papers-title-link {
+    text-decoration-color: currentColor;
+  }
 }
 
 .papers-owner-wrap {
   display: flex;
-  align-items: center;
-  gap: 0.375rem;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
 }
-
 .papers-owner-name {
   overflow: hidden;
+  color: var(--foreground);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.papers-owner-name + span::before {
-  content: '· ';
+.papers-cell-updated {
+  text-align: right;
+  white-space: nowrap;
 }
-
 .papers-time {
-  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums lining-nums;
 }
-
 .papers-cell-actions {
   text-align: right;
 }
-
 .papers-row-actions {
   display: inline-flex;
+  translate: 0 0.3125rem;
+  color: var(--muted-foreground);
 }
 
-/* Keep the menu beside the title and put the role and edit time on one line. */
-@container (width < 42rem) {
+/* Under the bottom rule, as a table's note. */
+.papers-subtitle {
+  margin-top: 0.625rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+/* On a phone a row is two lines: the title, then whose it is and when. */
+@media (max-width: 40rem) {
+  .papers-controls {
+    flex-basis: 100%;
+  }
   .papers-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
-
   .papers-table,
   .papers-table tbody {
     display: block;
   }
-
   .papers-table tbody tr {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-content: center;
-    align-items: center;
-    column-gap: 0.5rem;
-    padding-inline: 0.625rem;
-    min-height: 3.5rem;
-    height: auto;
+    grid-template-columns: 1fr auto auto;
+    column-gap: 0.75rem;
+    align-items: baseline;
+    padding: 0.375rem 0;
   }
-
-  .papers-table tbody :is(th, td) {
+  .papers-table tbody tr :is(th, td) {
     padding: 0;
   }
-
   .papers-cell-title {
     grid-column: 1 / 3;
   }
-
-  .papers-cell-actions {
-    grid-area: 1 / 3 / 3 / 4;
+  .papers-cell-owner {
+    grid-row: 2;
   }
-
-  .papers-owner-name,
-  .papers-owner-name + span::before {
+  .papers-cell-updated {
+    grid-row: 2;
+    grid-column: 2 / 4;
+  }
+  .papers-cell-actions {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .papers-title-row::after {
     display: none;
   }
-
+  .papers-title-link {
+    font-size: 1.1875rem;
+  }
+  .papers-time {
+    font-size: 0.9375rem;
+  }
+  /* The button is taller than the title's line; it must not make the row taller. */
+  .papers-row-actions {
+    margin-block: -0.25rem;
+    translate: none;
+  }
   .papers-owner-wrap,
   .papers-time {
-    font-size: 0.75rem;
+    line-height: 1.25;
   }
 }
 
-/* ===== No Filter Matches ===== */
-
 .papers-no-matches {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.5rem 0 2rem;
+  border-top: 1.5px solid var(--pw-ink);
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+}
+
+/* No papers yet: said as text on the sheet, with the one thing to do. */
+.papers-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.5rem 0 1rem;
+  border-top: 1.5px solid var(--pw-ink);
+}
+.papers-empty-lead {
+  max-width: 30rem;
+  margin: 0;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.papers-empty-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1.25rem;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  color: var(--muted-foreground);
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.75rem;
 }
 
-.papers-no-matches p {
-  margin: 0;
-}
-
-/* ===== First paper ===== */
-
-.papers-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.875rem;
-  text-align: center;
-  padding: 3rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
-}
-
-.papers-blank-page {
-  width: 2.75rem;
-  height: 3.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--background);
-  box-shadow:
-    4px 4px 0 var(--accent),
-    var(--shadow-rest);
-}
-
-.papers-empty-lead {
-  max-width: 42ch;
-  margin: 0;
-  color: var(--muted-foreground);
-  text-wrap: balance;
-}
-
-/* ===== Dialog Helpers ===== */
+/* ===== Dialog helpers ===== */
 
 .papers-dialog-alert {
   margin: 0;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--finding-line);
-  border-radius: var(--radius-md);
+  border-left: 2px solid var(--finding-line);
   background: var(--finding-wash);
   color: var(--foreground);
   font-size: 0.8125rem;

@@ -13,18 +13,19 @@ import { cn } from '../../lib/utils';
  *    sheet colour, the quiet fills from the tokens.
  */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding py-0.5 text-sm font-medium whitespace-nowrap transition-colors duration-(--pw-fast) ease-[cubic-bezier(0.2,0,0,1)] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [@media(pointer:coarse)]:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding py-0.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,scale] duration-(--pw-fast) ease-[cubic-bezier(0.2,0,0,1)] select-none active:not-aria-[haspopup]:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [@media(pointer:coarse)]:min-h-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default:
+          'bg-ink text-ink-on hover:bg-[color-mix(in_oklch,var(--pw-ink),var(--pw-ink-on)_14%)]',
         outline:
           'border-border bg-card text-foreground hover:bg-muted aria-expanded:bg-muted dark:border-input',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_8%)] aria-expanded:bg-secondary',
         ghost: 'hover:bg-muted hover:text-foreground aria-expanded:bg-muted',
         destructive: 'bg-transparent text-destructive hover:bg-destructive/10',
-        link: 'text-primary underline underline-offset-4 hover:no-underline',
+        link: 'text-foreground underline decoration-foreground/45 underline-offset-4 hover:decoration-foreground',
       },
       size: {
         default:
