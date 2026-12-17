@@ -92,11 +92,14 @@ export function gitsync(opts: {
   leaseMs?: number;
   /** How long one request sleeps through GitHub's rate limit before the job is set to wait instead. */
   maxWaitMs?: number;
+  /** The clock requests to GitHub are paced by (a second between writes). Tests pass one that does not wait. */
+  clock?: Parameters<typeof ghClient>[0]['clock'];
   now?: () => number;
 }) {
   const { pool, store, handlers, leaseMs = 30_000, now = Date.now } = opts;
   const settings = gitsyncSettings(opts.env ?? process.env);
-  const client = () => ghClient({ urls: settings.urls, maxWaitMs: opts.maxWaitMs });
+  const client = () =>
+    ghClient({ urls: settings.urls, maxWaitMs: opts.maxWaitMs, clock: opts.clock });
   // By job: what the web app handed over, then the token it was traded for.
   const handed = new Map<string, { code: string; verifier: string }>();
   const tokens = new Map<string, Held>();

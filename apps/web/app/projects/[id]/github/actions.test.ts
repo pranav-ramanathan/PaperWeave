@@ -69,15 +69,30 @@ test('starting answers with the job and where at GitHub to go', async () => {
   expect(mocks.begin).toHaveBeenLastCalledWith('user-1', PAPER, 'link', link);
 });
 
-test('the link form is checked before the trip to GitHub, and only the two kinds start here', async () => {
+test('the forms are checked before the trip to GitHub, and only the four kinds start here', async () => {
   expect(await startGithub(PAPER, 'link', { ...link, folder: '../up' })).toEqual({
     error: 'A folder is a path inside the repository, such as paper or docs/paper.',
   });
   expect(await startGithub(PAPER, 'link', {})).toEqual({ error: 'Choose a repository.' });
-  expect(await startGithub(PAPER, 'push' as 'link', link)).toEqual({
+  expect(await startGithub(PAPER, 'unlink' as 'link', link)).toEqual({
     error: 'No such kind of job.',
   });
+  expect(await startGithub(PAPER, 'push', { message: '  ' })).toEqual({
+    error: 'Say what changed: the commit needs a message.',
+  });
+  expect(await startGithub(PAPER, 'push', { message: 'x'.repeat(501) })).toEqual({
+    error: 'A message is at most 500 characters.',
+  });
   expect(mocks.begin).not.toHaveBeenCalled();
+});
+
+test('a pull starts with nothing to say, a push with its message and nothing else', async () => {
+  await startGithub(PAPER, 'pull', { message: 'ignored' });
+  expect(mocks.begin).toHaveBeenLastCalledWith('user-1', PAPER, 'pull', {});
+  await startGithub(PAPER, 'push', { message: ' Fix the proof ', email: 'a@example.org' });
+  expect(mocks.begin).toHaveBeenLastCalledWith('user-1', PAPER, 'push', {
+    message: 'Fix the proof',
+  });
 });
 
 test('what the service refuses comes back as its sentence', async () => {

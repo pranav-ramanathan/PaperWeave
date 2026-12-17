@@ -20,8 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 /**
  * The paper's GitHub page: whether the paper is linked to a repository and how the two stand, and
  * for the owner, linking and unlinking. One sheet, server-rendered; the island (Client.tsx) runs
- * the buttons and watches a job while it is under way. With GitHub sync off this page does not
- * exist. Push and Pull are not here yet.
+ * the buttons (Pull and Push among them) and watches a job while it is under way. With GitHub sync
+ * off this page does not exist.
  */
 export default async function GithubPage({
   params,

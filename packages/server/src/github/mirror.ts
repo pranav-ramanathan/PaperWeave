@@ -96,7 +96,14 @@ export async function landFiles(
   userId: string,
   mirrorId: string,
   files: { path: string; digest: string }[],
-  opts: { from: string; name: string; snapshot?: Snapshot; budget?: RewriteOpts },
+  opts: {
+    from: string;
+    name: string;
+    snapshot?: Snapshot;
+    /** Make the new revision the mirror's base, in the same step: after a push, it is the sync point. */
+    asBase?: boolean;
+    budget?: RewriteOpts;
+  },
 ): Promise<{ id: string; number: number }> {
   const link = (
     await pool.query('select project_id, folder from github_links where mirror_id = $1', [mirrorId])
@@ -241,6 +248,11 @@ export async function landFiles(
           userId,
         ],
       );
+    if (opts.asBase)
+      await db.query('update projects set base_revision_id = $2 where id = $1', [
+        mirrorId,
+        made.id,
+      ]);
     await announceRestore(db, mirrorId, made.number);
     return made;
   });

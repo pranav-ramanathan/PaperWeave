@@ -51,6 +51,8 @@ function Problem({ children }: { children: ReactNode }) {
 }
 
 const short = (sha: string) => sha.slice(0, 7);
+// MESSAGE_MAX of the service (github/push.ts), which checks it again: this file runs in the browser.
+const MESSAGE_MAX = 500;
 
 export default function Client(props: {
   projectId: string;
@@ -86,8 +88,8 @@ export default function Client(props: {
       }
       setJob(next);
       if (LIVE.includes(next.state)) return;
-      const merge = next.state === 'done' && next.kind === 'link' && next.result?.merge;
-      // Linked, with changes from GitHub to look at: straight to the merge. Otherwise the page as
+      const merge = next.state === 'done' && next.kind !== 'push' && next.result?.merge;
+      // Linked or pulled, with changes from GitHub to look at: straight to the merge. Otherwise the page as
       // it now stands (the list of repositories needs nothing read again).
       if (typeof merge === 'string' && merge.startsWith('/projects/'))
         window.location.assign(merge);
@@ -99,7 +101,10 @@ export default function Client(props: {
     };
   }, [live, jobId, router]);
 
-  async function start(kind: 'repos' | 'link', params: Record<string, unknown> = {}) {
+  async function start(
+    kind: 'repos' | 'link' | 'pull' | 'push',
+    params: Record<string, unknown> = {},
+  ) {
     setBusy(true);
     setError(null);
     const started = await startGithub(projectId, kind, params).catch(() => ({
@@ -135,6 +140,14 @@ export default function Client(props: {
       ? ((job.result?.repos as LinkableRepo[] | undefined) ?? null)
       : null;
 
+  // Pull and Push are for a paper whose link is in order, for those who may write and export it.
+  const sync = status.linked && status.state === 'ok' && status.canSync && !live ? status : null;
+  // What this person's own pull or push came to, said until the page is left.
+  const finished =
+    status.linked && props.mine && job?.state === 'done' && !('error' in (job.result ?? {}))
+      ? job
+      : null;
+
   return (
     <div className="flex flex-col gap-6">
       {/* How things stand, said once; read out when it changes. */}
@@ -145,6 +158,9 @@ export default function Client(props: {
           !repos && <Unlinked status={status} />
         )}
         {live && job && <p className="sheet-text">{running(job)}</p>}
+        {finished && status.linked && (
+          <Finished job={finished} repo={`${places.web}/${status.repo}`} />
+        )}
       </div>
       {failed && <Problem>{job!.result!.error as string}</Problem>}
       {error && <Problem>{error}</Problem>}
@@ -180,7 +196,24 @@ export default function Client(props: {
         </div>
       )}
 
-      {/* Push and Pull go here, above the list of what was left out (slices 7 and 8). */}
+      {sync && (
+        <div className="flex flex-col gap-5">
+          {/* Changes waiting to be merged come first: nothing can be pushed past them. */}
+          <div className="flex flex-wrap gap-2">
+            {sync.waiting && (
+              <Button asChild>
+                <a href={sync.waiting.merge}>Review the changes</a>
+              </Button>
+            )}
+            <Button type="button" variant="outline" disabled={busy} onClick={() => start('pull')}>
+              Pull
+            </Button>
+          </div>
+          {sync.synced && !sync.waiting && (
+            <PushForm busy={busy} onPush={(message) => start('push', { message })} />
+          )}
+        </div>
+      )}
 
       {status.linked && status.leftOut.length > 0 && (
         <details>
@@ -249,15 +282,88 @@ function running(job: JobStatus): ReactNode {
     );
   if (job.state === 'authorizing' || job.state === 'queued')
     return 'Waiting for GitHub sync to start.';
-  const p = job.progress as { reading?: number; of?: number } | null;
+  const p = job.progress as {
+    reading?: number;
+    sending?: number;
+    of?: number;
+    checking?: boolean;
+  } | null;
   if (p && typeof p.reading === 'number' && typeof p.of === 'number')
     return `Reading ${p.reading} of ${p.of} files from GitHub.`;
+  if (p && typeof p.sending === 'number' && typeof p.of === 'number')
+    return `Sending ${p.sending} of ${p.of} files to GitHub.`;
+  if (p?.checking) return 'Checking what GitHub received.';
   return {
     repos: 'Asking GitHub which repositories you can push to.',
     link: 'Linking, and reading the files from GitHub.',
     pull: 'Reading from GitHub.',
     push: 'Sending to GitHub.',
   }[job.kind];
+}
+
+/** What a pull or a push that has ended came to, in one sentence. */
+function Finished({ job, repo }: { job: JobStatus; repo: string }) {
+  const r = job.result as {
+    commit?: unknown;
+    revision?: unknown;
+    nothing?: unknown;
+    upToDate?: unknown;
+  } | null;
+  const sha = typeof r?.commit === 'string' && /^[0-9a-f]{40}$/.test(r.commit) ? r.commit : null;
+  if (job.kind === 'push' && r?.nothing) return <p className="sheet-text">Nothing to push.</p>;
+  if (job.kind === 'push' && sha && typeof r?.revision === 'number')
+    return (
+      <p className="sheet-text">
+        Pushed revision <span className="figures">{r.revision}</span> as{' '}
+        <a className="sheet-link figures" href={`${repo}/commit/${sha}`} rel="noreferrer">
+          {short(sha)}
+        </a>
+        .
+      </p>
+    );
+  if (job.kind === 'pull' && sha && r?.upToDate)
+    return (
+      <p className="sheet-text">
+        Already in step with commit <span className="figures">{short(sha)}</span>.
+      </p>
+    );
+  return null;
+}
+
+/** The push form: what changed, in the person's words. It becomes the commit's message. */
+function PushForm(props: { busy: boolean; onPush(message: string): void }) {
+  const id = useId();
+  const [message, setMessage] = useState('');
+  return (
+    <form
+      className="blanks flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        props.onPush(message);
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`${id}-message`}>What changed</Label>
+        <Input
+          id={`${id}-message`}
+          required
+          maxLength={MESSAGE_MAX}
+          aria-describedby={`${id}-message-help`}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+        <p id={`${id}-message-help`} className="sheet-note">
+          Your GitHub name and GitHub&rsquo;s private noreply address go into the commit. Your
+          PaperWeave email never does.
+        </p>
+      </div>
+      <div>
+        <Button type="submit" disabled={props.busy}>
+          Push
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 function Unlinked({ status }: { status: GithubStatus }) {
@@ -319,15 +425,6 @@ function Standing({
         <p className="sheet-text">
           Changes from GitHub, commit {commit(status.waiting.commit)}, pulled by {status.waiting.by}{' '}
           <When iso={status.waiting.at} />, wait to be merged.
-          {status.canSync && (
-            <>
-              {' '}
-              <a className="sheet-link" href={status.waiting.merge}>
-                Review them
-              </a>
-              .
-            </>
-          )}
         </p>
       ) : status.synced ? (
         <p className="sheet-text">
