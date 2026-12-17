@@ -1,6 +1,6 @@
 /*
  * Overleaf-style `/projects` home dashboard (`app/projects/NextPapers.tsx`, `PapersClient.tsx`):
- * collapsible nav rail, filters, search/sort bar, dense project table, and starter templates.
+ * collapsible nav rail, filters, search/sort bar, compact project table, and first-run actions.
  * Every rule is auto-prefixed with `:where([data-ui='next'])` by postcss-prefix-selector.
  */
 
@@ -120,17 +120,15 @@
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition:
-    background-color var(--pw-fast) var(--ease-pw),
-    color var(--pw-fast) var(--ease-pw);
 }
 
-.papers-nav-item:hover {
+.papers-nav-item:not([aria-current]):hover {
   background: var(--muted);
   color: var(--foreground);
 }
 
-.papers-nav-item[data-active='true'] {
+.papers-nav-item[aria-current='page'] {
+  box-shadow: inset 3px 0 var(--primary);
   background: var(--accent);
   color: var(--accent-foreground);
   font-weight: 600;
@@ -156,14 +154,29 @@
   font-variant-numeric: tabular-nums;
 }
 
-.papers-nav-item[data-active='true'] .papers-count {
+.papers-nav-item[aria-current='page'] .papers-count {
   background: color-mix(in srgb, var(--primary) 16%, transparent);
   color: var(--accent-foreground);
 }
 
 /* ===== Main Workspace Area ===== */
 
+.papers-drop {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  padding: 1rem;
+  text-align: center;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
 .papers-main {
+  position: relative;
   display: grid;
   gap: 1rem;
   min-width: 0;
@@ -248,6 +261,7 @@
 /* ===== Dense Sortable Project Table ===== */
 
 .papers-table-wrap {
+  container-type: inline-size;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--card);
@@ -255,94 +269,55 @@
 }
 
 .papers-table {
+  table-layout: fixed;
   width: 100%;
   border-collapse: collapse;
   text-align: left;
   font-size: 0.875rem;
 }
 
-/* Narrow viewports (< 40rem, including 320px): stack each paper row cleanly with zero horizontal scroll */
-@media (max-width: 39.999rem) {
-  .papers-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .papers-table tbody,
-  .papers-table tr {
-    display: block;
-    width: 100%;
-  }
-
-  .papers-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding: 0.875rem;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .papers-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .papers-table tbody th,
-  .papers-table tbody td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  .papers-table tbody tr[data-review='true'] {
-    border-left: 3px solid var(--comment-line);
-    padding-left: calc(0.875rem - 3px);
-  }
+.papers-table thead th {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-@media (min-width: 40rem) {
-  .papers-table thead th {
-    padding: 0.5rem 0.875rem;
-    border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--muted) 45%, transparent);
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
+.papers-owner-col {
+  width: 26%;
+}
 
-  .papers-table tbody tr {
-    border-bottom: 1px solid var(--border);
-    transition: background-color var(--pw-fast) var(--ease-pw);
-  }
+.papers-updated-col {
+  width: 12rem;
+}
 
-  .papers-table tbody tr:last-child {
-    border-bottom: 0;
-  }
+.papers-actions-col {
+  width: 4rem;
+}
 
-  .papers-table tbody tr:hover {
-    background: color-mix(in srgb, var(--muted) 45%, transparent);
-  }
+.papers-table tbody tr {
+  position: relative;
+  height: 3.5rem;
+}
 
-  .papers-table tbody th,
-  .papers-table tbody td {
-    padding: 0.75rem 0.875rem;
-    vertical-align: middle;
-  }
+.papers-table tbody tr + tr {
+  border-top: 1px solid var(--border);
+}
 
-  .papers-table tbody tr[data-review='true'] > th:first-child {
-    box-shadow: inset 3px 0 0 var(--comment-line);
-  }
+.papers-table tbody tr:hover {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
 
-  .papers-actions-col {
-    width: 1%;
-    text-align: right;
-  }
+.papers-table tbody :is(th, td) {
+  padding-inline: 0.875rem;
+  vertical-align: middle;
+}
+
+.papers-table tr[data-review] {
+  box-shadow: inset 3px 0 var(--comment-line);
 }
 
 .papers-th-btn {
@@ -374,20 +349,31 @@
 
 .papers-title-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem 0.625rem;
+  gap: 0.625rem;
 }
 
 .papers-title-link {
+  min-width: 0;
   border-radius: var(--radius-sm);
   color: var(--foreground);
   font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
   font-size: 1.0625rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: normal;
   text-decoration: none;
-  overflow-wrap: anywhere;
+}
+
+/* Stretch the link to the row, keeping the review link and menu above it. */
+.papers-title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.papers-review-link,
+.papers-row-actions {
+  position: relative;
 }
 
 .papers-title-link:hover {
@@ -397,6 +383,7 @@
 }
 
 .papers-review-link {
+  flex-shrink: 0;
   display: inline-flex;
   border-radius: 999px;
   text-decoration: none;
@@ -406,28 +393,29 @@
   filter: brightness(0.95);
 }
 
-.papers-title-meta {
-  margin-top: 0.1875rem;
+.papers-owner-wrap,
+.papers-time {
   color: var(--muted-foreground);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .papers-owner-wrap {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem 0.5rem;
+  gap: 0.375rem;
 }
 
 .papers-owner-name {
-  color: var(--foreground);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.papers-owner-name + span::before {
+  content: '· ';
 }
 
 .papers-time {
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -437,19 +425,55 @@
 
 .papers-row-actions {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.125rem;
 }
 
-@media (max-width: 39.999rem) {
-  .papers-cell-actions {
-    text-align: left;
+/* Keep the menu beside the title and put the role and edit time on one line. */
+@container (width < 42rem) {
+  .papers-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .papers-row-actions {
-    justify-content: flex-start;
+  .papers-table,
+  .papers-table tbody {
+    display: block;
+  }
+
+  .papers-table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    column-gap: 0.5rem;
+    padding-inline: 0.625rem;
+    min-height: 3.5rem;
+    height: auto;
+  }
+
+  .papers-table tbody :is(th, td) {
+    padding: 0;
+  }
+
+  .papers-cell-title {
+    grid-column: 1 / 3;
+  }
+
+  .papers-cell-actions {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+
+  .papers-owner-name,
+  .papers-owner-name + span::before {
+    display: none;
+  }
+
+  .papers-owner-wrap,
+  .papers-time {
+    font-size: 0.75rem;
   }
 }
 
@@ -472,99 +496,36 @@
   margin: 0;
 }
 
-/* ===== Empty State: Starter Template Cards ===== */
+/* ===== First paper ===== */
 
 .papers-empty {
   display: grid;
-  gap: 1rem;
-  padding: 1.5rem;
+  justify-items: center;
+  gap: 0.875rem;
+  text-align: center;
+  padding: 3rem 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--card);
   box-shadow: var(--shadow-rest);
 }
 
+.papers-blank-page {
+  width: 2.75rem;
+  height: 3.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  box-shadow:
+    4px 4px 0 var(--accent),
+    var(--shadow-rest);
+}
+
 .papers-empty-lead {
+  max-width: 42ch;
   margin: 0;
   color: var(--muted-foreground);
-}
-
-.papers-starter-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.875rem;
-}
-
-@media (min-width: 34rem) {
-  .papers-starter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.papers-starter-card {
-  display: grid;
-  align-content: start;
-  gap: 0.5rem;
-  min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--background);
-  color: var(--foreground);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--pw-fast) var(--ease-pw),
-    background-color var(--pw-fast) var(--ease-pw),
-    box-shadow var(--pw-fast) var(--ease-pw);
-}
-
-.papers-starter-card:hover {
-  border-color: var(--primary);
-  background: var(--accent);
-  box-shadow: var(--shadow-rest);
-}
-
-.papers-starter-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.papers-starter-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--radius-md);
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--primary);
-}
-
-.papers-starter-title {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.papers-starter-desc {
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.papers-invite-hint {
-  margin: 0.25rem 0 0;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
+  text-wrap: balance;
 }
 
 /* ===== Dialog Helpers ===== */
