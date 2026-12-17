@@ -39,7 +39,8 @@ export function AppBar(props: {
   /**
    * The right side's other controls, drawn only from 721 px up, and `more`, the one "More" menu
    * that holds the same actions below that. With `more` the bar is one row at every width: the
-   * title gives way with an ellipsis and nothing wraps. Without it the bar wraps, as it always did.
+   * title gives way with an ellipsis and nothing wraps. From 721 px up (and without `more`) the bar
+   * wraps as it always did, so that spaced or enlarged text is never cut off.
    */
   wide?: ReactNode;
   more?: ReactNode;
@@ -50,7 +51,8 @@ export function AppBar(props: {
     <header
       className={cn(
         'flex min-h-12 items-center gap-x-3 gap-y-1 border-b bg-card px-4 py-1.5',
-        more ? 'app-bar flex-nowrap max-[720px]:gap-x-2 max-[720px]:px-2' : 'flex-wrap',
+        'flex-wrap',
+        more && 'app-bar max-[720px]:flex-nowrap max-[720px]:gap-x-2 max-[720px]:px-2',
         className,
       )}
     >
@@ -64,7 +66,7 @@ export function AppBar(props: {
           href={home}
           className={cn(
             'flex items-center gap-2 rounded-sm font-heading text-[1.0625rem] font-semibold tracking-tight',
-            more && 'shrink-0',
+            more && 'max-[720px]:shrink-0',
           )}
         >
           <Mark />
@@ -73,7 +75,12 @@ export function AppBar(props: {
       )}
       {crumbs && crumbs.length > 0 && (
         <nav aria-label="Where you are" className="min-w-0">
-          <ol className={cn('flex min-w-0 items-center gap-1', !more && 'flex-wrap')}>
+          <ol
+            className={cn(
+              'flex min-w-0 flex-wrap items-center gap-1',
+              more && 'max-[720px]:flex-nowrap',
+            )}
+          >
             {crumbs.map((c) => (
               <li
                 key={c.id ?? String(c.label)}
@@ -99,8 +106,8 @@ export function AppBar(props: {
       {(children || wide || more) && (
         <div
           className={cn(
-            'ml-auto flex items-center gap-2',
-            more ? 'shrink-0 max-[720px]:gap-1' : 'flex-wrap',
+            'ml-auto flex flex-wrap items-center gap-2',
+            more && 'max-[720px]:shrink-0 max-[720px]:flex-nowrap max-[720px]:gap-1',
           )}
         >
           {wide && <div className="flex items-center gap-2 max-[720px]:hidden">{wide}</div>}
