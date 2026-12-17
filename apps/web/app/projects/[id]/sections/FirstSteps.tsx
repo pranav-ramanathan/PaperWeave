@@ -40,7 +40,11 @@ export function FirstSteps({ steps, owner }: { steps: Steps; owner: boolean }) {
               ] as const
             ).map(([done, what, how]) => (
               <li key={what} data-done={done}>
-                <strong>{done ? 'Done' : 'To do'}:</strong> <span>{what}.</span>
+                {/* An undone step is its sentence alone; "To do" is said, not set. */}
+                <strong className={done ? undefined : 'said'}>
+                  {done ? 'Done' : 'To do'}:
+                </strong>{' '}
+                <span>{what}.</span>
                 {!done && ` ${how}`}
               </li>
             ))}

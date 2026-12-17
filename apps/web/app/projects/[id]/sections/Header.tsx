@@ -186,7 +186,7 @@ export function Rename({ id, name, owner }: { id: string; name: string; owner: b
   return (
     <>
       {owner && (
-        <details className="fold">
+        <details className="fold" suppressHydrationWarning>
           <summary>Rename this paper</summary>
           <form action={renamePaperAction.bind(null, id)} className="line">
             <label>

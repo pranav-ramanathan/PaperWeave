@@ -494,10 +494,13 @@
   margin: 0.5rem 0;
   text-align: left;
 }
-@media (pointer: coarse) {
+/* As tall as a finger: by the pointer, and on a phone by the width as well, so that the page is
+   one height whatever the pointer is said to be and the desk always reaches its foot. */
+@media (pointer: coarse), (max-width: 40rem) {
   :root.paper .paper-sheet :is(button, select, summary),
   :root.paper .paper-sheet input:not([type='checkbox'], [type='radio'], [type='file']),
-  :root.paper .paper-open {
+  :root.paper .paper-open,
+  :root.paper .paper-bar .paper-versions button {
     min-height: 2.5rem;
   }
 }
@@ -593,7 +596,8 @@
   align-items: baseline;
   min-width: 0;
 }
-:root.paper .entry::after {
+:root.paper .entry:not(.tail)::after,
+:root.paper .entry.tail::before {
   content: '';
   flex: 1 1 1.5rem;
   min-width: 1.5rem;
@@ -604,6 +608,12 @@
   background-size: 0.5rem 2px;
   background-repeat: repeat-x;
   opacity: 0.55;
+}
+/* The figure a line of leaders runs to: the dots carry on through its cell, up to the figure. */
+:root.paper .entry.tail::before {
+  min-width: 0;
+  margin: 0 0.625rem 0 0;
+  background-position: right bottom;
 }
 
 /* ===== The first tier: what people come for, set large ===== */
@@ -640,6 +650,15 @@
   font-weight: 400;
   letter-spacing: 0.045em;
   text-transform: lowercase;
+}
+/* "To do" is kept for a screen reader and left off the sheet. */
+:root.paper .first-steps strong.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 :root.paper .first-steps li[data-done='true'] {
   color: var(--muted-foreground);
@@ -691,6 +710,7 @@
 }
 :root.paper .files-table thead + * th {
   width: 46%;
+  padding-right: 0;
 }
 :root.paper .files-table thead + * th code {
   font-size: 1rem;
@@ -704,7 +724,7 @@
   }
 }
 :root.paper .files-table td.size {
-  width: 1%;
+  width: 5.5rem;
 }
 :root.paper .files-table td.about {
   color: var(--muted-foreground);
@@ -976,7 +996,8 @@
   :root.paper thead + * td:empty {
     display: none;
   }
-  :root.paper .entry::after {
+  :root.paper .entry:not(.tail)::after,
+  :root.paper .entry.tail::before {
     display: none;
   }
   :root.paper td.actions > * {

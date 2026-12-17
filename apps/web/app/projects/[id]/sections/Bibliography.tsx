@@ -233,7 +233,7 @@ export function Bibliography({
                                 ))}
                               </ul>
                               {reviewer && (
-                                <details>
+                                <details suppressHydrationWarning>
                                   <summary>Record a check</summary>
                                   <form action={recordEvidenceAction.bind(null, id, e.key)}>
                                     <label>

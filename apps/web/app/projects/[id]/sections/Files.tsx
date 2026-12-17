@@ -180,7 +180,9 @@ export function Files({
                       </span>
                     </th>
                     <td className="size">
-                      {f.size < 1024 ? `${f.size} B` : `${Math.round(f.size / 1024)} KB`}
+                      <span className="entry tail">
+                        {f.size < 1024 ? `${f.size} B` : `${Math.round(f.size / 1024)} KB`}
+                      </span>
                     </td>
                     <td className="about">{note(f.path, f.readonly)}</td>
                     <td className="actions">
@@ -200,7 +202,7 @@ export function Files({
                         </form>
                       )}
                       {canWrite && (
-                        <details>
+                        <details suppressHydrationWarning>
                           <summary>Rename</summary>
                           <form action={renameAction.bind(null, id, f.id)} className="inline">
                             <input
