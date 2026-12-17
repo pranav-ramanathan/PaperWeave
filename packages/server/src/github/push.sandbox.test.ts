@@ -462,7 +462,7 @@ test('a file the paper never managed is never deleted on GitHub', async () => {
 test('a folder link writes and deletes only inside its folder', async () => {
   const p = await inStep(
     { 'main.tex': MAIN, 'old.tex': 'x\n' },
-    { 'README.md': 'Code.\n', 'main.tex': 'root\n' },
+    { 'ABOUT.md': 'Code.\n', 'main.tex': 'root\n' },
     'paper',
   );
   await put(p, 'main.tex', MAIN + '% more\n');
@@ -470,7 +470,7 @@ test('a folder link writes and deletes only inside its folder', async () => {
   const { out } = await requests(() => run(p));
   expect(out).toMatchObject({ pushed: 1, deleted: 1 });
   const there = remoteFiles(p);
-  expect([...there.keys()].sort()).toEqual(['README.md', 'main.tex', 'paper/main.tex']);
+  expect([...there.keys()].sort()).toEqual(['ABOUT.md', 'main.tex', 'paper/main.tex']);
   expect(there.get('main.tex')!.toString()).toBe('root\n');
   expect(there.get('paper/main.tex')!.toString()).toBe(MAIN + '% more\n');
 });
