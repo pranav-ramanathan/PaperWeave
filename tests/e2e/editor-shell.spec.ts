@@ -280,3 +280,120 @@ test('the PDF pane and the sidebar stay as they are while another file is opened
   await expect(page.getByRole('region', { name: 'Editor for refs.bib' })).toBeVisible();
   expect(await kept()).toEqual({ pdf: 1, files: 1 });
 });
+
+test('on a phone the app bar is one row, and what does not fit is under More', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page, name } = await open(browser, 'shell-phone');
+  const bar = page.locator('.app-bar-row');
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  const panel = (label: string) => page.getByRole('complementary', { name: label });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  // One row: the title (cut with an ellipsis, not wrapped), the one primary action and the menus.
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBeLessThan(64);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(name.slice(0, 5));
+  await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+  await expect(more).toBeVisible();
+  // What moved is not on the bar any more, and the page does not scroll sideways.
+  for (const moved of [/^Review/, 'Assistant', 'Files']) {
+    await expect(
+      page.getByRole('button', { name: moved, exact: typeof moved === 'string' }),
+    ).toBeHidden();
+  }
+  await expect(page.getByRole('link', { name: 'History', exact: true })).toBeHidden();
+  expect(await sticksOut(page)).toEqual([]);
+
+  // All of it is under More: the panels as toggles (checked while open), History as a link.
+  await more.click();
+  const files = page.getByRole('menuitemcheckbox', { name: 'Files' });
+  await expect(files).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menuitemcheckbox', { name: /^Review/ })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Assistant' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await expect(page.getByRole('menuitem', { name: 'History' })).toHaveAttribute(
+    'href',
+    /\/history$/,
+  );
+  await audit(page, 'the app bar on a phone, with More open');
+
+  // A toggle from the menu does what the bar's own button does.
+  await page.getByRole('menuitemcheckbox', { name: /^Review/ }).click();
+  await expect(panel('Review')).toBeVisible();
+  await more.click();
+  await expect(page.getByRole('menuitemcheckbox', { name: /^Review/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBeLessThan(64);
+
+  // The narrowest window: still one row, and nothing sticks out.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBeLessThan(64);
+  expect(await sticksOut(page)).toEqual([]);
+
+  // Wide again: the buttons are back on the bar and More is gone.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(more).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Review/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'History', exact: true })).toBeVisible();
+});
+
+test('the toggles say whether they are pressed, and the PDF toolbar is grouped, named and big enough', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { page } = await open(browser, 'shell-toggles');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  for (const toggle of [/^Review/, 'Assistant']) {
+    const button = page.getByRole('button', { name: toggle, exact: typeof toggle === 'string' });
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+  }
+
+  // One toolbar of the PDF's controls, in groups with a 1 px line between them.
+  const region = page.getByRole('region', { name: 'PDF toolbar' });
+  const bar = region.getByRole('toolbar', { name: 'Build and view' });
+  await expect(bar).toBeVisible();
+  const lines = bar.getByRole('separator');
+  expect(await lines.count()).toBeGreaterThan(0);
+  expect(await lines.first().evaluate((el) => el.getBoundingClientRect().width)).toBe(1);
+  await expect(bar.getByRole('group', { name: 'Size of the pages' })).toBeVisible();
+
+  // Every control has a name, and a target of 32 px (24 px is the least), mouse or keyboard.
+  const sizes = await bar.locator('button, a').evaluateAll((all) =>
+    all.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        name: el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '',
+        w: r.width,
+        h: r.height,
+      };
+    }),
+  );
+  expect(sizes.length).toBeGreaterThan(5);
+  for (const s of sizes) {
+    expect(s.name, 'a control with no name').not.toBe('');
+    expect(s.w, s.name).toBeGreaterThanOrEqual(24);
+    expect(s.h, s.name).toBeGreaterThanOrEqual(32);
+  }
+
+  // The tooltip names the button and gives its shortcut, on the keyboard's focus.
+  await bar.getByRole('button', { name: 'Zoom in' }).focus();
+  await expect(page.getByRole('tooltip')).toContainText('Zoom in');
+  await bar.getByRole('button', { name: 'Recompile', exact: true }).focus();
+  await expect(page.getByRole('tooltip')).toContainText(/Ctrl\+S|⌘S/);
+  await audit(page, 'the PDF toolbar in groups');
+});

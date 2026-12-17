@@ -29,6 +29,34 @@
   background: var(--card);
 }
 
+/* The editor's app bar (components/app-bar.tsx with `more`, layout.tsx's .app-bar-row): on a phone
+   (720 px and under) one row: the title gives way with an ellipsis (its full name is the button's
+   label) and the other controls are in the More menu (components/app-bar-more.tsx). Wider, the
+   bar wraps, so that text that is spaced or enlarged is never cut off. Every control is 32 px
+   high (40 px on a touch screen) and at least as wide, so a pointer never misses. */
+@media (max-width: 720px) {
+  .app-bar-row {
+    flex-wrap: nowrap;
+  }
+  .app-bar h1,
+  .app-bar h1 :is(button, span) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.app-bar-row :is(button, [class*='group/button']) {
+  min-height: 2rem;
+  min-width: 2rem;
+}
+@media (pointer: coarse) {
+  .app-bar-row :is(button, [class*='group/button']) {
+    min-height: 2.5rem;
+    min-width: 2.5rem;
+  }
+}
+
 .workspace-controls {
   display: inline-flex;
   flex-wrap: wrap;
