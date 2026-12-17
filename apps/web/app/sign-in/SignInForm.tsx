@@ -39,6 +39,8 @@ async function postMagicLink(address: string, next: string) {
       : '';
   return {
     ok: Boolean(res?.ok),
+    // A server capability, identical for all addresses. Link-only servers omit it.
+    supportsCode: res?.headers.get('X-PaperWeave-Email-OTP') === '1',
     kind: (res?.ok ? 'sent' : res && res.status < 500 ? 'refused' : 'unsent') as
       'sent' | 'refused' | 'unsent',
     why,
@@ -56,6 +58,7 @@ export default function SignInForm({ next, children }: { next: string; children?
   useEffect(() => setReady(true), []);
 
   // Second step ("Check your email"): 6-digit code verification and 30 s resend cooldown.
+  const [supportsCode, setSupportsCode] = useState(false);
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [codeError, setCodeError] = useState('');
@@ -66,8 +69,8 @@ export default function SignInForm({ next, children }: { next: string; children?
 
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
-  const stepRef = useRef(state);
-  stepRef.current = state;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const attempt = useRef(0);
   const returningRef = useRef(false);
   const verifyingRef = useRef(false);
   const otpAbortRef = useRef<AbortController | null>(null);
@@ -87,12 +90,12 @@ export default function SignInForm({ next, children }: { next: string; children?
 
   useEffect(() => {
     if (state === 'sent') {
-      codeRef.current?.focus();
+      (codeRef.current ?? headingRef.current)?.focus();
     } else if (returningRef.current) {
       returningRef.current = false;
       emailRef.current?.focus();
     }
-  }, [state]);
+  }, [state, supportsCode]);
 
   const startCooldown = () => {
     const started = Date.now();
@@ -112,6 +115,7 @@ export default function SignInForm({ next, children }: { next: string; children?
       setCode('');
       setCodeError('');
       setResendError('');
+      setSupportsCode(result.supportsCode);
       startCooldown();
       setState('sent');
     } else {
@@ -126,6 +130,7 @@ export default function SignInForm({ next, children }: { next: string; children?
       codeRef.current?.focus();
       return;
     }
+    const current = attempt.current;
     verifyingRef.current = true;
     setVerifying(true);
     setCodeError('');
@@ -143,7 +148,7 @@ export default function SignInForm({ next, children }: { next: string; children?
         clearTimeout(timer);
         if (otpAbortRef.current === giveUp) otpAbortRef.current = null;
       });
-    if (stepRef.current !== 'sent') return;
+    if (current !== attempt.current) return;
     if (res?.ok) {
       const target = next.startsWith('/') && !next.startsWith('//') ? next : '/projects';
       window.location.assign(target);
@@ -153,9 +158,13 @@ export default function SignInForm({ next, children }: { next: string; children?
       res?.status === 429
         ? String(((await res.json().catch(() => null)) as { message?: unknown })?.message ?? '')
         : '';
-    if (stepRef.current !== 'sent') return;
+    if (current !== attempt.current) return;
     verifyingRef.current = false;
     setVerifying(false);
+    if (res?.status === 404 || res?.status === 405) {
+      setSupportsCode(false);
+      return;
+    }
     if (res?.status === 429) {
       setCodeError(serverMessage || BAD_CODE);
     } else if (res && res.status < 500) {
@@ -182,12 +191,14 @@ export default function SignInForm({ next, children }: { next: string; children?
 
   const resend = async () => {
     if (resending || cooldown > 0) return;
+    const current = attempt.current;
     setResending(true);
     setResendError('');
     const result = await postMagicLink(email, next);
-    if (stepRef.current !== 'sent') return;
+    if (current !== attempt.current) return;
     setResending(false);
     if (result.ok) {
+      setSupportsCode(result.supportsCode);
       startCooldown();
     } else {
       setResendError(result.kind === 'refused' ? result.why || REFUSED : UNSENT);
@@ -195,6 +206,7 @@ export default function SignInForm({ next, children }: { next: string; children?
   };
 
   const useDifferentEmail = () => {
+    attempt.current++;
     otpAbortRef.current?.abort();
     verifyingRef.current = false;
     returningRef.current = true;
@@ -212,50 +224,56 @@ export default function SignInForm({ next, children }: { next: string; children?
     return (
       <>
         <div role="status" className="grid gap-2">
-          <h1>Check your email</h1>
-          <p>
-            We sent a sign-in link and a 6-digit code to <strong>{email}</strong>. The link and code
-            work once and expire in 15 minutes.
+          <h1 ref={headingRef} tabIndex={-1}>
+            Check your email
+          </h1>
+          <p className="break-words">
+            If <strong>{email}</strong> has access, look for a sign-in link
+            {supportsCode
+              ? ' and a 6-digit code. Both work once and expire in 15 minutes.'
+              : '. It works once and expires in 15 minutes.'}
           </p>
         </div>
-        <form onSubmit={submitCode} className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="code">6-digit code</Label>
-            <Input
-              ref={codeRef}
-              id="code"
-              name="otp"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              readOnly={verifying}
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
-                if (codeError) setCodeError('');
-              }}
-              onPaste={pasteCode}
-              aria-invalid={codeError ? true : undefined}
-              aria-describedby={codeError ? 'code-error' : undefined}
-              className="font-mono tracking-[0.2em] tabular-nums"
-            />
-          </div>
-          <div>
-            <Button type="submit" className="w-full" disabled={verifying}>
-              {verifying ? 'Signing in…' : 'Sign in'}
-            </Button>
-            <div aria-live="polite">
-              {codeError && (
-                <Notice kind="error" live="off" id="code-error" className="mt-3">
-                  {codeError}
-                </Notice>
-              )}
+        {supportsCode && (
+          <form onSubmit={submitCode} className="grid gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="code">6-digit code</Label>
+              <Input
+                ref={codeRef}
+                id="code"
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                readOnly={verifying}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (codeError) setCodeError('');
+                }}
+                onPaste={pasteCode}
+                aria-invalid={codeError ? true : undefined}
+                aria-describedby={codeError ? 'code-error' : undefined}
+                className="font-mono tracking-[0.2em] tabular-nums"
+              />
             </div>
-          </div>
-        </form>
+            <div>
+              <Button type="submit" className="w-full" disabled={verifying}>
+                {verifying ? 'Signing in…' : 'Sign in'}
+              </Button>
+              <div aria-live="polite">
+                {codeError && (
+                  <Notice kind="error" live="off" id="code-error" className="mt-3">
+                    {codeError}
+                  </Notice>
+                )}
+              </div>
+            </div>
+          </form>
+        )}
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -291,8 +309,8 @@ export default function SignInForm({ next, children }: { next: string; children?
     <>
       <h1>Sign in to PaperWeave</h1>
       <p className="text-muted-foreground">
-        Write LaTeX papers on the page itself. Invite-only beta: if you aren&apos;t invited yet,
-        we&apos;ll add you to the waitlist.
+        Write LaTeX papers on the page itself. Enter your email address to get a one-time sign-in
+        link.
       </p>
       {children}
       <form onSubmit={submit} className="grid gap-4">

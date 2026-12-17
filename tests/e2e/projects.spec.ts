@@ -318,6 +318,11 @@ test("the sign-in form works for someone quicker than the page's script", async 
   await button.click();
   await expect(page.getByRole('status')).toContainText('Check');
   await expect(page.getByRole('status')).toContainText(visitor.email);
+  await expect(page.getByRole('status')).toContainText(
+    `If ${visitor.email} has access, look for a sign-in link. It works once and expires in 15 minutes.`,
+  );
+  await expect(page.getByLabel('6-digit code')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
 });
 
 test('sign-in never sends people to another site', async ({ browser }) => {
@@ -718,11 +723,17 @@ test('after sending a sign-in link, the check-email step verifies a code, resend
   const otpCalls: Array<{ email?: string; otp?: string }> = [];
   await page.route('**/api/auth/sign-in/magic-link', async (route) => {
     magicLinkCalls++;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    await route.fulfill({
+      status: 200,
+      headers: { 'X-PaperWeave-Email-OTP': '1' },
+      contentType: 'application/json',
+      body: '{}',
+    });
   });
   await page.route('**/api/auth/sign-in/email-otp', async (route) => {
     const body = (route.request().postDataJSON() ?? {}) as { email?: string; otp?: string };
     otpCalls.push(body);
+    if (body.otp === '333333') return route.fulfill({ status: 404 });
     if (body.otp === '111111') {
       await route.fulfill({
         status: 400,
@@ -748,7 +759,7 @@ test('after sending a sign-in link, the check-email step verifies a code, resend
   await page.goto('/sign-in?next=%2Fprojects%3Ffrom%3Dcode');
   await expect(page.getByRole('heading', { name: 'Sign in to PaperWeave' })).toBeVisible();
   await expect(page.locator('main')).toContainText(
-    "Write LaTeX papers on the page itself. Invite-only beta: if you aren't invited yet, we'll add you to the waitlist.",
+    'Write LaTeX papers on the page itself. Enter your email address to get a one-time sign-in link.',
   );
   const emailInput = page.getByLabel('Email address');
   await expect(emailInput).toHaveAttribute('type', 'email');
@@ -762,7 +773,7 @@ test('after sending a sign-in link, the check-email step verifies a code, resend
   // Check-your-email step appears with bold address, 15-minute copy, and 6-digit code field.
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByRole('status')).toContainText(
-    `We sent a sign-in link and a 6-digit code to ${visitor.email}. The link and code work once and expire in 15 minutes.`,
+    `If ${visitor.email} has access, look for a sign-in link and a 6-digit code. Both work once and expire in 15 minutes.`,
   );
   await expect(page.locator('main strong')).toHaveText(visitor.email);
   expect(magicLinkCalls).toBe(1);
@@ -801,6 +812,14 @@ test('after sending a sign-in link, the check-email step verifies a code, resend
   await expect(resendButton).toBeDisabled();
   await expect(resendButton).toHaveText('Send again in 30s');
   expect(magicLinkCalls).toBe(2);
+
+  // A link from a newer server may reach an older verification endpoint during rollout.
+  await codeInput.fill('333333');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(codeInput).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText(
+    `If ${visitor.email} has access, look for a sign-in link. It works once and expires in 15 minutes.`,
+  );
 
   // "Use a different email" returns to the first step and keeps the entered email address.
   await page.getByRole('button', { name: 'Use a different email' }).click();
@@ -871,7 +890,7 @@ test(
     await plain.page.goto('/sign-in?next=/invitations/not-a-token');
     await expect(plain.page.getByRole('heading', { name: 'Sign in to PaperWeave' })).toBeVisible();
     await expect(plain.page.locator('main')).not.toContainText('You have been invited');
-    await expect(plain.page.locator('main')).not.toContainText(/invitation/i);
+    await expect(plain.page.locator('main')).not.toContainText(/invit/i);
   },
 );
 
