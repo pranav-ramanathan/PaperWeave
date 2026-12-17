@@ -141,9 +141,9 @@ export async function githubAccount(
   context: BrowserContext,
   who: string,
   files?: Record<string, Exclude<GithubFile, null>>,
-  o: { private?: boolean } = {},
+  o: { private?: boolean; name?: string } = {},
 ) {
-  const user = await githubUser(who);
+  const user = await githubUser(who, o.name);
   await githubSignIn(context, user);
   const installation = await githubInstall(user.login);
   const repo = await githubRepo({

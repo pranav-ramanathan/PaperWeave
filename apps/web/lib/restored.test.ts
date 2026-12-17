@@ -133,6 +133,14 @@ test('a merge is said in its own words: who merged which version into which pape
   expect(restoredWords(merged({ by: null }), 'ben@example.org', '14:02')).toMatch(
     /^The version “camera-ready” was merged into this paper at 14:02\./,
   );
+  // What a pull brought from GitHub is not called a version: the paper has none by that name.
+  const github = { paper: 'm1', version: 'GitHub', revision: 3, github: true as const };
+  expect(restoredWords(merged({ merge: github }), 'ben@example.org', '14:02')).toBe(
+    'ana@example.org merged the changes from GitHub into this paper at 14:02. It is now revision 9. The paper as it was is revision 8. Anything typed after that moment is still in the text.',
+  );
+  expect(restoredWords(merged({ merge: github, by: null }), 'ben@example.org', '14:02')).toMatch(
+    /^The changes from GitHub were merged into this paper at 14:02\./,
+  );
   // The comparison links are the restore's: the paper as it was beside the merge.
   expect(restoreHistory('p1', merged())).toBe('/projects/p1/history?from=id-8&to=id-9');
   // A file the merge took out of the paper.

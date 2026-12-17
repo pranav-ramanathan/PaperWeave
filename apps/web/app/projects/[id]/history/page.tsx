@@ -276,7 +276,7 @@ async function History({
           <span className="history-name sheet-entry">
             {row.type === 'merge' && !r.name
               ? merge
-                ? `Merged ${merge.from ? nameOf(merge.from) : 'another version'} into ${nameOf(merge.into)}`
+                ? `Merged ${merge.github ? 'the changes from GitHub' : merge.from ? nameOf(merge.from) : 'another version'} into ${nameOf(merge.into)}`
                 : 'Merge'
               : (r.name ??
                 (r.kind === 'restore' ? `Restore of revision ${r.restoredFrom}` : 'Unnamed'))}

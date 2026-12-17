@@ -308,11 +308,18 @@ function Finished({ job, repo }: { job: JobStatus; repo: string }) {
     revision?: unknown;
     nothing?: unknown;
     upToDate?: unknown;
+    notPushed?: unknown;
   } | null;
   const sha = typeof r?.commit === 'string' && /^[0-9a-f]{40}$/.test(r.commit) ? r.commit : null;
-  if (job.kind === 'push' && r?.nothing) return <p className="sheet-text">Nothing to push.</p>;
-  if (job.kind === 'push' && sha && typeof r?.revision === 'number')
-    return (
+  if (job.kind === 'push') {
+    // The paper's files that stayed behind, each with its reason: a push never sends them.
+    const kept = (Array.isArray(r?.notPushed) ? r.notPushed : []).filter(
+      (f): f is { path: string; reason: string } =>
+        typeof f?.path === 'string' && typeof f?.reason === 'string',
+    );
+    const said = r?.nothing ? (
+      <p className="sheet-text">Nothing to push.</p>
+    ) : sha && typeof r?.revision === 'number' ? (
       <p className="sheet-text">
         Pushed revision <span className="figures">{r.revision}</span> as{' '}
         <a className="sheet-link figures" href={`${repo}/commit/${sha}`} rel="noreferrer">
@@ -320,7 +327,30 @@ function Finished({ job, repo }: { job: JobStatus; repo: string }) {
         </a>
         .
       </p>
+    ) : null;
+    if (!said) return null;
+    return (
+      <>
+        {said}
+        {kept.length > 0 && (
+          <div>
+            <p className="sheet-text">
+              {kept.length === 1
+                ? '1 file of the paper was not pushed:'
+                : `${kept.length} files of the paper were not pushed:`}
+            </p>
+            <ul className="mt-1 flex flex-col gap-1">
+              {kept.map((f) => (
+                <li key={f.path} className="sheet-note [overflow-wrap:anywhere]">
+                  <span className="text-foreground">{f.path}</span>: {f.reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </>
     );
+  }
   if (job.kind === 'pull' && sha && r?.upToDate)
     return (
       <p className="sheet-text">

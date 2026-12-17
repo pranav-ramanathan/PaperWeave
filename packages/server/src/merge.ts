@@ -212,6 +212,8 @@ export type MergeRecord = {
   kept: { id: string; number: number } | null;
   /** What was merged in: a version's name, or "main"; null when that paper is gone or the reader may not see it. */
   from: string | null;
+  /** What was merged in is what a pull brought from GitHub (the paper's GitHub version). */
+  github?: true;
   /** The paper merged into, named the same way. */
   into: string;
   files: number;
@@ -231,7 +233,8 @@ export async function listMerges(db: Db, userId: string, paper: string): Promise
             res.id as "resultId", res.number as "resultNumber",
             kept.id as "keptId", kept.number as "keptNumber",
             m.source_id as "sourceId", sp.parent_id as "sourceParent", sp.version_name as "sourceName",
-            tp.parent_id as "targetParent", tp.version_name as "targetName"
+            tp.parent_id as "targetParent", tp.version_name as "targetName",
+            exists (select 1 from github_links l where l.mirror_id = m.source_id) as github
      from merges m
      join projects tp on tp.id = m.target_id
      left join projects sp on sp.id = m.source_id
@@ -261,6 +264,7 @@ export async function listMerges(db: Db, userId: string, paper: string): Promise
       result: r.resultId ? { id: r.resultId, number: r.resultNumber } : null,
       kept: r.keptId ? { id: r.keptId, number: r.keptNumber } : null,
       from: (await readable(r.sourceId)) ? (r.sourceParent ? r.sourceName : 'main') : null,
+      ...(r.github && { github: true as const }),
       into: r.targetParent ? r.targetName : 'main',
       files: r.files,
       conflicts: r.conflicts,

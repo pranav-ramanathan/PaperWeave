@@ -1,6 +1,7 @@
 // GitHub sync in the browser (PLAN.md section 2.7, slice 8), against the fake GitHub this run
 // starts (scripts/fake-github.ts; tests/e2e/github.ts). An owner links a paper from its menu and
-// merges what was on GitHub; who may do what; the line on the history page. The web app sends
+// merges what was on GitHub, pushes, pulls again and is told "Pull first"; who may do what, each
+// with their own GitHub account's rights; the line on the history page. The web app sends
 // the browser to github.com as a deployment does, and the test's browser answers for it from the
 // fake: nothing reaches the real GitHub. Everything is behind `GITHUB_SYNC`, which needs versions:
 // with VERSIONS=0 none of this exists, and none of these tests is declared.
@@ -14,8 +15,19 @@ import {
   showSource,
   signIn,
   sticksOut,
+  typingSaved,
 } from './helpers';
-import { githubAccount, githubHead, githubLog } from './github';
+import {
+  githubAccount,
+  githubCommit,
+  githubHead,
+  githubInstall,
+  githubLog,
+  githubRead,
+  githubRepo,
+  githubSignIn,
+  githubUser,
+} from './github';
 
 type Person = Awaited<ReturnType<typeof person>>;
 const ON = process.env.VERSIONS?.trim() !== '0';
@@ -86,13 +98,44 @@ async function link(page: Page, repo: string) {
   await page.waitForURL(MERGE, { timeout: 60_000 });
 }
 
+const source = (page: Page) => page.locator('.editor .cm-content');
+const editorStatus = (page: Page) =>
+  page.getByRole('region', { name: /^Editor for/ }).getByRole('status');
+
 /** The text of a paper's file, in the editor's source view. */
 async function textOf(page: Page, paper: string, file = 'main.tex') {
   await page.goto(`${paper}/overview`);
   await page.getByRole('link', { name: file }).first().click();
   await showSource(page);
-  return page.locator('.editor .cm-content');
+  return source(page);
 }
+
+/** Type at the end of the paper's main.tex, and let it save. */
+async function typeAtEnd(page: Page, paper: string, text: string) {
+  await textOf(page, paper);
+  await expect(editorStatus(page)).toHaveText('All edits saved.');
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(text);
+  await typingSaved(page);
+}
+
+/**
+ * On the paper's GitHub page: say what changed and press Push. The browser goes to GitHub and
+ * comes back to the page, which watches the push until it has ended.
+ */
+async function push(page: Page, paper: string, message: string) {
+  await page.goto(`${paper}/github`);
+  await page.getByLabel('What changed').fill(message);
+  await sheet(page).getByRole('button', { name: 'Push', exact: true }).click();
+  await expect(page).toHaveURL(/\/github\?job=[0-9a-f-]{36}$/, { timeout: 30_000 });
+}
+const pushed = (page: Page) => page.getByText(/^Pushed revision \d+ as [0-9a-f]{7}\.$/);
+/** The requests about a repository that wrote to it. */
+const writes = async (repo: string) =>
+  (await githubLog(`/repos/${repo}/`)).filter((r) => r.method !== 'GET');
+const noreply = (user: { id: number; login: string }) =>
+  `${user.id}+${user.login}@users.noreply.github.com`;
 
 if (ON) {
   test(
@@ -104,7 +147,9 @@ if (ON) {
       const { page } = owner;
       const violations = await refused(page.context());
       const paper = await newPaper(owner);
-      const { repo } = await githubAccount(page.context(), 'ada', ON_GITHUB);
+      const { repo, user } = await githubAccount(page.context(), 'ada', ON_GITHUB, {
+        name: 'Ada Example',
+      });
       const commit = (await githubHead(repo))!;
       const sha = commit.slice(0, 7);
 
@@ -192,6 +237,8 @@ if (ON) {
         name: `GitHub: in step with commit ${sha} of ${repo}`,
       });
       await expect(line).toHaveAttribute('href', new RegExp('/github$'));
+      // The merge is in the ledger under what it was: not a version of the paper's.
+      await expect(page.getByText('Merged the changes from GitHub into main')).toBeVisible();
       await audit(page, 'the history page of a linked paper');
       await page.setViewportSize({ width: 320, height: 640 });
       expect(await sticksOut(page)).toEqual([]);
@@ -209,11 +256,100 @@ if (ON) {
       expect(asked.filter((r) => r.method !== 'GET')).toEqual([]);
       expect(violations).toEqual([]);
 
-      // TODO(slice 8, push half): Edit, then Push, and the fake holds a commit with the paper's
-      // text, the pusher's GitHub name and noreply address.
-      // TODO(slice 8, push half): an edit on the fake, Pull, merge, and the text appears in an
-      // editor left open, by the merge notice.
-      // TODO(slice 8, push half): Push while GitHub has a newer commit says "Pull first".
+      // In step, the page offers the one thing to send: what changed, in the person's words.
+      await page.goto(`${paper}/github`);
+      await expect(page.getByLabel('What changed')).toBeVisible();
+      await expect(
+        page.getByText(
+          'Your GitHub name and GitHub’s private noreply address go into the commit. Your PaperWeave email never does.',
+        ),
+      ).toBeVisible();
+
+      // Edit, then Push: GitHub holds one more commit, of the paper's text, in the pusher's
+      // GitHub name and GitHub's noreply address for them, on top of the commit it was in step with.
+      await typeAtEnd(page, paper, '% a line written in PaperWeave');
+      await push(page, paper, 'Tighten the introduction');
+      await expect(pushed(page)).toBeVisible({ timeout: 60_000 });
+      const second = (await githubHead(repo))!;
+      expect(second).not.toBe(commit);
+      const there = await githubRead(second);
+      expect(there.parents).toEqual([commit]);
+      expect(there.message).toBe('Tighten the introduction\n\nPushed from PaperWeave.');
+      expect(there.author).toMatchObject({ name: 'Ada Example', email: noreply(user) });
+      expect(there.author.email).not.toContain('example.org');
+      expect(there.files['main.tex']).toContain('This text was written on GitHub.');
+      expect(there.files['main.tex']).toContain('% a line written in PaperWeave');
+      expect(there.files['notes.tex']).toBe(ON_GITHUB['notes.tex']);
+      await expect(pushed(page).getByRole('link')).toHaveAttribute(
+        'href',
+        `https://github.com/${repo}/commit/${second}`,
+      );
+      await expect(
+        page.getByText(new RegExp(`^In step with commit ${second.slice(0, 7)}, pushed by `)),
+      ).toBeVisible();
+      await audit(page, 'the GitHub page after a push');
+      await page.setViewportSize({ width: 320, height: 640 });
+      expect(await sticksOut(page)).toEqual([]);
+      await audit(page, 'the GitHub page after a push at 320 px');
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`${paper}/history`);
+      await expect(
+        page.getByRole('link', {
+          name: `GitHub: in step with commit ${second.slice(0, 7)} of ${repo}`,
+        }),
+      ).toBeVisible();
+
+      // Someone commits on GitHub. Pull brings it to the merge, and once merged it is in the
+      // text of an editor left open in another window, which says who merged what.
+      const open = await page.context().newPage();
+      await textOf(open, paper);
+      await expect(editorStatus(open)).toHaveText('All edits saved.');
+      await expect(open.locator('.editor-notice')).toHaveCount(0);
+      const third = await githubCommit(repo, {
+        'main.tex': `${there.files['main.tex']}\n% a line committed on GitHub\n`,
+      });
+      await page.goto(`${paper}/github`);
+      await sheet(page).getByRole('button', { name: 'Pull', exact: true }).click();
+      await page.waitForURL(MERGE, { timeout: 60_000 });
+      await expect(heading(page, third)).toBeVisible();
+      // Only GitHub changed the file: nothing to decide.
+      await expect(page.getByRole('group', { name: /^Conflict / })).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Take GitHub’s for every conflict' }),
+      ).toHaveCount(0);
+      await audit(page, 'the merge of a later pull, with nothing to decide');
+      await into(page).click();
+      await expect(said(page)).toContainText('Merged: main is now revision');
+      await expect(source(open)).toContainText('% a line committed on GitHub');
+      await expect(open.locator('.editor-notice [aria-live]')).toContainText(
+        'You merged the changes from GitHub into this paper at ',
+      );
+      await audit(open, 'an editor told of a merge from GitHub');
+      await open.close();
+      await page.goto(`${paper}/github`);
+      await expect(
+        page.getByText(new RegExp(`^In step with commit ${third.slice(0, 7)}, pulled by `)),
+      ).toBeVisible();
+
+      // GitHub moves on again, and the paper is pushed without pulling: refused in plain words,
+      // and nothing is written to GitHub.
+      const fourth = await githubCommit(repo, { 'notes.tex': '% notes, changed on GitHub\n' });
+      const before = (await writes(repo)).length;
+      await typeAtEnd(page, paper, '% another line written in PaperWeave');
+      await push(page, paper, 'A push that is behind');
+      await expect(sheet(page).getByRole('alert')).toContainText(
+        'GitHub has changes this paper does not have. Pull first.',
+        { timeout: 60_000 },
+      );
+      await expect(pushed(page)).toHaveCount(0);
+      expect(await githubHead(repo)).toBe(fourth);
+      expect((await writes(repo)).length).toBe(before);
+      await audit(page, 'the GitHub page after a push that was refused');
+      await page.setViewportSize({ width: 320, height: 640 });
+      expect(await sticksOut(page)).toEqual([]);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      // No page was refused anything by its content policy on any of these trips.
+      expect(violations).toEqual([]);
     },
   );
 
@@ -266,7 +402,7 @@ if (ON) {
         reviewer.page.getByText(new RegExp(`^Changes from GitHub, commit ${sha}, pulled by `)),
       ).toContainText('wait to be merged.');
       await expect(sheet(reviewer.page).getByRole('button')).toHaveCount(0);
-      await expect(reviewer.page.getByRole('link', { name: 'Review them' })).toHaveCount(0);
+      await expect(reviewer.page.getByRole('link', { name: 'Review the changes' })).toHaveCount(0);
       await audit(reviewer.page, 'the GitHub page with changes waiting, for a reviewer');
       // The merge's own address tells a reviewer who may, and offers no form.
       await reviewer.page.goto(merge);
@@ -278,11 +414,14 @@ if (ON) {
       ).toBeVisible();
       await expect(into(reviewer.page)).toHaveCount(0);
 
-      // An editor: neither Link nor Unlink, but the changes that wait are theirs to merge.
+      // An editor: neither Link nor Unlink, but the changes that wait are theirs to merge. They
+      // may pull, as anyone who may write and export the paper may; nothing is pushed past
+      // changes that wait.
       await editor.page.goto(`${paper}/github`);
-      await expect(sheet(editor.page).getByRole('button')).toHaveCount(0);
+      await expect(sheet(editor.page).getByRole('button')).toHaveText(['Pull']);
+      await expect(editor.page.getByLabel('What changed')).toHaveCount(0);
       await audit(editor.page, 'the GitHub page with changes waiting, for an editor');
-      await editor.page.getByRole('link', { name: 'Review them' }).click();
+      await editor.page.getByRole('link', { name: 'Review the changes' }).click();
       await expect(editor.page).toHaveURL(merge);
       await expect(heading(editor.page, commit)).toBeVisible();
       // The other way round is not there to ask for: the same page, the same one button.
@@ -314,7 +453,87 @@ if (ON) {
       await editor.page.goto(`${paper}/overview`);
       await expect(editor.page.getByRole('link', { name: 'notes.tex' }).first()).toBeVisible();
 
-      // TODO(slice 8, push half): an editor pushes, with their own GitHub account's rights.
+      // In step, a reviewer still has nothing to press; an editor has Pull and Push, and no more.
+      await reviewer.page.goto(`${paper}/github`);
+      await expect(sheet(reviewer.page).getByRole('button')).toHaveCount(0);
+      await expect(reviewer.page.getByLabel('What changed')).toHaveCount(0);
+      await editor.page.goto(`${paper}/github`);
+      await expect(sheet(editor.page).getByRole('button')).toHaveText(['Pull', 'Push']);
+      await audit(editor.page, 'the GitHub page of a paper in step, for an editor');
+    },
+  );
+
+  test(
+    'GitHub: an editor pushes with their own GitHub account’s rights, and one whose account cannot reach the repository merges but cannot push',
+    { tag: '@a11y' },
+    async ({ browser }) => {
+      test.setTimeout(300_000);
+      const owner = await person(browser, 'github-push-owner');
+      const outside = await person(browser, 'github-push-outside');
+      const inside = await person(browser, 'github-push-inside');
+      const paper = await newPaper(owner);
+      await invite(owner, paper, outside, 'editor');
+      await invite(owner, paper, inside, 'editor');
+
+      // Three accounts at GitHub: the owner's, which holds the repository; one editor's, which
+      // may push to it; and the other editor's, which GitHub shows nothing of it.
+      const grace = await githubUser('grace', 'Grace Example');
+      const linus = await githubUser('linus', 'Linus Example');
+      const mallory = await githubUser('mallory', 'Mallory Example');
+      await githubSignIn(owner.page.context(), grace);
+      await githubSignIn(inside.page.context(), linus);
+      await githubSignIn(outside.page.context(), mallory);
+      const installation = await githubInstall(grace.login);
+      const repo = await githubRepo({
+        repo: `${grace.login}/paper`,
+        installation,
+        access: { [grace.id]: 'admin', [linus.id]: 'push' },
+        files: ON_GITHUB,
+      });
+      const first = (await githubHead(repo))!;
+      await owner.page.goto(`${paper}/github`);
+      await link(owner.page, repo);
+      await expect(heading(owner.page, first)).toBeVisible();
+
+      // The editor GitHub shows nothing to merges the changes that wait: that asks nothing of
+      // GitHub. Their push is refused in plain words, before anything is sent.
+      await outside.page.goto(`${paper}/github`);
+      await outside.page.getByRole('link', { name: 'Review the changes' }).click();
+      await expect(heading(outside.page, first)).toBeVisible();
+      await outside.page.getByRole('button', { name: 'Take GitHub’s for every conflict' }).click();
+      await into(outside.page).click();
+      await expect(said(outside.page)).toContainText('Merged: main is now revision');
+      await typeAtEnd(outside.page, paper, '% a line by the editor GitHub does not know');
+      await push(outside.page, paper, 'A push GitHub will not take');
+      await expect(sheet(outside.page).getByRole('alert')).toContainText(
+        `Your GitHub account cannot reach ${repo} through the PaperWeave app.`,
+        { timeout: 60_000 },
+      );
+      await audit(outside.page, 'the GitHub page after a push GitHub did not allow');
+      expect(await githubHead(repo)).toBe(first);
+      expect(await writes(repo)).toEqual([]);
+
+      // The editor who may push at GitHub pushes: the commit is theirs there, by their GitHub
+      // name, and holds the paper as it is, the other editor's line included.
+      await inside.page.goto(`${paper}/github`);
+      await expect(sheet(inside.page).getByRole('button')).toHaveText(['Pull', 'Push']);
+      await push(inside.page, paper, 'An editor’s push');
+      await expect(pushed(inside.page)).toBeVisible({ timeout: 60_000 });
+      const second = (await githubHead(repo))!;
+      const there = await githubRead(second);
+      expect(there.parents).toEqual([first]);
+      expect(there.message).toBe('An editor’s push\n\nPushed from PaperWeave.');
+      expect(there.author).toMatchObject({ name: 'Linus Example', email: noreply(linus) });
+      expect(there.files['main.tex']).toContain('% a line by the editor GitHub does not know');
+      await expect(
+        inside.page.getByText(new RegExp(`^In step with commit ${second.slice(0, 7)}, pushed by `)),
+      ).toBeVisible();
+      // Still the owner's to link and unlink, and only theirs.
+      await expect(sheet(inside.page).getByRole('button')).toHaveText(['Pull', 'Push']);
+      await owner.page.goto(`${paper}/github`);
+      await expect(
+        sheet(owner.page).getByRole('button', { name: 'Unlink from GitHub' }),
+      ).toBeVisible();
     },
   );
 }
