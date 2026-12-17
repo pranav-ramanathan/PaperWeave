@@ -1,7 +1,7 @@
 /*
- * The PDF pane in the new look (T24): a bar with the status as a pill, the compile controls and the
- * size of the pages, the build notes in quiet text, the lists of what the build said with the
- * colour and edge of their kind, and the pages on the PDF desk. Written for <section class='build'>
+ * The PDF pane in the new look (T24): a bar with the status in quiet words after its sign, the
+ * compile controls and the size of the pages, the build notes in quiet text, the lists of what the
+ * build said with a rule of their kind's colour at the left, and the pages on the PDF desk. Written for <section class='build'>
  * (BuildPane.tsx) and the group and region PdfView.tsx puts in it.
  *
  * Where the pane goes in the grid, and its own scroll where the page is as tall as the window, are
@@ -36,16 +36,16 @@
   align-items: baseline;
   gap: 0.375rem;
   min-width: 0;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: 0.875rem;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
+  /* Words, not a pill. The clear edge keeps the line the height it was. */
+  padding: 0.125rem 0;
+  border: 1px solid transparent;
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
-/* The kind is said in the words and by a sign before them, not by the colour alone. */
+/* The kind is said in the words and by a sign before them, not by the colour alone: the sign is
+   the mark, in its kind's colour; the words stay quiet. */
 .build .editor-bar [role='status']::before {
   flex: none;
   /* The sign, not toolbar.css's dot for the save status. */
@@ -55,29 +55,24 @@
   background: none;
   content: '\2026' / '';
 }
-.build .editor-bar [role='status'][data-kind='ok'] {
-  border-color: color-mix(in srgb, var(--ok-line) 40%, transparent);
-  background: var(--ok-wash);
-  color: var(--ok);
-}
 .build .editor-bar [role='status'][data-kind='ok']::before {
   content: '\2713' / '';
+  color: var(--ok);
 }
 .build .editor-bar [role='status'][data-kind='behind'] {
-  border-color: color-mix(in srgb, var(--comment-line) 40%, transparent);
-  background: var(--comment-wash);
-  color: var(--comment);
+  color: var(--foreground);
 }
 .build .editor-bar [role='status'][data-kind='behind']::before {
   content: '!' / '';
+  color: var(--comment);
+  font-weight: 700;
 }
 .build .editor-bar [role='status'][data-kind='failed'] {
-  border-color: color-mix(in srgb, var(--finding-line) 40%, transparent);
-  background: var(--finding-wash);
-  color: var(--finding);
+  color: var(--foreground);
 }
 .build .editor-bar [role='status'][data-kind='failed']::before {
   content: '\2715' / '';
+  color: var(--finding);
 }
 .build .editor-bar label {
   display: inline-flex;
@@ -86,7 +81,7 @@
   font-size: 0.8125rem;
 }
 .build .editor-bar input[type='checkbox'] {
-  accent-color: var(--primary);
+  accent-color: var(--pw-ink);
 }
 
 /* Buttons outside the PDF toolbar (the places and "Fix with AI" in the diagnostics): quiet. The
@@ -96,9 +91,9 @@
 .build button:not(.pdf-toolbar *) {
   min-height: 1.75rem;
   padding: 0.125rem 0.625rem;
-  border: 1px solid var(--input);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: var(--card);
+  background: transparent;
   color: var(--foreground);
   font: inherit;
   font-size: 0.8125rem;
@@ -109,7 +104,7 @@
 }
 /* Busy: still in the tab order (aria-disabled), and said to be so by its look. */
 .build button:not(.pdf-toolbar *)[aria-disabled='true']:hover {
-  background: var(--card);
+  background: transparent;
 }
 .build button:focus-visible,
 .build input:focus-visible,
@@ -119,12 +114,13 @@
   outline-offset: 2px;
 }
 
-/* The PDF toolbar sits on the desk as a bar of its own, with square-cornered edges to the pane. */
+/* The PDF toolbar: a row of instruments on the desk itself, as the editor's is on the ground. Its
+   edge is kept (clear) so that the row is the size it was. */
 .build .pdf-toolbar {
   flex: none;
   min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
 }
 /* Notes and links under the bar, in quiet text. */
 .build > p:not([role]),
@@ -133,9 +129,11 @@
   font-size: 0.8125rem;
 }
 .build a:not(.pdf-toolbar *) {
-  color: var(--primary);
+  color: var(--foreground);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
 }
 .build .pdf-said {
   color: var(--foreground);
@@ -145,13 +143,14 @@
   font-size: 0.8125rem;
 }
 
-/* A message the pane has to give: the build failed, or the PDF could not be shown. */
+/* A message the pane has to give: the build failed, or the PDF could not be shown. A line of
+   text with a 2 px rule at its left in the finding's colour, not a tinted box (the clear edges
+   and 2 px more of padding keep it the size it was). */
 .build [role='alert'] {
   padding: 0.375rem 0.625rem;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--finding-line);
-  border-radius: 6px;
-  background: var(--finding-wash);
+  padding-left: calc(0.625rem + 2px);
+  border: 1px solid transparent;
+  border-left: 2px solid var(--finding-line);
   color: var(--foreground);
 }
 
@@ -185,15 +184,15 @@
   margin-inline-start: 0.25rem;
   padding: 0 0.5rem;
   border: 1px solid color-mix(in srgb, var(--model-line) 55%, transparent);
-  border-radius: 999px;
-  background: var(--model-wash);
+  border-radius: 6px;
+  background: transparent;
   color: var(--model);
   font-size: 0.75rem;
   font-weight: 550;
   vertical-align: baseline;
 }
 .build button.fix-with-ai:hover {
-  background: color-mix(in srgb, var(--model-wash) 70%, var(--model-line));
+  background: var(--model-wash);
 }
 @media (pointer: coarse) {
   .build button.fix-with-ai {
@@ -201,21 +200,19 @@
   }
 }
 
-/* What the build said, each list in the colour and edge of its kind. */
+/* What the build said: each list with a 2 px rule of its kind's colour at the left, and no tint
+   (the clear edges and 2 px more of padding keep it the size it was). */
 .build .diagnostics {
   margin: 0;
-  padding: 0.5rem 0.75rem 0.5rem 1.75rem;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--comment-line);
-  border-radius: 6px;
-  background: var(--comment-wash);
+  padding: 0.5rem 0.75rem 0.5rem calc(1.75rem + 2px);
+  border: 1px solid transparent;
+  border-left: 2px solid var(--comment-line);
   color: var(--foreground);
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 .build .diagnostics[aria-label='Build errors'] {
   border-left-color: var(--finding-line);
-  background: var(--finding-wash);
 }
 .build .diagnostics li + li {
   margin-top: 0.25rem;
@@ -230,7 +227,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 2px;
 }

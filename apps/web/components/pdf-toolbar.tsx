@@ -186,7 +186,7 @@ export function PdfToolbar({
     <TooltipProvider>
       <div
         className={cn(
-          'pdf-toolbar flex min-h-10 w-full items-center border-b border-border bg-card px-2 py-1 text-xs',
+          'pdf-toolbar flex min-h-10 w-full items-center border-b border-border px-2 py-1 text-xs',
           className,
         )}
         role="region"
@@ -199,9 +199,10 @@ export function PdfToolbar({
           className="flex w-full flex-wrap items-center justify-between gap-1.5"
         >
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {/* Build: split [Recompile ▾] primary control and the clickable diagnostics badge */}
+            {/* Build: the split [Recompile ▾] control, a hairline in ink (an instrument, not a filled
+                block), and the clickable diagnostics badge */}
             <div
-              className="pdf-toolbar-compile inline-flex shrink-0 items-stretch rounded-md shadow-xs"
+              className="pdf-toolbar-compile inline-flex shrink-0 items-stretch rounded-md"
               role="group"
               aria-label="Compile"
             >
@@ -220,7 +221,7 @@ export function PdfToolbar({
                   }}
                   // A disabled button gets no tooltip: say why in the plain way.
                   title={canBuild ? undefined : 'Only editors can compile'}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-l-md border border-primary bg-primary px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors duration-(--pw-fast) hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-70 aria-disabled:hover:bg-primary [@media(pointer:coarse)]:min-h-10"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-l-md border border-line-strong bg-transparent px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground transition-colors duration-(--pw-fast) hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-70 aria-disabled:hover:bg-transparent [@media(pointer:coarse)]:min-h-10"
                 >
                   {compiling ? (
                     <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
@@ -237,7 +238,7 @@ export function PdfToolbar({
                     <button
                       type="button"
                       aria-label="Compile options"
-                      className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-r-md border border-l border-primary border-l-primary-foreground/25 bg-primary px-1.5 py-0.5 text-primary-foreground transition-colors duration-(--pw-fast) hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-primary/90 [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:min-w-10"
+                      className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-r-md border border-line-strong border-l-transparent bg-transparent px-1.5 py-0.5 text-foreground transition-colors duration-(--pw-fast) hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-muted [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:min-w-10"
                     >
                       <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
                     </button>
@@ -257,7 +258,6 @@ export function PdfToolbar({
                       if (canBuild && !compiling) onCompile();
                     }}
                   >
-                    <RefreshCw className="size-3.5" aria-hidden="true" />
                     <span>Recompile</span>
                     <DropdownMenuShortcut>{shortcutHint}</DropdownMenuShortcut>
                   </DropdownMenuItem>
@@ -279,12 +279,10 @@ export function PdfToolbar({
               title={diagTitle}
               data-kind={hasErrors ? 'failed' : hasWarnings ? 'warning' : 'ok'}
               className={cn(
-                'pdf-toolbar-diag inline-flex min-h-8 items-center gap-1 rounded-full border px-2 py-0.5 text-left text-xs font-medium whitespace-normal transition-colors duration-(--pw-fast) focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-10',
-                hasErrors
-                  ? 'border-finding-line/40 bg-finding-wash text-finding hover:bg-finding-wash/80'
-                  : hasWarnings
-                    ? 'border-comment-line/40 bg-comment-wash text-comment hover:bg-comment-wash/80'
-                    : 'border-ok-line/40 bg-ok-wash text-ok hover:bg-ok-wash/80',
+                'pdf-toolbar-diag inline-flex min-h-8 items-center gap-1 rounded-md border border-transparent bg-transparent px-2 py-0.5 text-left text-xs font-medium whitespace-normal transition-colors duration-(--pw-fast) focus-visible:outline-2 focus-visible:outline-ring [@media(pointer:coarse)]:min-h-10',
+                // A mark: its kind's colour is on the sign and the words, with no tint behind them.
+                'hover:bg-muted aria-expanded:bg-muted',
+                hasErrors ? 'text-finding' : hasWarnings ? 'text-comment' : 'text-ok',
               )}
             >
               {hasErrors ? (

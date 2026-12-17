@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  CheckSquare,
-  Download,
-  FileArchive,
-  FileText,
-  History,
-  LayoutGrid,
-  Menu,
-  Pencil,
-  Settings,
-} from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from '../app/Go';
@@ -112,12 +102,11 @@ export function ExportMenu({
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           className={cn('gap-1.5', className)}
           aria-label="Menu"
         >
-          <Menu className="size-4" aria-hidden="true" />
           <span>Menu</span>
         </Button>
       </DropdownMenuTrigger>
@@ -128,13 +117,11 @@ export function ExportMenu({
             <>
               <DropdownMenuItem asChild>
                 <a href={`/projects/${encodedId}/export`} download>
-                  <FileArchive aria-hidden="true" />
                   <span>Download source ZIP</span>
                 </a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`/projects/${encodedId}/export?review=1`} download>
-                  <FileArchive aria-hidden="true" />
                   <span>Download ZIP with review data</span>
                 </a>
               </DropdownMenuItem>
@@ -143,13 +130,11 @@ export function ExportMenu({
           {resolvedPdfUrl ? (
             <DropdownMenuItem asChild>
               <a href={resolvedPdfUrl} download target="_blank" rel="noreferrer">
-                <Download aria-hidden="true" />
                 <span>Download PDF</span>
               </a>
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem disabled title="Build the paper first to download a PDF">
-              <Download aria-hidden="true" />
               <span>Download PDF</span>
               <DropdownMenuShortcut>Not built</DropdownMenuShortcut>
             </DropdownMenuItem>
@@ -161,25 +146,21 @@ export function ExportMenu({
         <DropdownMenuGroup>
           <DropdownMenuItem asChild>
             <Link prefetch={false} href={`/projects/${encodedId}/submit`}>
-              <CheckSquare aria-hidden="true" />
               <span>Check before submitting</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link prefetch={false} href={`/projects/${encodedId}/history`}>
-              <History aria-hidden="true" />
               <span>History</span>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-            <FileText aria-hidden="true" />
             <span>Word count</span>
             <DropdownMenuShortcut>
               {wordCount === null ? '—' : `${wordCount.toLocaleString()} words`}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={handleOpenSettings}>
-            <Settings aria-hidden="true" />
             <span>Settings</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -188,7 +169,6 @@ export function ExportMenu({
 
         <DropdownMenuItem asChild>
           <Link prefetch={false} href={`/projects/${encodedId}/overview`}>
-            <LayoutGrid aria-hidden="true" />
             <span>Full paper overview</span>
           </Link>
         </DropdownMenuItem>
@@ -301,7 +281,7 @@ export function InlineProjectTitle({
     return (
       <span
         className={cn(
-          'min-w-0 font-medium whitespace-normal [overflow-wrap:anywhere] text-foreground',
+          'min-w-0 whitespace-normal [overflow-wrap:anywhere] text-foreground',
           className,
         )}
         title={displayName}
@@ -323,7 +303,7 @@ export function InlineProjectTitle({
           aria-label="Paper title"
           aria-invalid={Boolean(error) || undefined}
           className={cn(
-            'min-h-7 h-7 min-w-[10rem] max-w-[24rem] px-2 py-0.5 text-sm font-medium',
+            'min-h-7 h-7 min-w-[10rem] max-w-[24rem] px-2 py-0.5 font-sans text-sm font-medium',
             className,
           )}
           onChange={(e) => {
@@ -363,7 +343,7 @@ export function InlineProjectTitle({
       title="Click to rename paper"
       aria-label={`Rename paper ${displayName}`}
       className={cn(
-        'group inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left font-medium text-foreground transition-colors hover:bg-muted',
+        'group inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-foreground transition-colors hover:bg-muted',
         className,
       )}
     >

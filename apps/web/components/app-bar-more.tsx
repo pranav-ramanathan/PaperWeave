@@ -47,7 +47,7 @@ export function AppBarMore({
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="icon" aria-label="More">
+              <Button type="button" variant="ghost" size="icon" aria-label="More">
                 <Ellipsis aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
