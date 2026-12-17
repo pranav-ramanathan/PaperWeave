@@ -14,7 +14,7 @@ import { loadUpdates, TEXT } from '../sync.ts';
 import { TEST_ENV, testDb } from '../testing.ts';
 import { listThreads, startThread } from '../threads.ts';
 import { deleteVersion, listVersions, MAX_VERSIONS, startVersion } from '../versions.ts';
-import { createMirror, landFiles } from './mirror.ts';
+import { createMirror, landFiles, mirrorOf } from './mirror.ts';
 import { toRepo } from './paths.ts';
 
 const store = blobStore(TEST_ENV);
@@ -104,6 +104,26 @@ test('the mirror is not one of the ten versions, is not listed, and is not delet
   expect(listed.map((v) => v.id)).not.toContain(mirror);
   expect(await code(deleteVersion(t.pool, owner.id, mirror, 'GitHub'))).toBe('invalid_input');
   expect((await t.pool.query('select 1 from projects where id = $1', [mirror])).rowCount).toBe(1);
+});
+
+test('the merge page is told which version is the mirror, and the commit a merge from it brings', async () => {
+  const { paper, mirror } = await linked({ 'main.tex': MAIN });
+  const first = await cutRevision(t.pool, store, owner.id, paper);
+  const other = await startVersion(t.pool, store, owner.id, paper, first.id, 'draft', {
+    env: ON,
+    perHour: 100,
+  });
+  const of = (version: string) => mirrorOf(t.pool, owner.id, paper, version);
+  expect(await of(mirror)).toEqual({ repo: 'someone/paper', branch: 'main', commit: null });
+  await pull(mirror, { 'main.tex': MAIN });
+  const newest = commits - 1;
+  expect((await of(mirror))?.commit).toBe(newest.toString(16).padStart(40, '0'));
+  // Any other version, and anything that is no version at all, is not a mirror.
+  expect(await of(other.id)).toBeNull();
+  expect(await of('not-an-id')).toBeNull();
+  // Someone who is not on the paper learns nothing.
+  const stranger = await t.signIn('stranger@example.org');
+  expect(await code(mirrorOf(t.pool, stranger.id, paper, mirror))).toBe('not_found');
 });
 
 test('first landing against the empty base: equal files are clean, a different one is a conflict, the rest added or kept', async () => {

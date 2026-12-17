@@ -8,6 +8,13 @@ import { join } from 'node:path';
 const webPort = Number(process.env.E2E_WEB_PORT) || 3100;
 const syncPort = Number(process.env.E2E_SYNC_PORT) || 4100;
 
+// The fake GitHub this run starts (scripts/fake-github.ts), for GitHub sync's tests. Another slot
+// sets E2E_GITHUB_PORT too. GitHub sync needs versions, so a run with VERSIONS=0 starts neither
+// the fake nor gitsync (which would refuse to start), and the web app shows nothing of GitHub.
+const githubPort = Number(process.env.E2E_GITHUB_PORT) || 4190;
+const fakeGitHub = `http://127.0.0.1:${githubPort}`;
+const githubSync = process.env.VERSIONS?.trim() !== '0';
+
 const pdfEdit = process.env.PAPERWEAVE_PDF_EDIT === '1';
 
 // The services in infra/compose.yaml. The environment overrides these.
@@ -41,6 +48,14 @@ const services = {
   ...(process.env as Record<string, string>),
   // Pages is on by default; tests keep it off unless the run sets PAGES=1, as the specs expect.
   PAGES: process.env.PAGES || '0',
+  // GitHub sync on: every paper's menu has one more item, GitHub, and github.spec.ts uses the
+  // rest. The App is the fake GitHub's. The web app is a production build, which refuses any
+  // address for GitHub but GitHub's own, so it is given none: it sends the browser to github.com
+  // as a deployment does, and the tests' browsers answer for that address from the fake
+  // (tests/e2e/github.ts). Only gitsync talks to GitHub from a server, and it is given the fake.
+  GITHUB_SYNC: '1',
+  GITHUB_APP_CLIENT_ID: 'Iv1.fakeclient',
+  GITHUB_APP_SLUG: 'paperweave-sync',
 };
 
 /** The tag of a test that asserts a time: it runs in the `timing` project, alone (below). */
@@ -203,5 +218,31 @@ export default defineConfig({
       timeout: 60_000,
       env: services,
     },
+    ...(githubSync
+      ? [
+          {
+            command: `node scripts/fake-github.ts ${githubPort}`,
+            url: `${fakeGitHub}/__test/ready`,
+            reuseExistingServer: !process.env.CI,
+            timeout: 30_000,
+          },
+          // gitsync: the one process that talks to GitHub and is given the App's client secret,
+          // as in a deployment; here both are the fake's. The addresses come after the
+          // environment's own on purpose: a GitHub Actions runner sets GITHUB_API_URL to the real
+          // GitHub for every step, and no test may reach it.
+          {
+            command: 'pnpm --filter @paperweave/gitsync start',
+            wait: { stdout: /gitsync ready/ },
+            reuseExistingServer: !process.env.CI,
+            timeout: 60_000,
+            env: {
+              ...services,
+              GITHUB_APP_CLIENT_SECRET: 'fake-client-secret',
+              GITHUB_API_URL: fakeGitHub,
+              GITHUB_WEB_URL: fakeGitHub,
+            },
+          },
+        ]
+      : []),
   ],
 });

@@ -45,6 +45,15 @@ class Decide(unittest.TestCase):
     def test_pages_modules_the_editor_loads_are_shared(self):
         self.assertEqual(picks('apps/web/lib/pages/settle.ts')[0], 'all')
 
+    def test_gitsync_runs_its_browser_spec_and_its_sandbox_tests(self):
+        e2e, sandbox = picks('apps/gitsync/src/handlers.ts')[:2]
+        self.assertEqual(e2e, 'tests/e2e/github.spec.ts')
+        self.assertIn('apps/gitsync/src/jobs.sandbox.test.ts', sandbox.split())
+        self.assertTrue(all(s.startswith('apps/gitsync/') for s in sandbox.split()))
+        # What the browser tests start it with, and the fake GitHub's script: everything.
+        for f in ('playwright.config.ts', 'scripts/fake-github.ts', 'tests/e2e/github.ts'):
+            self.assertEqual(picks(f)[:2], ('all', 'all'), f)
+
     def test_a_shared_package_runs_everything(self):
         self.assertEqual(picks('packages/layout/src/breaker.ts')[:2], ('all', 'all'))
 

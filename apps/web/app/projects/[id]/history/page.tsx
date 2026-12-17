@@ -3,6 +3,7 @@ import {
   can,
   compareAcross,
   diffRevisions,
+  githubStatus,
   heldInRevisions,
   heldLine,
   listMerges,
@@ -32,6 +33,7 @@ import { Label } from '../../../../components/ui/label';
 import { NativeSelect } from '../../../../components/ui/native-select';
 import { OverlayRoot } from '../../../../components/ui/overlay-root';
 import { called, NOW, since } from '../../../../lib/compare';
+import { githubOn } from '../../../../lib/github';
 import { blobs, db, forTitle, paperOf, requireUser } from '../../../../lib/server';
 import { switcherOf, versionPowers, versionsOn } from '../../../../lib/versions';
 import { timeline, type TimelineRevision, type TimelineRow } from '../../../../lib/timeline';
@@ -141,6 +143,21 @@ async function History({
   const versions: Version[] = versionsShown ? await listVersions(db(), user.id, id) : [];
   const here = versionsShown ? await versionOf(db(), id) : null;
   const mainId = here ? (versions[0]?.paper ?? id) : id;
+  // GitHub: how the paper and its repository stand, in one line that leads to the GitHub page.
+  // Asked only with GitHub sync on, and said only for a linked paper.
+  const github = githubOn() ? await githubStatus(db(), user.id, mainId) : null;
+  const short = (sha: string) => sha.slice(0, 7);
+  const githubLine = !github?.linked
+    ? null
+    : github.state === 'reconnect'
+      ? 'reconnect needed'
+      : github.state === 'public_unconfirmed'
+        ? `${github.repo} is now public, and the owner must confirm`
+        : github.waiting
+          ? `changes from commit ${short(github.waiting.commit)} wait to be merged`
+          : github.synced
+            ? `in step with commit ${short(github.synced.commit)} of ${github.repo}`
+            : `linked to ${github.repo}, not yet in step`;
   const beganAt = (revisionId: string) => versions.filter((v) => v.base?.id === revisionId);
   const ids = listed.map((r) => r.id);
   const stats = await revisionStats(db(), blobs(), user.id, id, ids);
@@ -552,6 +569,17 @@ async function History({
                 <header className="history-head">
                   <h1 className="sheet-title">History</h1>
                   <p className="sheet-of">{project.name}</p>
+                  {githubLine && (
+                    <p className="sheet-note mt-2 [overflow-wrap:anywhere]">
+                      <Link
+                        prefetch={false}
+                        href={`/projects/${mainId}/github`}
+                        className="sheet-link"
+                      >
+                        GitHub: {githubLine}
+                      </Link>
+                    </p>
+                  )}
                 </header>
                 {said.length > 0 && <div className="history-said">{said}</div>}
                 <section aria-labelledby="history-timeline" className="history-line">

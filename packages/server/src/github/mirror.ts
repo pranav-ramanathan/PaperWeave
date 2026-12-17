@@ -3,6 +3,7 @@
 // revision whose managed files are exactly a commit's (a snapshot). It is not one of the paper's
 // ten versions, is not listed with them, and is not deleted while the link stands (versions.ts).
 import type pg from 'pg';
+import { authorize } from '../authz.ts';
 import type { BlobStore } from '../blobs.ts';
 import { type Db, transaction } from '../db.ts';
 import { AppError } from '../errors.ts';
@@ -70,6 +71,29 @@ export async function createMirror(
   const first = await cut(db, store, userId, mirror);
   await db.query('update projects set base_revision_id = $2 where id = $1', [mirror, first.id]);
   return mirror;
+}
+
+/**
+ * Whether `versionId` is the mirror of the paper `paperId`, and if it is, what a merge from it
+ * brings: the repository, the branch, and the commit its newest snapshot is of (null before any
+ * has landed). For anyone on the paper; null for any other version. The mirror is not among the
+ * paper's listed versions (versions.ts), so the merge page asks here.
+ */
+export async function mirrorOf(
+  db: Db,
+  userId: string,
+  paperId: string,
+  versionId: string,
+): Promise<{ repo: string; branch: string; commit: string | null } | null> {
+  await authorize(db, userId, paperId, 'project.read');
+  const { rows } = await db.query(
+    `select l.repo_name as repo, l.branch,
+       (select s.commit_sha from github_snapshots s join revisions r on r.id = s.revision_id
+        where r.project_id = l.mirror_id order by r.number desc limit 1) as commit
+     from github_links l where l.project_id::text = $1 and l.mirror_id::text = $2`,
+    [paperId, versionId],
+  );
+  return rows[0] ?? null;
 }
 
 /** What a revision of the mirror is a commit of. */
