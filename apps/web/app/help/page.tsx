@@ -79,9 +79,11 @@ export default function HelpPage() {
 
       <Section id="getting-started" title="Getting started">
         <p>
-          Sign in with your email address — PaperWeave emails you a one-time link, so there is no
-          password to set. From your papers list, press <strong>New Paper</strong> to start from a
-          template (<strong>Blank Article</strong>, <strong>IEEE Conference</strong>, or{' '}
+          Sign in with your email address, in either of two ways. PaperWeave can email you a
+          one-time link and code each time, with no password to set. Or you can create an account
+          with a password: we email you a link to confirm the address, and you enter the password on
+          that page to finish. From your papers list, press <strong>New Paper</strong> to start from
+          a template (<strong>Blank Article</strong>, <strong>IEEE Conference</strong>, or{' '}
           <strong>AMS Math</strong>) or create an empty paper and add files yourself.
         </p>
         <p>
