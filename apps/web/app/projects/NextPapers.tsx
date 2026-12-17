@@ -1,6 +1,7 @@
 import { TEMPLATES, type listProjects } from '@paperweave/server';
 import { AppBar } from '../../components/app-bar';
 import { KitProvider } from '../../components/kit';
+import { OpenRouterResult } from '../../components/openrouter-result';
 import { ThemeSwitch } from '../../components/theme-switch';
 import { OverlayRoot } from '../../components/ui/overlay-root';
 import SignOut from '../SignOut';
@@ -30,6 +31,7 @@ export default function NextPapers(props: {
               <SignOut variant="ghost" />
               <ThemeSwitch />
             </AppBar>
+            <OpenRouterResult />
             <PapersClient
               email={email}
               initialProjects={projects}

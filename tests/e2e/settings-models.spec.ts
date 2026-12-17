@@ -1,7 +1,7 @@
 // Settings > AI models and the Assistant's active-provider chip: mocks /api/models and the
 // assistant route with page.route so no real provider or external network is touched.
 import { expect, type Page, test } from '@playwright/test';
-import { person, run } from './helpers';
+import { person, run, signInWithCookie } from './helpers';
 import { allowModel, openDrawer, signInWithPaper } from './review-kit';
 
 const MAIN = [
@@ -94,7 +94,7 @@ test('Settings AI models saves, validates, and removes an Anthropic key without 
     "Use your own AI account so the assistant runs on it and you pay the provider directly. Claude Pro and ChatGPT Plus subscriptions can't be connected; use an API key or OpenRouter.",
   );
   await expect(section).toContainText(
-    'When you ask the assistant, the passage you ask about is sent to the provider you choose, under your agreement with them.',
+    "The assistant can send your selection, surrounding text, recent messages and paper context. It uses your working Anthropic key first, then OpenRouter, then PaperWeave's account if available. Your own account is subject to your agreement with the provider.",
   );
 
   // Row 1: Anthropic input attributes and external key link.
@@ -122,6 +122,7 @@ test('Settings AI models saves, validates, and removes an Anthropic key without 
   await keyInput.fill('sk-ant-bad-key');
   await anthropicRow.getByRole('button', { name: 'Save' }).click();
   await expect(anthropicRow.getByRole('alert')).toHaveText('Anthropic rejected that API key.');
+  await expect(keyInput).toHaveAccessibleDescription('Anthropic rejected that API key.');
   await expect(dialog).not.toContainText('sk-ant-bad-key');
 
   // Valid key shows "Checking…" while validating, then Connected · ends in ab12.
@@ -146,6 +147,10 @@ test('Settings AI models shows invalid key state and removes an OpenRouter conne
 }) => {
   test.setTimeout(150_000);
   const { page, email } = await person(browser, 'models-invalid');
+  let finishSave!: () => void;
+  const saved = new Promise<void>((resolve) => {
+    finishSave = resolve;
+  });
   await signInWithPaper(page, email, `Invalid ${run}`, [{ path: 'main.tex', text: MAIN }]);
 
   let connections: MockModel[] = [
@@ -183,6 +188,7 @@ test('Settings AI models shows invalid key state and removes an OpenRouter conne
           validatedAt: '2026-12-16T12:30:00Z',
         },
       ];
+      await saved;
       await route.fulfill({ status: 200, json: connections });
       return;
     }
@@ -205,6 +211,12 @@ test('Settings AI models shows invalid key state and removes an OpenRouter conne
   // Replacing the invalid key switches to Connected with the new last4.
   await anthropicRow.getByLabel('Anthropic API key').fill('sk-ant-replacement-cd34');
   await anthropicRow.getByRole('button', { name: 'Save' }).click();
+  const remove = dialog
+    .getByRole('group', { name: 'OpenRouter' })
+    .getByRole('button', { name: 'Remove' });
+  await expect(remove).toBeDisabled();
+  finishSave();
+  await expect(remove).toBeEnabled();
   await expect(anthropicRow).toContainText('Connected · ends in cd34');
   await expect(anthropicRow.getByRole('alert')).toHaveCount(0);
 
@@ -223,7 +235,7 @@ test('Assistant shows a provider chip for user accounts and nothing for paperwea
   await signInWithPaper(page, email, `Chip ${run}`, [{ path: 'main.tex', text: MAIN }]);
   await allowModel(page);
 
-  const providers = ['your-anthropic', 'your-openrouter', 'paperweave'] as const;
+  const providers = ['your-anthropic', 'your-openrouter', 'paperweave', 'your-anthropic'] as const;
   let turn = 0;
 
   await page.route(/\/projects\/[0-9a-f-]{36}\/assistant$/, async (route) => {
@@ -262,4 +274,38 @@ test('Assistant shows a provider chip for user accounts and nothing for paperwea
   await expect(panel).toContainText('Reply 3.');
   await expect(panel).not.toContainText('Using your Anthropic key');
   await expect(panel).not.toContainText('Using your OpenRouter account');
+
+  await box.fill('Fourth question');
+  await box.press('Enter');
+  await expect(panel).toContainText('Reply 4.');
+  await expect(panel).toContainText('Last reply · Using your Anthropic key');
+  await panel.getByRole('button', { name: 'Clear conversation' }).click();
+  await expect(panel).not.toContainText('Using your Anthropic key');
+});
+
+test('returning from OpenRouter explains the result on the papers page', async ({ browser }) => {
+  const { page, email } = await person(browser, 'models-return');
+  await signInWithCookie(page, email);
+  // No verifier or code, so the real callback fails before contacting OpenRouter.
+  await page.goto('/api/models/openrouter/callback');
+  await expect(page).toHaveURL('/projects?models=error');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'Could not connect OpenRouter.',
+  );
+  await page.goto('/projects?models=connected');
+  await expect(page.getByRole('status').filter({ hasText: 'OpenRouter' })).toHaveText(
+    'OpenRouter connected.',
+  );
+  await page.goto('/projects');
+  await expect(page.getByText('OpenRouter connected.')).toHaveCount(0);
+});
+
+test('a failed account lookup does not offer to replace an unknown key', async ({ browser }) => {
+  const { page, email } = await person(browser, 'models-expired');
+  await signInWithPaper(page, email, `Expired ${run}`, [{ path: 'main.tex', text: MAIN }]);
+  await page.route('**/api/models', (route) => route.fulfill({ status: 401 }));
+  const dialog = await openSettings(page);
+  await expect(dialog.getByRole('alert')).toHaveText('Sign in again to manage AI accounts.');
+  await expect(dialog.getByLabel('Anthropic API key')).toHaveCount(0);
+  await expect(dialog.getByRole('link', { name: 'Connect OpenRouter' })).toHaveCount(0);
 });

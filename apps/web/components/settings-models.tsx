@@ -69,14 +69,14 @@ export function SettingsModels() {
           cache: 'no-store',
           signal: controller.signal,
         });
-        if (!res.ok) {
-          if (res.status !== 404) {
-            setLoadError('Could not load connected AI accounts.');
-          }
-          return;
-        }
-        const parsed = parseModelConnections(await res.json().catch(() => null));
+        const parsed = res.ok ? parseModelConnections(await res.json().catch(() => null)) : null;
         if (parsed) setConnections(parsed);
+        else
+          setLoadError(
+            res.status === 401
+              ? 'Sign in again to manage AI accounts.'
+              : 'Could not load connected AI accounts.',
+          );
       } catch (err) {
         if ((err as { name?: string })?.name !== 'AbortError') {
           setLoadError('Could not load connected AI accounts.');
@@ -91,9 +91,12 @@ export function SettingsModels() {
   const anthropic = connections.find((c) => c.provider === 'anthropic') ?? null;
   const openrouter = connections.find((c) => c.provider === 'openrouter') ?? null;
 
+  // Both mutations return a snapshot of all accounts. Keep their responses in order.
+  const changing = savingAnthropic || removingProvider !== null;
+
   const handleSaveAnthropic = async () => {
     const trimmed = apiKey.trim();
-    if (!trimmed || savingAnthropic) return;
+    if (!trimmed || changing) return;
 
     setSavingAnthropic(true);
     setAnthropicError('');
@@ -122,7 +125,7 @@ export function SettingsModels() {
   };
 
   const handleRemove = async (provider: ModelProvider) => {
-    if (removingProvider) return;
+    if (changing) return;
 
     setRemovingProvider(provider);
     setRemoveError('');
@@ -170,8 +173,9 @@ export function SettingsModels() {
       </div>
 
       <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-        When you ask the assistant, the passage you ask about is sent to the provider you choose,
-        under your agreement with them.
+        The assistant can send your selection, surrounding text, recent messages and paper context.
+        It uses your working Anthropic key first, then OpenRouter, then PaperWeave&apos;s account if
+        available. Your own account is subject to your agreement with the provider.
       </p>
 
       {loadError && (
@@ -192,7 +196,7 @@ export function SettingsModels() {
         </p>
       )}
 
-      {loading ? (
+      {loadError ? null : loading ? (
         <p className="text-xs text-muted-foreground" role="status">
           Checking connected accounts…
         </p>
@@ -216,7 +220,7 @@ export function SettingsModels() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={removingProvider !== null}
+                    disabled={changing}
                     onClick={() => void handleRemove('anthropic')}
                   >
                     {removingProvider === 'anthropic' ? 'Removing…' : 'Remove'}
@@ -228,7 +232,7 @@ export function SettingsModels() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={removingProvider !== null || savingAnthropic}
+                  disabled={changing}
                   onClick={() => void handleRemove('anthropic')}
                 >
                   {removingProvider === 'anthropic' ? 'Removing…' : 'Remove'}
@@ -261,6 +265,7 @@ export function SettingsModels() {
                     value={apiKey}
                     disabled={savingAnthropic}
                     aria-invalid={Boolean(anthropicError) || undefined}
+                    aria-describedby={anthropicError ? `${anthropicKeyId}-error` : undefined}
                     className="min-w-[12rem] flex-1"
                     onChange={(e) => {
                       setApiKey(e.target.value);
@@ -277,7 +282,7 @@ export function SettingsModels() {
                   <Button
                     type="button"
                     size="sm"
-                    disabled={savingAnthropic || !apiKey.trim()}
+                    disabled={changing || !apiKey.trim()}
                     onClick={() => void handleSaveAnthropic()}
                   >
                     {savingAnthropic ? 'Checking…' : 'Save'}
@@ -286,6 +291,7 @@ export function SettingsModels() {
 
                 {anthropicError && (
                   <p
+                    id={`${anthropicKeyId}-error`}
                     role="alert"
                     className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
                   >
@@ -326,7 +332,7 @@ export function SettingsModels() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={removingProvider !== null}
+                    disabled={changing}
                     onClick={() => void handleRemove('openrouter')}
                   >
                     {removingProvider === 'openrouter' ? 'Removing…' : 'Remove'}
@@ -334,15 +340,21 @@ export function SettingsModels() {
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <a href="/api/models/openrouter/start">Connect OpenRouter</a>
-                  </Button>
+                  {changing ? (
+                    <Button type="button" variant="outline" size="sm" disabled>
+                      Connect OpenRouter
+                    </Button>
+                  ) : (
+                    <Button asChild variant="outline" size="sm">
+                      <a href="/api/models/openrouter/start">Connect OpenRouter</a>
+                    </Button>
+                  )}
                   {openrouter?.status === 'invalid' && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={removingProvider !== null}
+                      disabled={changing}
                       onClick={() => void handleRemove('openrouter')}
                     >
                       {removingProvider === 'openrouter' ? 'Removing…' : 'Remove'}

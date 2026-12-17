@@ -12,7 +12,7 @@ test('settings-models enforces key-input hygiene, links, and exact copy without 
   expect(source).toContain('href="/api/models/openrouter/start"');
   expect(source).toContain('This key stopped working. Add a new one.');
   expect(source).toContain(
-    'When you ask the assistant, the passage you ask about is sent to the provider you choose,',
+    'The assistant can send your selection, surrounding text, recent messages and paper context.',
   );
   expect(source).toContain('OpenRouter gives one key for Claude, GPT and Gemini models.');
   expect(source).not.toMatch(/console\.(log|info|debug|warn|error)/);
