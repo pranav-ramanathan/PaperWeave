@@ -464,7 +464,7 @@ test('a sign-in link that has been used says so, and never shows its code', asyn
   expect(again.page.url()).not.toContain('INVALID_TOKEN');
   await expect(again.page.locator('body')).not.toContainText('INVALID_TOKEN');
   // Asking for a new one from there works, and goes where the first was going.
-  await signInByEmail(again.page, visitor.email, link);
+  await signInByEmail(again.page, visitor.email);
   await expect(again.page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
 });
 
