@@ -448,12 +448,15 @@ export async function fakeGitHub() {
         tree: { path: string; mode: string; sha?: string | null; content?: string }[];
       };
       const base = b.base_tree ? trees.get(b.base_tree) : new Map();
-      if (!base) return reply(422, { message: 'Invalid tree info' });
+      if (!base) return reply(422, { message: 'base_tree is not a valid tree oid' });
+      // The App holds no right to workflows: a tree that names one is refused whole.
+      if (b.tree.some((e) => /^\.github\/workflows\//i.test(e.path)))
+        return reply(403, { message: 'Resource not accessible by integration' });
       const next: Files = new Map(base);
       for (const e of b.tree) {
         if (e.sha === null) {
           const under = [...next.keys()].filter((p) => p === e.path || p.startsWith(`${e.path}/`));
-          if (!under.length) return reply(422, { message: `GitHub: ${e.path} does not exist` });
+          if (!under.length) return reply(422, { message: 'GitRPC::BadObjectState' });
           for (const p of under) next.delete(p);
         } else if (e.content !== undefined)
           next.set(e.path, {

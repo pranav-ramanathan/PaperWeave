@@ -102,8 +102,9 @@ export async function push(
   };
 
   const head = await readHead();
-  // This job's own commit, already on the branch (it was run again after the branch moved), or
-  // another push's that never finished: finished first either way.
+  // This job's own commit, already on the branch (it was run again after the branch moved, or
+  // after all but the last word was done), or another push's that never finished: finished first
+  // either way.
   const already = await finish(head);
   if (already) return already;
 
@@ -244,8 +245,9 @@ export async function push(
       deleted: deletions.length,
     };
     await pool.query(
-      `update github_jobs set commit_pending = $2,
-         params = params || jsonb_build_object('pushed', $3::jsonb)
+      `update github_jobs set commit_pending = $2::text,
+         params = jsonb_set(params, '{commits}',
+           coalesce(params->'commits', '{}') || jsonb_build_object($2::text, $3::jsonb))
        where id = $1`,
       [job.id, commit, JSON.stringify(note)],
     );
@@ -261,11 +263,21 @@ export async function push(
         `GitHub does not allow pushing straight to \`${link.branch}\` here.`,
       );
     // Refused, yet the branch may be where it was sent: an answer that was lost and tried again.
-    if ((await readHead()) !== commit)
+    const now = await readHead();
+    if (now !== commit) {
+      // Or where this same job sent it, run twice at once: that commit is the push.
+      const other = await finish(now);
+      if (other) return other;
+      if (err.status === 403)
+        throw new AppError(
+          'permission_denied',
+          `GitHub did not allow PaperWeave to update \`${link.branch}\`. Nothing was written.`,
+        );
       throw new AppError(
         'conflict',
         'GitHub changed while pushing. Nothing was written. Pull first.',
       );
+    }
   }
   const done = await finish(commit);
   if (!done) throw new Error('the pushed commit was not recorded');
@@ -295,6 +307,15 @@ async function send(
     chunk = [];
     inline = 0;
   };
+  // Deletions go first, and in a tree of their own when a file is going where a folder was or a
+  // folder where a file was: GitHub cannot be told both in one request.
+  for (const path of deletions) {
+    chunk.push({ path, mode: '100644', type: 'blob', sha: null });
+    if (chunk.length >= TREE_CHUNK) await flush();
+  }
+  const under = (a: string, b: string) => a.startsWith(`${b}/`);
+  if (deletions.some((d) => changes.some((c) => under(c.repo, d) || under(d, c.repo))))
+    await flush();
   for (const c of changes) {
     await ctx.progress({ sending: ++sent, of: changes.length });
     const bytes = await blob(ctx.store, c.digest);
@@ -318,10 +339,6 @@ async function send(
       inline += bytes.length;
       chunk.push({ path: c.repo, mode: c.mode, type: 'blob', content: text });
     }
-    if (chunk.length >= TREE_CHUNK) await flush();
-  }
-  for (const path of deletions) {
-    chunk.push({ path, mode: '100644', type: 'blob', sha: null });
     if (chunk.length >= TREE_CHUNK) await flush();
   }
   await flush();

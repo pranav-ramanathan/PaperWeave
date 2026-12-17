@@ -15,7 +15,7 @@ import { TEST_ENV, testDb } from '../testing.ts';
 import { type GithubLink, linkOf } from './access.ts';
 import { authorizeUrl, exchangeCode, githubApi, type Repo } from './api.ts';
 import { type FakeFile, type FakeGitHub, fakeGitHub, gitHash } from './fake.ts';
-import { ghClient, type GhUrls } from './fetch.ts';
+import { ghClient, type GhUrls, GitHubError } from './fetch.ts';
 import { createMirror } from './mirror.ts';
 import { discardPull, pull, type SyncContext, syncedCommit, waitingPull } from './pull.ts';
 import { push, PUSHED_FROM, pushMessage, type PushResult } from './push.ts';
@@ -698,4 +698,68 @@ test('more files than one request holds are sent as trees built one on the other
   expect(there.get('s/204.tex')!.toString()).toBe('Part 204.\n');
   const result: PushResult = out;
   expect(result.notPushed).toEqual([]);
+});
+
+test('a Git LFS pointer the pull left in the repository is still there after two pushes', async () => {
+  const pointer =
+    'version https://git-lfs.github.com/spec/v1\noid sha256:' + 'a'.repeat(64) + '\nsize 12345\n';
+  const p = await inStep({ 'main.tex': MAIN }, { 'big.png': pointer });
+  await put(p, 'main.tex', MAIN + '% one\n');
+  expect(await run(p)).toMatchObject({ pushed: 1, deleted: 0 });
+  await put(p, 'main.tex', MAIN + '% two\n');
+  expect(await run(p)).toMatchObject({ pushed: 1, deleted: 0 });
+  await put(p, 'main.tex', MAIN + '% three\n');
+  expect(await run(p)).toMatchObject({ pushed: 1, deleted: 0 });
+  expect(remoteFiles(p).get('big.png')!.toString()).toBe(pointer);
+});
+
+test('one job run twice at once makes one commit on the branch, and both runs say which', async () => {
+  const p = await inStep({ 'main.tex': MAIN });
+  const first = gh.head(p.repo, 'main')!;
+  await put(p, 'a.tex', 'A.\n');
+  const id = await job(p);
+  // The first run is about to make its commit when a second run of the same job does everything.
+  let second: PushResult | undefined;
+  const slow = {
+    ...api,
+    createCommit: async (...args: Parameters<typeof api.createCommit>) => {
+      second ??= await run(p, {}, { id });
+      // A commit of its own, not the second run's over again.
+      return api.createCommit(args[0], { ...args[1], message: `${args[1].message}\n` });
+    },
+  };
+  const out = await run(p, { api: slow }, { id });
+  const head = gh.head(p.repo, 'main')!;
+  expect(gh.commitOf(head)!.parents).toEqual([first]);
+  expect(second!.commit).toBe(head);
+  expect(out).toEqual(second);
+  expect(await syncedCommit(t.pool, p.link)).toBe(head);
+  expect((await pull(ctx(), p.link, p.seen)).upToDate).toBe(true);
+});
+
+test('a push run again after it finished says what it pushed, and writes nothing', async () => {
+  const p = await inStep({ 'main.tex': MAIN });
+  await put(p, 'a.tex', 'A.\n');
+  const id = await job(p);
+  const out = await run(p, {}, { id });
+  const again = await requests(() => run(p, {}, { id }));
+  expect(again.writes).toEqual([]);
+  expect(again.out).toEqual(out);
+  expect(out).toMatchObject({ pushed: 1 });
+});
+
+test('a refusal that is not about the branch having moved does not say "Pull first"', async () => {
+  const p = await inStep({ 'main.tex': MAIN });
+  const first = gh.head(p.repo, 'main');
+  await put(p, 'a.tex', 'A.\n');
+  const refusing = {
+    ...api,
+    updateRef: async () => {
+      throw new GitHubError(403, 'PATCH refused', 'Resource not accessible by integration');
+    },
+  };
+  expect(await message(run(p, { api: refusing }))).toBe(
+    'GitHub did not allow PaperWeave to update `main`. Nothing was written.',
+  );
+  expect(gh.head(p.repo, 'main')).toBe(first);
 });

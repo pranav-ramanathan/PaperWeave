@@ -52,7 +52,10 @@ export async function pushSet(
   return { managed, notPushed, paths: new Set(files.map((f) => f.path)) };
 }
 
-/** What a push job wrote down before it moved the branch (`github_jobs.params.pushed`). */
+/**
+ * What a push job wrote down before it moved the branch, under the commit it made
+ * (`github_jobs.params.commits`): a job run twice at once may have made two, and either may land.
+ */
 export type PushedNote = {
   /** The paper's revision the commit is of. */
   revision: string;
@@ -63,10 +66,10 @@ export type PushedNote = {
 };
 
 /**
- * If the branch head `head` is a commit a push of this paper made and the GitHub version does not
- * hold it yet, land it: the revision's files into the mirror, the push's snapshot, and the mirror's
- * base moved to it, all in one transaction (`landFiles`). Returns the push's note, with the job it
- * was, or null if there was nothing to finish.
+ * If the branch head `head` is a commit a push of this paper made, make sure the GitHub version
+ * holds it: the revision's files into the mirror, the push's snapshot, and the mirror's base moved
+ * to it, all in one transaction (`landFiles`). Returns the push's note, with the job it was, or
+ * null if no push here made that commit.
  */
 export async function finishPush(
   pool: pg.Pool,
@@ -76,21 +79,39 @@ export async function finishPush(
   fallbackUser: string,
 ): Promise<(PushedNote & { job: string; notPushed: LeftOut[] }) | null> {
   const { rows } = await pool.query(
-    `select j.id, j.params, j.requested_by from github_jobs j
-     where j.project_id = $1 and j.kind = 'push' and j.commit_pending = $2
-       and not exists (select 1 from github_snapshots s
-                       where s.project_id = $3 and s.commit_sha = $2 and s.direction = 'push')
+    `select j.id, j.params->'commits'->($2::text) as note, j.requested_by,
+            exists (select 1 from github_snapshots s
+                    where s.project_id = $3 and s.commit_sha = $2::text and s.direction = 'push') as landed
+     from github_jobs j
+     where j.project_id = $1 and j.kind = 'push' and j.params->'commits' ? $2::text
      order by j.created_at desc limit 1`,
     [link.project_id, head, link.mirror_id],
   );
-  const note = rows[0]?.params?.pushed as PushedNote | undefined;
+  const note = rows[0]?.note as PushedNote | undefined;
   if (!note) return null;
-  const { managed, notPushed } = await pushSet(pool, link, note.revision);
-  await landFiles(pool, store, rows[0].requested_by ?? fallbackUser, link.mirror_id, managed, {
-    from: note.revision,
-    name: `GitHub ${head.slice(0, 7)}`,
-    snapshot: { commit: head, tree: note.tree, direction: 'push', leftOut: notPushed },
-    asBase: true,
-  });
+  const { managed, notPushed, paths } = await pushSet(pool, link, note.revision);
+  if (!rows[0].landed) {
+    // What the last pull left in the repository (a Git LFS pointer, a link) is still there and
+    // still not the paper's: it stays listed, so that the next push does not take it for a file
+    // the paper deleted.
+    const before = ((
+      await pool.query(
+        `select s.left_out from github_snapshots s join projects p on p.base_revision_id = s.revision_id
+         where p.id = $1`,
+        [link.mirror_id],
+      )
+    ).rows[0]?.left_out ?? []) as LeftOut[];
+    const named = new Set(notPushed.map((l) => l.path));
+    const leftOut = [
+      ...notPushed,
+      ...before.filter((l) => !paths.has(l.path) && !named.has(l.path)),
+    ];
+    await landFiles(pool, store, rows[0].requested_by ?? fallbackUser, link.mirror_id, managed, {
+      from: note.revision,
+      name: `GitHub ${head.slice(0, 7)}`,
+      snapshot: { commit: head, tree: note.tree, direction: 'push', leftOut },
+      asBase: true,
+    });
+  }
   return { ...note, job: rows[0].id, notPushed };
 }
