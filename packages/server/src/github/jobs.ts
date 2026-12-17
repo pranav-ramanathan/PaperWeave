@@ -60,9 +60,13 @@ export const JOB_CHANNEL = 'github_job';
 /** What travels on it: a code and its verifier, or (token cache on) only the job, to ask whether a token is kept. */
 export type JobNotice = { job: string; code?: string; verifier?: string };
 
-/** The verifier's cookie: readable only by the callback, gone in 10 minutes. */
+/**
+ * The verifier's cookie: readable only by the callback, gone in 10 minutes. One cookie for each
+ * job, named from the hash of its state, so that a second tab's authorisation does not write over
+ * the first's.
+ */
 export const PKCE_COOKIE = {
-  name: 'pw_github_pkce',
+  name: (state: string) => `pw_github_pkce_${sha256(state).slice(0, 16)}`,
   options: {
     httpOnly: true,
     sameSite: 'lax' as const,
@@ -73,7 +77,9 @@ export const PKCE_COOKIE = {
 
 export const NOT_ANSWERING = 'GitHub sync is not answering. Nothing changed. Try again.';
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+function sha256(text: string) {
+  return createHash('sha256').update(text).digest('hex');
+}
 
 /**
  * Whether this person may ask for this kind of job on this paper: the owner links (and lists
@@ -98,9 +104,10 @@ export async function requireJobRole(
 
 export type StartedJob = {
   id: string;
-  /** Where to send the browser, with `verifier` to keep in `PKCE_COOKIE`. Null: the job is already under way. */
+  /** Where to send the browser, with `verifier` to keep in the cookie named `cookie`. Null: the job is already under way. */
   url: string | null;
   verifier: string | null;
+  cookie: string | null;
 };
 
 /**
@@ -139,7 +146,7 @@ export async function startJob(
     for (let i = 0; i < 15; i++) {
       await new Promise((resolve) => setTimeout(resolve, 100));
       const { rows } = await pool.query('select state from github_jobs where id = $1', [id]);
-      if (rows[0]?.state !== 'authorizing') return { id, url: null, verifier: null };
+      if (rows[0]?.state !== 'authorizing') return { id, url: null, verifier: null, cookie: null };
     }
   }
   const url = authorizeUrl(githubUrls(env), {
@@ -148,7 +155,7 @@ export async function startJob(
     state,
     challenge: createHash('sha256').update(verifier).digest('base64url'),
   });
-  return { id, url, verifier };
+  return { id, url, verifier, cookie: PKCE_COOKIE.name(state) };
 }
 
 const notify = (db: Db, notice: JobNotice) =>
@@ -159,6 +166,14 @@ const notify = (db: Db, notice: JobNotice) =>
  * saying who is at work. Returns whether it is queued.
  */
 export async function enqueueJob(db: Db, jobId: string): Promise<boolean> {
+  // A job handed over that `gitsync` never took (it was not running) must not hold the paper once
+  // its 10 seconds are up, whether or not anyone is still looking at its page.
+  await db.query(
+    `update github_jobs set state = 'failed', result = $2, lease_until = null
+     where state = 'queued' and lease_until < now()
+       and project_id = (select project_id from github_jobs where id = $1)`,
+    [jobId, JSON.stringify({ error: NOT_ANSWERING })],
+  );
   try {
     const { rowCount } = await db.query(
       `update github_jobs set state = 'queued', lease_until = now() + $2 * interval '1 second'
@@ -180,21 +195,27 @@ export async function enqueueJob(db: Db, jobId: string): Promise<boolean> {
     ];
     // A name the person gave, never one made from an email address.
     const who = (rows[0]?.name as string | null)?.trim() || 'Someone';
-    await failJob(
-      db,
-      jobId,
-      `${who} is ${doing}. Try again when it ends.`,
-      "state = 'authorizing'",
-    );
+    await failJob(db, jobId, `${who} is ${doing}. Try again when it ends.`, 'authorizing');
     return false;
   }
 }
 
-/** End a job as failed with one sentence for the person. `only` narrows which states it may be in. */
-export async function failJob(db: Db, jobId: string, error: string, only = 'true'): Promise<void> {
+const ONLY = {
+  any: 'true',
+  authorizing: "state = 'authorizing'",
+  unclaimed: "state = 'queued' and lease_until < now()",
+};
+
+/** End a job as failed with one sentence for the person. `only` narrows which jobs it may end. */
+export async function failJob(
+  db: Db,
+  jobId: string,
+  error: string,
+  only: keyof typeof ONLY = 'any',
+): Promise<void> {
   await db.query(
     `update github_jobs set state = 'failed', result = $2, lease_until = null, wait_until = null
-     where id = $1 and state not in ('done', 'failed') and ${only}`,
+     where id = $1 and state not in ('done', 'failed') and ${ONLY[only]}`,
     [jobId, JSON.stringify({ error })],
   );
 }
@@ -210,10 +231,18 @@ const NOT_STARTED_HERE =
 export async function handOff(
   pool: pg.Pool,
   userId: string,
-  p: { state: string; code: string; verifier: string },
+  p: { state: string; code: string; verifier: string | undefined },
 ): Promise<{ id: string; projectId: string }> {
   const job = await pending(pool, userId, p.state);
-  if (await enqueueJob(pool, job.id))
+  if (!p.verifier)
+    // The cookie is gone (cleared, or another browser): GitHub's code cannot be used without it.
+    await failJob(
+      pool,
+      job.id,
+      'This browser no longer holds what finishes the GitHub sign-in. Nothing changed. Try again.',
+      'authorizing',
+    );
+  else if (await enqueueJob(pool, job.id))
     await notify(pool, { job: job.id, code: p.code, verifier: p.verifier });
   return job;
 }
@@ -225,7 +254,12 @@ export async function abandon(
   state: string,
 ): Promise<{ id: string; projectId: string }> {
   const job = await pending(pool, userId, state);
-  await failJob(pool, job.id, 'GitHub did not authorise PaperWeave. Nothing changed.');
+  await failJob(
+    pool,
+    job.id,
+    'GitHub did not authorise PaperWeave. Nothing changed.',
+    'authorizing',
+  );
   return job;
 }
 
@@ -258,7 +292,7 @@ export async function jobStatus(db: Db, userId: string, jobId: string): Promise<
   const found = await db.query('select project_id from github_jobs where id = $1', [jobId]);
   if (!found.rows[0]) throw new AppError('not_found', 'No such job.');
   await authorize(db, userId, found.rows[0].project_id, 'project.read');
-  await failJob(db, jobId, NOT_ANSWERING, "state = 'queued' and lease_until < now()");
+  await failJob(db, jobId, NOT_ANSWERING, 'unclaimed');
   const r = (
     await db.query(
       `select id, kind, state, progress, result, wait_until, created_at from github_jobs

@@ -508,17 +508,128 @@ test('GITHUB_TOKEN_CACHE=1: the token is kept in memory, and the next job needs 
   const exchanges = () => gh.log.filter((x) => x.path === '/login/oauth/access_token').length;
   const before = exchanges();
   const second = await startJob(t.pool, owner.id, id, 'pull', {}, cache);
-  expect(second).toEqual({ id: second.id, url: null, verifier: null });
+  expect(second).toEqual({ id: second.id, url: null, verifier: null, cookie: null });
   expect((await settled(second.id)).state).toBe('done');
   expect(exchanges()).toBe(before);
   // Another person has no token kept: they go to GitHub.
   expect((await startJob(t.pool, editor.id, id, 'pull', {}, cache)).url).toContain(
     '/login/oauth/authorize',
   );
-  // Stopping forgets it; nothing was written anywhere.
-  await stops.splice(0)[0]();
-  await runner({ pull: async () => ({}) }, { GITHUB_TOKEN_CACHE: '1' });
+  // GitHub stops accepting the token (the person took PaperWeave's permission away): the job
+  // fails, the token is not kept again, and the next job goes to GitHub.
+  const basic = Buffer.from(`${gh.clientId}:${gh.clientSecret}`).toString('base64');
+  await fetch(`${gh.url}/applications/${gh.clientId}/token`, {
+    method: 'DELETE',
+    headers: { authorization: `Basic ${basic}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ access_token: gh.tokens()[0] }),
+  });
+  const third = await startJob(t.pool, owner.id, id, 'pull', {}, cache);
+  expect(third.url).toBeNull();
+  expect((await settled(third.id)).result).toEqual({
+    error: 'GitHub no longer accepts PaperWeave’s permission for your account. Try again.',
+  });
+  await r.idle();
   expect((await startJob(t.pool, owner.id, id, 'pull', {}, cache)).url).toContain(
     '/login/oauth/authorize',
   );
+  // Stopping ends every token still kept: none outlives the process.
+  const b = await authorise(owner.id, id, 'pull', cache);
+  await handOff(t.pool, owner.id, b);
+  await settled(b.id);
+  await r.idle();
+  expect(gh.tokens().length).toBe(1);
+  await stops.splice(0)[0]();
+  expect(gh.tokens()).toEqual([]);
+});
+
+test('each authorisation keeps its verifier in a cookie of its own; without it the job ends', async () => {
+  const id = await paper();
+  const a = await startJob(t.pool, owner.id, id, 'pull', {}, env);
+  const b = await startJob(t.pool, owner.id, id, 'pull', {}, env);
+  expect(a.cookie).toMatch(/^pw_github_pkce_[0-9a-f]{16}$/);
+  expect(b.cookie).toMatch(/^pw_github_pkce_[0-9a-f]{16}$/);
+  expect(a.cookie).not.toBe(b.cookie);
+  const back = await authorise(owner.id, id, 'pull');
+  await handOff(t.pool, owner.id, { ...back, verifier: undefined });
+  expect((await row(back.id)).result).toEqual({
+    error:
+      'This browser no longer holds what finishes the GitHub sign-in. Nothing changed. Try again.',
+  });
+});
+
+test('a job handed over while gitsync was down does not hold the paper after its 10 seconds', async () => {
+  const id = await paper();
+  // Nobody is listening, and nobody looks at the job's page either.
+  const a = await authorise(owner.id, id, 'pull');
+  await handOff(t.pool, owner.id, a);
+  await t.pool.query(
+    "update github_jobs set lease_until = now() - interval '1 second' where id = $1",
+    [a.id],
+  );
+  await runner({ pull: async () => ({}) });
+  const b = await authorise(editor.id, id, 'pull');
+  await handOff(t.pool, editor.id, b);
+  expect((await settled(b.id)).state).toBe('done');
+  expect((await row(a.id)).result).toEqual({ error: NOT_ANSWERING });
+});
+
+test('a runner whose job was taken by another stops, and writes nothing more to it', async () => {
+  const id = await paper();
+  let after = false;
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  let started = () => {};
+  const began = new Promise<void>((resolve) => (started = resolve));
+  const r = await runner({
+    pull: async (ctx) => {
+      started();
+      await held;
+      await ctx.progress({ reading: 1, of: 1 });
+      after = true;
+      return { ran: 'to the end' };
+    },
+  });
+  const a = await authorise(owner.id, id, 'pull');
+  await handOff(t.pool, owner.id, a);
+  await began;
+  // Its own job with a lease that lapsed is not started a second time by its own sweep.
+  await t.pool.query(
+    "update github_jobs set lease_until = now() - interval '1 second' where id = $1",
+    [a.id],
+  );
+  await r.sweep();
+  expect((await row(a.id)).attempts).toBe(1);
+  // Another runner takes the job, as its claim does, and ends it.
+  await t.pool.query(
+    `update github_jobs set attempts = attempts + 1, state = 'failed', result = '{"error":"theirs"}'
+     where id = $1`,
+    [a.id],
+  );
+  go();
+  await r.idle();
+  expect(after).toBe(false);
+  expect((await row(a.id)).result).toEqual({ error: 'theirs' });
+  expect((await row(a.id)).progress).toBeNull();
+  expect(gh.tokens()).toEqual([]);
+});
+
+test('stopping while a job waits for GitHub ends the job and its token', async () => {
+  const id = await paper();
+  const r = await runner({
+    pull: async () => {
+      throw new GitHubWait(Date.now() + 60_000);
+    },
+  });
+  const a = await authorise(owner.id, id, 'pull');
+  await handOff(t.pool, owner.id, a);
+  for (let i = 0; i < 200 && (await row(a.id)).state !== 'waiting'; i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  expect((await row(a.id)).state).toBe('waiting');
+  await r.idle();
+  expect(gh.tokens().length).toBe(1);
+  await stops.splice(0)[0]();
+  expect(gh.tokens()).toEqual([]);
+  expect((await row(a.id)).result).toEqual({
+    error: 'GitHub sync restarted before this finished. Try again.',
+  });
 });

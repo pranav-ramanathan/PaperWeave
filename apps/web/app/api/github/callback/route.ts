@@ -17,20 +17,20 @@ const say = (status: number, text: string) =>
 
 export async function GET(request: Request) {
   if (!githubOn()) return say(404, 'Not found.');
-  const verifier = await takeVerifier();
   // Not from the cookie cache: a sign-in that has ended starts no job.
   const signedIn = await currentSession({ fresh: true });
   if (!signedIn) return say(401, 'Sign in to PaperWeave first, then try again.');
   const query = new URL(request.url).searchParams;
   const state = query.get('state') ?? '';
   const code = query.get('code') ?? '';
+  const verifier = await takeVerifier(state);
   try {
     // GitHub's redirect is a navigation from another site, so where it came from proves nothing;
-    // what makes the request this person's own is the state, known only to their browser.
-    const job =
-      code && verifier
-        ? await handOff(db(), signedIn.user.id, { state, code, verifier })
-        : await abandon(db(), signedIn.user.id, state);
+    // what makes the request this person's own is the state, known only to their browser. With
+    // no code, the person said no at GitHub (or GitHub reports an error): the job ends.
+    const job = code
+      ? await handOff(db(), signedIn.user.id, { state, code, verifier })
+      : await abandon(db(), signedIn.user.id, state);
     return new Response(null, {
       status: 303,
       headers: {
