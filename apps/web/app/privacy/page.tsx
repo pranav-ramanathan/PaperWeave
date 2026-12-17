@@ -1,17 +1,14 @@
 import type { Metadata } from 'next';
-import { SmallPage } from '../../components/small-page';
+import { PublicSheet } from '../landing/PublicSheet';
 
 // The text of docs/legal/privacy.md, kept here as JSX: the app has no markdown renderer.
 export const metadata: Metadata = { title: 'Privacy policy' };
 
-const LEGAL_SHEET =
-  '[&_h2]:mt-2 [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_td]:border-t [&_td]:py-1 [&_td]:pr-3 [&_td]:align-top [&_th]:py-1 [&_th]:pr-3 [&_th]:text-left';
-
 export default function Privacy() {
   return (
-    <SmallPage wide className={LEGAL_SHEET}>
-      <h1>Privacy policy</h1>
-      <p className="text-muted-foreground">Last updated 17 December 2026</p>
+    <PublicSheet>
+      <h1 className="sheet-title">Privacy policy</h1>
+      <p className="doc-date">Last updated 17 December 2026</p>
       <p>
         This policy explains what PaperWeave collects, why, who else handles it, and what you can
         ask us to do with it.
@@ -195,6 +192,6 @@ export default function Privacy() {
         If we change this policy in a way that matters, we will email you before the change takes
         effect. See also our <a href="/terms">terms of use</a>.
       </p>
-    </SmallPage>
+    </PublicSheet>
   );
 }

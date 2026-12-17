@@ -9,7 +9,8 @@ export const metadata = { title: { absolute: 'Nothing here — PaperWeave' } };
 
 export default function NotFound() {
   return (
-    <SmallPage>
+    // A slip: one sentence and one link (`.slip` in app/next/landing.css).
+    <SmallPage className="slip">
       <h1>Nothing here</h1>
       <p>There is no such page, or it is not yours to see.</p>
       <p>
