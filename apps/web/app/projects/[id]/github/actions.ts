@@ -9,6 +9,7 @@ import {
   type JobStatus,
   jobStatus,
   linkParams,
+  pushMessage,
   unlink,
 } from '@paperweave/server';
 import { notFound } from 'next/navigation';
@@ -31,20 +32,26 @@ async function answer<T>(fn: (userId: string) => Promise<T>): Promise<T | Failed
 }
 
 /**
- * Start listing the repositories this person may link, or linking one. Returns the job and, when
+ * Start listing the repositories this person may link, linking one, a pull or a push. Returns the job and, when
  * GitHub must be asked first, where the page sends the browser (it navigates itself: a form
  * redirect to another site is refused by `form-action 'self'`).
  */
 export async function startGithub(
   projectId: string,
-  kind: 'repos' | 'link',
+  kind: 'repos' | 'link' | 'pull' | 'push',
   params: Record<string, unknown> = {},
 ): Promise<{ job: string; url: string | null } | Failed> {
   return answer(async (userId) => {
-    if (kind !== 'repos' && kind !== 'link')
+    if (!['repos', 'link', 'pull', 'push'].includes(kind))
       throw new AppError('invalid_input', 'No such kind of job.');
     // The form's answers are checked before the trip to GitHub, and again where the job runs.
-    return beginGithubJob(userId, projectId, kind, kind === 'link' ? linkParams(params) : {});
+    const checked =
+      kind === 'link'
+        ? linkParams(params)
+        : kind === 'push'
+          ? { message: pushMessage(params.message) }
+          : {};
+    return beginGithubJob(userId, projectId, kind, checked);
   });
 }
 

@@ -16,6 +16,7 @@ import { GitHubError } from './fetch.ts';
 import { blobSha } from './gitobject.ts';
 import { landFiles } from './mirror.ts';
 import { fromRepo, unmanagedContent } from './paths.ts';
+import { finishPush } from './pushed.ts';
 
 export type SyncContext = {
   pool: pg.Pool;
@@ -147,6 +148,9 @@ export async function pull(ctx: SyncContext, link: GithubLink, repo: Repo): Prom
       throw new AppError('not_found', `${name} has no branch named ${link.branch}.`);
     throw err;
   });
+  // A push that moved the branch to this commit and never got to say so: said now, so that the
+  // paper's own commit does not come back to it as a change from GitHub.
+  await finishPush(pool, store, link, head, ctx.userId);
   if (head === (await syncedCommit(pool, link))) return done(head, true);
   const waiting = await waitingPull(pool, link);
   if (waiting?.commit === head) {

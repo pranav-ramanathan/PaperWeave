@@ -165,6 +165,8 @@ export async function fakeGitHub() {
     /** Trees with more entries than this come back `truncated`. */
     treeLimit: 100_000,
     now: () => Date.now(),
+    /** How text sent inside a tree request is stored: as it is, unless a test says GitHub changes it. */
+    inline: (content: string) => content,
 
     addUser(login: string, name: string | null = login) {
       const id = ids++;
@@ -454,7 +456,10 @@ export async function fakeGitHub() {
           if (!under.length) return reply(422, { message: `GitHub: ${e.path} does not exist` });
           for (const p of under) next.delete(p);
         } else if (e.content !== undefined)
-          next.set(e.path, { mode: e.mode, sha: putBlob(Buffer.from(e.content, 'utf8')) });
+          next.set(e.path, {
+            mode: e.mode,
+            sha: putBlob(Buffer.from(fake.inline(e.content), 'utf8')),
+          });
         else if (e.sha && (blobs.has(e.sha) || e.mode === '160000'))
           next.set(e.path, { mode: e.mode, sha: e.sha });
         else return reply(422, { message: 'Invalid tree info' });

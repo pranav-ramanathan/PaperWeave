@@ -102,3 +102,4 @@ export {
   type SyncedCommit,
   unlink,
 } from './github/link.ts';
+export { MESSAGE_MAX, push, type PushJob, pushMessage, type PushResult } from './github/push.ts';
