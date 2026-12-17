@@ -82,7 +82,7 @@ Cool green-grey neutrals and one ink-indigo accent. All existing names keep work
 
 Every surface designs its empty, loading, error and disabled states. Empty says what to do next.
 Errors say what happened and how to fix it, without apology. Loading uses page-shaped placeholders
-(grey blocks in the shape of the content), never a shimmer. Disabled is 60 % opacity plus a reason
+(grey blocks in the shape of the content), never a shimmer. Disabled is a faint muted fill at 60 % opacity plus a reason
 nearby when it isn't obvious.
 
 ## Motion
