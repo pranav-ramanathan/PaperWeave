@@ -7,6 +7,7 @@ import {
   firstSteps,
   importReport,
   labelReport,
+  latestBuilds,
   languageSettings,
   listCharts,
   heldDataReadBy,
@@ -34,11 +35,12 @@ import { ChartRemovedNotice, Data, DescribedNotice } from '../sections/Data';
 import { Delete } from '../sections/Delete';
 import { FileNotices, Files, MovedNotice } from '../sections/Files';
 import { FirstSteps } from '../sections/FirstSteps';
-import { ErrorNotice, Header, Rename, RenamedNotice } from '../sections/Header';
+import { ErrorNotice, Header, Rename, RenamedNotice, TitlePage } from '../sections/Header';
 import { Invite, PendingInvitations } from '../sections/Invite';
 import { Labels, RelabelledNotice } from '../sections/Labels';
 import { LanguageSection } from '../sections/Language';
 import { OnThisPage } from '../sections/OnThisPage';
+import { openingFile } from '../sections/opening';
 import { HandOver, People } from '../sections/People';
 import { Review } from '../sections/Review';
 import { RevisionsSection } from '../sections/Revisions';
@@ -105,6 +107,7 @@ async function Project({
     languageSettings(db(), user.id, id),
     modelProcessing(db(), user.id, id),
     firstSteps(db(), user.id, id),
+    latestBuilds(db(), user.id, id),
   ]).catch((err) => {
     // Not a member, or no such paper: the two look the same from outside.
     if (err instanceof AppError && err.code === 'not_found') notFound();
@@ -126,6 +129,7 @@ async function Project({
     language,
     allowModel,
     steps,
+    builds,
   ] = loaded;
   // The oldest automatic revision shown, and how many there are before it.
   const heldAway = await heldNow(db(), user.id, id);
@@ -158,114 +162,147 @@ async function Project({
     paper: mainId,
     merge: versionPowers(project.role).merge,
   };
-  const onThisPage = (
-    <OnThisPage
-      showLabels={showLabels}
-      showBibliography={showBibliography}
-      showData={showData}
-      showReview={showReview}
-      owner={owner}
-    />
-  );
-  // Everything after the list of sections, which sits beside it, in a grid of two columns.
-  const sections = (
-    <>
-      <ErrorNotice error={query.error} />
-      <FileNotices
-        added={query.added}
-        replaced={query.replaced}
-        deleted={query.deleted}
-        revision={query.in}
-        root={query.root}
-        compiler={query.compiler}
-      />
-      <RenamedNotice renamed={query.renamed} name={project.name} />
-      <Rename id={id} name={project.name} owner={owner} />
-
-      <FirstSteps steps={steps} owner={owner} />
-      <DescribedNotice described={query.described} />
-      <CheckNotices
-        looked={query.looked}
-        checked={query.checked}
-        unchecked={query.unchecked}
-        n={query.n}
-      />
-      <ChartRemovedNotice chartRemoved={query.chartRemoved} />
-      <MovedNotice moved={query.moved} places={query.places} />
-      <RelabelledNotice relabelled={query.relabelled} places={query.places} />
-
-      <Files id={id} project={project} files={files} report={report} heldAway={heldAway} />
-
-      <Labels id={id} labels={labels} canWrite={canWrite} show={showLabels} />
-
-      <Bibliography
-        id={id}
-        cited={cited}
-        checks={checks}
-        reviewer={reviewer}
-        allEntries={query.entries === 'all'}
-        show={showBibliography}
-      />
-
-      <Data
-        id={id}
-        dataFiles={dataFiles}
-        datasets={datasets}
-        charts={charts}
-        heldReads={heldReads}
-        canWrite={canWrite}
-        show={showData}
-      />
-
-      <Review id={id} openThreads={openThreads} openProposals={openProposals} show={showReview} />
-
-      <LanguageSection id={id} language={language} canWrite={canWrite} saved={query.language} />
-
-      <Assistance id={id} owner={owner} allowModel={allowModel} saved={query.assistance} />
-
-      <RevisionsSection
-        id={id}
-        project={project}
-        revisions={revisions}
-        heldBy={heldBy}
-        olderAutos={olderAutos}
-        oldestAuto={oldestAuto}
-        olderThan={olderThan}
-        saved={query.revision}
-        restored={query.restored}
-        building={query.building}
-      />
-
-      <People
-        id={id}
-        userId={user.id}
-        members={members}
-        owner={owner}
-        saved={query.saved}
-        cancelled={query.cancelled}
-        removed={query.removed}
-        newOwner={query.owner}
-      />
-
-      {owner && (
-        <>
-          <HandOver id={id} />
-          <PendingInvitations id={id} pending={pending} />
-          <Invite id={id} invited={query.invited} />
-          <Delete id={id} />
-        </>
-      )}
-    </>
-  );
   // The menus (the version switcher) mount in the overlay root, inside <main>, where
   // its rules and colours are; without it they would go to <body>, outside both.
+  //
+  // One sheet. Its title page, then what people come for, set large (the files, what is waiting
+  // in review, the people), then the back matter, set smaller: the tables across the sheet, the
+  // settings in two columns.
   return (
-    <main className="page paper" data-ui="next">
+    <main className="page paper desk" data-ui="next">
       <OverlayRoot>
-        <Header name={project.name} role={project.role} versions={switcher ?? undefined} />
-        <div className="paper-grid">
-          {onThisPage}
-          <div className="paper-flow">{sections}</div>
+        <Header versions={switcher ?? undefined} />
+        <div className="sheet sheet-wide paper-sheet">
+          <TitlePage
+            id={id}
+            name={project.name}
+            role={project.role}
+            members={members}
+            build={builds.latest}
+            files={files.length}
+            revision={revisions[0]}
+            threads={openThreads.length}
+            proposals={openProposals.length}
+            opening={openingFile(files, project.root)}
+          >
+            <Rename id={id} name={project.name} owner={owner} />
+          </TitlePage>
+          <OnThisPage
+            showLabels={showLabels}
+            showBibliography={showBibliography}
+            showData={showData}
+            showReview={showReview}
+            owner={owner}
+          />
+          <div className="paper-flow">
+            <ErrorNotice error={query.error} />
+            <FileNotices
+              added={query.added}
+              replaced={query.replaced}
+              deleted={query.deleted}
+              revision={query.in}
+              root={query.root}
+              compiler={query.compiler}
+            />
+            <RenamedNotice renamed={query.renamed} name={project.name} />
+            <DescribedNotice described={query.described} />
+            <CheckNotices
+              looked={query.looked}
+              checked={query.checked}
+              unchecked={query.unchecked}
+              n={query.n}
+            />
+            <ChartRemovedNotice chartRemoved={query.chartRemoved} />
+            <MovedNotice moved={query.moved} places={query.places} />
+            <RelabelledNotice relabelled={query.relabelled} places={query.places} />
+
+            <FirstSteps steps={steps} owner={owner} />
+
+            <Files id={id} project={project} files={files} report={report} heldAway={heldAway} />
+
+            <Review
+              id={id}
+              openThreads={openThreads}
+              openProposals={openProposals}
+              show={showReview}
+            />
+
+            <div className="part">
+              <People
+                id={id}
+                userId={user.id}
+                members={members}
+                owner={owner}
+                saved={query.saved}
+                cancelled={query.cancelled}
+                removed={query.removed}
+                newOwner={query.owner}
+              />
+              {owner && (
+                <>
+                  <PendingInvitations id={id} pending={pending} />
+                  <Invite id={id} invited={query.invited} />
+                </>
+              )}
+            </div>
+
+            <div className="back-matter">
+              <RevisionsSection
+                id={id}
+                project={project}
+                revisions={revisions}
+                heldBy={heldBy}
+                olderAutos={olderAutos}
+                oldestAuto={oldestAuto}
+                olderThan={olderThan}
+                saved={query.revision}
+                restored={query.restored}
+                building={query.building}
+              />
+
+              <Bibliography
+                id={id}
+                cited={cited}
+                checks={checks}
+                reviewer={reviewer}
+                allEntries={query.entries === 'all'}
+                show={showBibliography}
+              />
+
+              <Data
+                id={id}
+                dataFiles={dataFiles}
+                datasets={datasets}
+                charts={charts}
+                heldReads={heldReads}
+                canWrite={canWrite}
+                show={showData}
+              />
+
+              <div className="matter-columns">
+                <Labels id={id} labels={labels} canWrite={canWrite} show={showLabels} />
+                <LanguageSection
+                  id={id}
+                  language={language}
+                  canWrite={canWrite}
+                  saved={query.language}
+                />
+                <Assistance
+                  id={id}
+                  owner={owner}
+                  allowModel={allowModel}
+                  saved={query.assistance}
+                />
+                {owner && (
+                  <div className="matter">
+                    <h2>Handing over and deleting</h2>
+                    <HandOver id={id} />
+                    <Delete id={id} />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </OverlayRoot>
     </main>

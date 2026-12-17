@@ -45,7 +45,7 @@ export function Data({
   return (
     <>
       {show && (
-        <>
+        <div className="matter wide">
           <h2 id="data" tabIndex={-1}>
             Data
           </h2>
@@ -124,7 +124,7 @@ export function Data({
               </ul>
             </>
           )}
-        </>
+        </div>
       )}
     </>
   );

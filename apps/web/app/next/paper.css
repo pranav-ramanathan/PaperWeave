@@ -1,25 +1,29 @@
 /*
- * The paper page in the new look (app/projects/[id]/page.tsx and its sections). Three blocks, one
- * per task, so that they do not collide: T13 the top and what every section shares, T14 the
- * middle, T15 the end. Read next.css first: this file is part of it, so every selector here is
- * prefixed with :where([data-ui='next']) and `:root` stands for that element, which on this page
- * is <main class='page paper'>. Every rule starts with `:root.paper`, so that nothing reaches
- * another page in the new look.
+ * The paper's overview (app/projects/[id]/overview/page.tsx and its sections): the paper's front
+ * and back matter on one sheet. Read .claude/design/DESIGN.md and next/sheet.css first.
  *
- * The page's DOM is the same in both looks (apart from the top and a grid around the sections),
- * and the old look's rules do not reach it, so what a section is, is told here by its element and
- * by a few classes the markup carries for the purpose (.danger, .files-meta, data-done).
+ * This file is part of next.css, so every selector here is prefixed with :where([data-ui='next'])
+ * and `:root` stands for that element, which on this page is <main class='page paper desk'>. Every
+ * rule starts with `:root.paper`, so that nothing reaches another page.
+ *
+ * The page does not have the kit (components/kit.tsx): its buttons, fields and notices are plain
+ * elements, and what each is, is told here by its element and by a few classes the markup carries
+ * for the purpose. In order: the bar and the sheet; the title page; what every section shares
+ * (words, notices, blanks, buttons, tables); the first tier (files, review, people), set large;
+ * the back matter, set smaller; the phone.
+ *
+ * Buttons: the one filled button on the sheet is "Open paper" (.paper-open). The action of a form
+ * is a hairline button. An action at the end of a row, or beside a sentence, is a link in ink.
  */
 
-/* ===== T13: the page, the top, and what every section shares ===== */
+/* ===== The bar and the sheet ===== */
 
+/* The desk goes to the foot of the window: the sheet's lower margin stays inside it. */
 :root.paper {
-  min-height: 100vh;
-  padding-bottom: 4rem;
+  display: flow-root;
 }
-
-/* The bar: mark and word, then where the person is. It is a <header> inside <main>, so not a
-   banner, and not a link: see Header.tsx. */
+/* The bar lies on the desk: no band, no rule. It is a <header> inside <main>, so not a banner,
+   and its word is not a link: see Header.tsx. */
 :root.paper .paper-bar {
   display: flex;
   flex-wrap: wrap;
@@ -27,17 +31,14 @@
   gap: 0.25rem 0.75rem;
   min-height: 3rem;
   padding: 0.375rem 1rem;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
 }
 :root.paper .paper-brand {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-family: var(--font-roman);
+  font-size: 1.25rem;
+  line-height: 1;
 }
 :root.paper .paper-bar ol {
   display: flex;
@@ -51,528 +52,711 @@
   gap: 0.25rem;
   color: var(--muted-foreground);
 }
-:root.paper .paper-bar svg {
+:root.paper .paper-bar li svg {
   width: 0.875rem;
   height: 0.875rem;
   flex-shrink: 0;
 }
-
-/* The title and who the reader is. */
-:root.paper .paper-title,
-:root.paper .paper-grid {
-  max-width: 72rem;
-  margin-inline: auto;
-  padding-inline: 1rem;
-}
-:root.paper .paper-title {
-  padding-top: 2rem;
-  padding-bottom: 1.5rem;
-}
-:root.paper h1 {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.25rem);
-  font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-}
-:root.paper .paper-title span {
-  display: block;
-  margin-top: 0.5rem;
+:root.paper .paper-bar li a {
   color: var(--muted-foreground);
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.25em;
+  transition:
+    color var(--pw-fast) var(--ease-pw),
+    text-decoration-color var(--pw-fast) var(--ease-pw);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .paper-bar li a:hover {
+    color: var(--foreground);
+    text-decoration-color: currentColor;
+  }
 }
 
-/* The sections beside the list of them, from 64rem; one under the other below that. */
-:root.paper .paper-grid {
+/* One column, in the order of the page: the title page, the contents, the sections. */
+:root.paper .paper-sheet {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem 2rem;
 }
 :root.paper .paper-flow {
   min-width: 0;
 }
-@media (min-width: 64rem) {
-  :root.paper .paper-grid {
-    grid-template-columns: 11.5rem minmax(0, 1fr);
-    align-items: start;
+/*
+ * On a wide window the sheet has a book's outer margin at its left, and the contents are set in
+ * it, beside the title page and everything under it.
+ */
+@media (min-width: 76rem) {
+  :root.paper .paper-sheet {
+    width: min(100% - 3rem, 78rem);
+    padding-left: 3rem;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    column-gap: 2.75rem;
   }
-  :root.paper nav[aria-label='On this page'] {
+  :root.paper .paper-title,
+  :root.paper .paper-flow {
+    grid-column: 2;
+  }
+  :root.paper .onpage {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
     position: sticky;
     top: 1.5rem;
-    flex-direction: column;
-    gap: 0.125rem;
   }
 }
 
-/* On this page: pills in a row on a narrow window, a list down the side on a wide one. */
-:root.paper nav[aria-label='On this page'] {
+/* ===== The title page ===== */
+
+:root.paper h1 {
+  font-family: var(--font-titling);
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 2.875rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* Whose it is, and what the reader is on it: the italic, as an author line. */
+:root.paper .paper-whose {
+  margin-top: 0.875rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-style: italic;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* Where the paper stands, in one sentence. */
+:root.paper .paper-status {
+  max-width: 34rem;
+  margin-top: 1.5rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+:root.paper .paper-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.75rem;
 }
-:root.paper nav[aria-label='On this page'] a {
-  display: block;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--border);
+/* The one filled button: what the sheet is for. */
+:root.paper .paper-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.125rem 1rem;
   border-radius: 6px;
-  color: var(--muted-foreground);
+  background: var(--pw-ink);
+  color: var(--pw-ink-on);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--pw-fast) var(--ease-pw);
+  white-space: nowrap;
+  transition:
+    background-color var(--pw-fast) var(--ease-pw),
+    scale var(--pw-fast) var(--ease-pw);
 }
-:root.paper nav[aria-label='On this page'] a:hover {
-  background: var(--secondary);
-  color: var(--foreground);
+:root.paper .paper-open:active {
+  scale: 0.98;
 }
-@media (min-width: 64rem) {
-  :root.paper nav[aria-label='On this page'] a {
-    border-color: transparent;
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .paper-open:hover {
+    background: color-mix(in oklch, var(--pw-ink), var(--pw-ink-on) 14%);
+  }
+}
+:root.paper .paper-acts details[open] {
+  flex-basis: 100%;
+}
+
+/* The contents: a list down the margin on a wide window, a line under the title page otherwise. */
+:root.paper .onpage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.25rem;
+  margin-top: 2.5rem;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+:root.paper .onpage::before {
+  content: 'Contents';
+  color: var(--muted-foreground);
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+}
+:root.paper .onpage a {
+  padding: 0.3125rem 0;
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .onpage a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+@media (min-width: 76rem) {
+  :root.paper .onpage {
+    display: grid;
+    gap: 0;
+    margin-top: 0;
+    /* The label's small capitals sit on the title's first baseline. */
+    padding-top: 1.125rem;
+  }
+  :root.paper .onpage::before {
+    margin-bottom: 0.5rem;
   }
 }
 
-/* Sections are ruled headings, not cards. */
-:root.paper h2 {
-  margin: 2rem 0 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 80%, transparent);
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.375rem;
-  font-weight: 650;
-  line-height: 1.3;
-  scroll-margin-top: 1.5rem;
-}
-:root.paper h3 {
-  margin: 1.25rem 0 0.5rem;
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1.0625rem;
-  font-weight: 650;
-}
-:root.paper .paper-flow > :first-child {
-  margin-top: 0;
-}
+/* ===== What every section shares ===== */
 
-/* Words. */
-:root.paper p {
-  margin: 0.5rem 0;
-  max-width: 46rem;
-}
-:root.paper a {
-  color: var(--primary);
+/* Words. A link is ink with a thin underline, as a reference in running text. */
+:root.paper .paper-sheet a:not(.paper-open, .onpage a) {
+  color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
 }
-:root.paper a:hover {
-  text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .paper-sheet a:not(.paper-open, .onpage a):hover {
+    text-decoration-color: currentColor;
+  }
 }
-:root.paper nav a,
-:root.paper .paper-bar a {
-  text-decoration: none;
-}
-:root.paper .paper-bar a {
-  color: var(--muted-foreground);
-}
-:root.paper .paper-bar a:hover {
-  color: var(--foreground);
-  text-decoration: underline;
+:root.paper .paper-sheet a.danger {
+  color: var(--destructive);
 }
 :root.paper code {
-  font-family: var(--pw-font-mono), ui-monospace, Menlo, monospace;
-  font-size: 0.8125rem;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
   /* A long file name wraps in a sentence or a notice; in a table the box scrolls instead. */
   overflow-wrap: anywhere;
 }
 :root.paper table code {
   overflow-wrap: normal;
 }
-:root.paper td.size {
-  white-space: nowrap;
-}
 :root.paper small,
 :root.paper .role {
-  font-size: 0.8125rem;
   color: var(--muted-foreground);
-}
-:root.paper .report {
-  margin: 0.5rem 0;
-  padding-left: 1.5rem;
-  list-style: disc;
-}
-:root.paper .report li {
-  margin: 0.375rem 0;
-  max-width: 46rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-style: normal;
+  line-height: 1.4;
 }
 :root.paper q {
   font-style: italic;
 }
+:root.paper .paper-flow p {
+  max-width: 40rem;
+  margin: 0.5rem 0;
+  text-wrap: pretty;
+}
+:root.paper h2 {
+  scroll-margin-top: 1.5rem;
+  font-family: var(--font-roman);
+  font-weight: 700;
+  text-wrap: balance;
+}
+/* A lesser heading inside a section. */
+:root.paper h2.sub,
+:root.paper h3 {
+  margin: 2rem 0 0.5rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+:root.paper .report {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+:root.paper .report li {
+  max-width: 40rem;
+  margin: 0.375rem 0;
+}
+/* A warning inside a line ("Out of date"): the mark's colour, and the words say it too. */
+:root.paper .report strong {
+  color: var(--comment);
+  font-weight: 700;
+}
 
-/* What a form said: a notice with a coloured edge, and always words ("Problem: " is put before an
-   alert by functional.css). */
+/* What a form said: a line of text with a rule at its left. Always words: "Problem: " is put
+   before an alert by functional.css. */
 :root.paper [role='status'],
 :root.paper [role='alert'] {
-  margin: 0.75rem 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: var(--radius-md);
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
+  max-width: 40rem;
+  margin: 1.5rem 0 0;
+  padding: 0.125rem 0 0.125rem 0.875rem;
+  border-left: 2px solid var(--ok-line);
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.45;
   overflow-wrap: anywhere;
-}
-:root.paper [role='status'] {
-  border-left-color: var(--ok-line);
 }
 :root.paper [role='alert'] {
   border-left-color: var(--finding-line);
-  background: var(--finding-wash);
+}
+:root.paper .paper-flow > :first-child {
+  margin-top: 2.5rem;
 }
 
-/* Forms: fields with their labels above, then the one action. */
-:root.paper form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin: 0.75rem 0;
-}
-:root.paper form.inline {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0;
-}
-:root.paper label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  min-width: 0;
-  max-width: 100%;
-  font-weight: 550;
-}
-:root.paper label:has(> input[type='checkbox']) {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  font-weight: 400;
-}
-:root.paper form.inline label {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-}
-:root.paper form.inline input:not([type='checkbox']):not([type='radio']):not([type='file']) {
-  min-width: 0;
-  width: 12rem;
-}
-:root.paper input:not([type='checkbox']):not([type='radio']),
-:root.paper select,
-:root.paper textarea {
+/* Blanks: a field is a ruled line, not a box. */
+:root.paper .paper-sheet :is(input:not([type='checkbox'], [type='radio'], [type='file']), select) {
   min-height: 2rem;
   max-width: 100%;
-  padding: 0.25rem 0.625rem;
-  border: 1px solid var(--input);
-  border-radius: 6px;
-  background: var(--card);
+  padding: 0.125rem;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
   color: var(--foreground);
-  font: inherit;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-style: normal;
+  transition:
+    border-color var(--pw-fast) var(--ease-pw),
+    box-shadow var(--pw-fast) var(--ease-pw);
 }
-:root.paper input:not([type='checkbox']):not([type='radio']):not([type='file']),
-:root.paper textarea {
-  min-width: min(16rem, 100%);
+:root.paper .paper-sheet input:not([type='checkbox'], [type='radio'], [type='file']) {
+  width: 14rem;
 }
-:root.paper textarea {
-  width: min(34rem, 100%);
+:root.paper .paper-sheet select {
+  cursor: pointer;
 }
-:root.paper input[type='checkbox'] {
+:root.paper
+  .paper-sheet
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), select):hover {
+  border-bottom-color: var(--pw-ink);
+}
+:root.paper
+  .paper-sheet
+  :is(input:not([type='checkbox'], [type='radio'], [type='file']), select):focus-visible {
+  outline: none;
+  border-bottom-color: var(--pw-ink);
+  box-shadow: 0 1px 0 0 var(--pw-ink);
+}
+/* Several lines need their edges. */
+:root.paper .paper-sheet textarea {
+  width: 100%;
+  max-width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+}
+:root.paper .paper-sheet textarea:focus-visible {
+  outline: none;
+  border-color: var(--pw-ink);
+  box-shadow: 0 0 0 1px var(--pw-ink);
+}
+:root.paper .paper-sheet input[type='checkbox'] {
   flex-shrink: 0;
   width: 1rem;
   height: 1rem;
-  margin-top: 0.1875rem;
-  accent-color: var(--primary);
+  margin-top: 0.3125rem;
+  accent-color: var(--pw-ink);
 }
-:root.paper input[type='file'] {
-  padding: 0.1875rem;
+:root.paper .paper-sheet input[type='file'] {
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
 }
-:root.paper input[type='file']::file-selector-button {
+:root.paper .paper-sheet input[type='file']::file-selector-button {
+  min-height: 2rem;
   margin-right: 0.625rem;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--secondary);
+  padding: 0.125rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
 }
 :root.paper ::placeholder {
   color: var(--muted-foreground);
+  opacity: 1;
 }
-:root.paper :disabled {
+:root.paper .paper-sheet :disabled {
   opacity: 0.6;
+  cursor: default;
 }
 :root.paper fieldset {
   display: grid;
   gap: 0.375rem;
-  margin: 0.75rem 0;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-:root.paper legend {
-  padding-inline: 0.25rem;
-  font-weight: 550;
 }
 
-/* Buttons: quiet by default (sheet colour, hairline); the action of a form that has fields is the
-   one solid button; a button in a table row is quieter still; a destructive one has danger text
-   and is solid on no page of this one. */
-:root.paper button {
+/* A form is on the sheet, not in a box. One that is a sentence with blanks in it is `line`. */
+:root.paper .paper-sheet form {
+  margin: 0.75rem 0;
+}
+:root.paper .paper-sheet form.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+}
+:root.paper .paper-sheet form.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.875rem;
+}
+:root.paper .paper-sheet form:is(.line, .inline) label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  min-width: 0;
+  max-width: 100%;
+}
+:root.paper .paper-sheet label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+/* The action of a form: a hairline button, in the sans face. */
+:root.paper .paper-sheet button {
   min-height: 2rem;
-  padding: 0.125rem 0.875rem;
-  border: 1px solid var(--input);
+  padding: 0.125rem 0.75rem;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 550;
-  cursor: pointer;
-  transition: background-color var(--pw-fast) var(--ease-pw);
-}
-:root.paper button:hover {
-  background: var(--muted);
-}
-:root.paper form:not(.inline) > button[type='submit'] {
-  border-color: transparent;
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-:root.paper form:not(.inline) > button[type='submit']:hover {
-  background: color-mix(in srgb, var(--primary) 90%, transparent);
-}
-:root.paper form.inline button,
-:root.paper td button {
-  min-height: 1.75rem;
-  padding-inline: 0.625rem;
-  border-color: transparent;
   background: transparent;
-  color: var(--muted-foreground);
-}
-:root.paper form.inline button:hover,
-:root.paper td button:hover {
-  background: var(--muted);
   color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--pw-fast) var(--ease-pw),
+    scale var(--pw-fast) var(--ease-pw);
 }
-:root.paper button.danger,
-:root.paper td button.danger {
+:root.paper .paper-sheet button:active {
+  scale: 0.98;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .paper-sheet button:hover {
+    background: var(--muted);
+  }
+}
+/* An action at the end of a row or beside a sentence, and a fold's summary: a link in ink. */
+:root.paper .paper-sheet :is(form.inline button, td button, .pending button, summary) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.125rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  text-decoration-color: color-mix(in oklch, currentColor 45%, transparent);
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+  transition: text-decoration-color var(--pw-fast) var(--ease-pw);
+}
+:root.paper summary::-webkit-details-marker {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .paper-sheet :is(form.inline button, td button, .pending button, summary):hover {
+    background: none;
+    text-decoration-color: currentColor;
+  }
+}
+:root.paper .paper-sheet button.danger {
   color: var(--destructive);
 }
-:root.paper button.danger:hover,
-:root.paper td button.danger:hover {
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
-  color: var(--destructive);
+:root.paper details > form {
+  margin: 0.5rem 0;
+  text-align: left;
 }
 @media (pointer: coarse) {
-  :root.paper button,
-  :root.paper input:not([type='checkbox']):not([type='radio']),
-  :root.paper select {
+  :root.paper .paper-sheet :is(button, select, summary),
+  :root.paper .paper-sheet input:not([type='checkbox'], [type='radio'], [type='file']),
+  :root.paper .paper-open {
     min-height: 2.5rem;
   }
 }
 
-/* A table scrolls inside its own box (functional.css); its rows are ruled, its heads are quiet. */
+/*
+ * Tables. A table scrolls inside its own box (functional.css). `booktabs` is ruled as booktabs
+ * rules a table: a heavy rule above and below, a light one under the head, none between rows.
+ * The first cell of a row is its name, with leaders to the rest of the line.
+ *
+ * The body of a table is written `thead + *` here: the prefixer of next.css reads the name of
+ * that element as the page's body and rewrites it.
+ */
 :root.paper .wide {
-  margin: 0.5rem 0;
+  margin: 1rem 0 0;
 }
 :root.paper table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
 }
-:root.paper th,
-:root.paper td {
-  padding: 0.5rem 1rem 0.5rem 0;
-  border-top: 1px solid var(--border);
-  text-align: left;
+:root.paper :is(th, td) {
+  padding: 0.4375rem 1.5rem 0.4375rem 0;
+  border: 0;
   font-weight: 400;
-  vertical-align: middle;
+  text-align: left;
+  vertical-align: baseline;
+}
+:root.paper table.booktabs {
+  border-top: 1.5px solid var(--pw-ink);
+  border-bottom: 1.5px solid var(--pw-ink);
 }
 :root.paper thead th {
-  border-top: 0;
-  border-bottom: 1px solid var(--line-strong);
+  padding-top: 0.375rem;
+  padding-bottom: 0.3125rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--pw-ink) 55%, transparent);
   color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-family: var(--font-caps);
+  font-size: 0.9375rem;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
   white-space: nowrap;
 }
-:root.paper tbody th {
-  font-weight: 500;
+:root.paper thead + * tr:first-child > :is(th, td) {
+  padding-top: 0.875rem;
+}
+:root.paper thead + * tr:last-child > :is(th, td) {
+  padding-bottom: 0.875rem;
+}
+:root.paper thead + * :is(th, td) {
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+:root.paper :is(th, td).size {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 :root.paper td.actions {
   padding-right: 0;
   text-align: right;
+  white-space: nowrap;
 }
-
-/* A fold (a <details> with a <summary>): the summary looks like a quiet button. */
-:root.paper summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.75rem;
-  padding: 0.125rem 0.625rem;
-  border-radius: 6px;
+:root.paper td.actions > * {
+  margin-left: 0.75rem;
+}
+:root.paper td.actions .caps {
   color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  font-weight: 550;
-  cursor: pointer;
-  list-style: none;
-}
-:root.paper summary::-webkit-details-marker {
-  display: none;
-}
-:root.paper summary:hover {
-  background: var(--muted);
-  color: var(--foreground);
-}
-:root.paper .paper-flow > details {
-  margin: 0 0 1rem;
-}
-:root.paper .paper-flow > details > summary {
-  border: 1px solid var(--input);
-  background: var(--card);
-  color: var(--foreground);
-}
-:root.paper details[open] > summary {
-  background: var(--muted);
-}
-:root.paper details > form {
-  margin: 0.5rem 0;
-  text-align: left;
 }
 :root.paper td details {
   display: inline-block;
-  vertical-align: middle;
+  vertical-align: baseline;
+}
+:root.paper .paper-sheet td form.inline {
+  flex-wrap: nowrap;
+}
+/* A row's fold (Rename) opens along the row: the summary, then its blank and its action. */
+:root.paper td.actions details[open] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+:root.paper .paper-sheet td.actions details > form {
+  margin: 0;
+}
+:root.paper .paper-sheet td.actions details > form input {
+  flex: none;
+  width: 11rem;
+  max-width: none;
+}
+:root.paper .entry {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+:root.paper .entry::after {
+  content: '';
+  flex: 1 1 1.5rem;
+  min-width: 1.5rem;
+  height: 0.3em;
+  margin-left: 0.625rem;
+  background-image: radial-gradient(circle, var(--muted-foreground) 0.75px, transparent 0.95px);
+  background-position: left bottom;
+  background-size: 0.5rem 2px;
+  background-repeat: repeat-x;
+  opacity: 0.55;
 }
 
-/* First steps: the owner's list, as a row of five marks, green when done. */
+/* ===== The first tier: what people come for, set large ===== */
+
+/* First steps: a short numbered list under the title page. What is done is struck through. */
 :root.paper section[aria-labelledby='first-steps'] {
-  padding: 1rem 1.5rem;
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  max-width: 36rem;
+  margin-top: 2.25rem;
 }
 :root.paper section[aria-labelledby='first-steps'] h2 {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: 1.125rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-caps);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
 }
 :root.paper .first-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 0.75rem;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  list-style: none;
+  margin: 0.375rem 0 0;
+  padding-left: 1.375rem;
+  list-style: decimal;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.45;
 }
 :root.paper .first-steps li {
   max-width: none;
-  margin: 0;
-  padding-top: 0.5rem;
-  border-top: 3px solid var(--line-strong);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-:root.paper .first-steps li[data-done='true'] {
-  border-top-color: var(--ok-line);
+  margin: 0.25rem 0;
+  padding-left: 0.25rem;
 }
 :root.paper .first-steps strong {
-  display: block;
-  font-weight: 650;
+  color: var(--muted-foreground);
+  font-family: var(--font-caps);
+  font-weight: 400;
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
 }
-:root.paper .first-steps li[data-done='true'] strong {
-  color: var(--ok);
+:root.paper .first-steps li[data-done='true'] {
+  color: var(--muted-foreground);
+}
+:root.paper .first-steps li[data-done='true'] span {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
 }
 
-/* Files: what the root and compiler are, the table, and the form that adds one. */
-:root.paper .files-meta {
-  color: var(--muted-foreground);
+/* A section of the first tier: a hairline, then a \section head and reading text. */
+:root.paper .part {
+  margin-top: 3rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--border);
+}
+:root.paper .part > h2:not(.sub) {
+  margin-bottom: 0.75rem;
+  font-size: 1.4375rem;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+}
+:root.paper .part :is(p, .report, .pending, .ruled) {
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+:root.paper .part .report:not(.ruled) {
+  font-size: 1.0625rem;
+}
+
+/* Files: where the build starts, the table, a line of blanks that adds a file. */
+:root.paper .paper-flow .files-meta {
   max-width: none;
 }
-:root.paper .files-meta small {
-  display: inline-block;
-  margin-top: 0.25rem;
+:root.paper .files-meta a {
+  margin-left: 0.75rem;
+  white-space: nowrap;
 }
-:root.paper tbody th code {
+:root.paper .files-meta small {
+  display: block;
+  max-width: 40rem;
+  margin-top: 0.375rem;
+}
+:root.paper .paper-sheet .files-compiler {
+  display: flex;
+  margin-top: 0.75rem;
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
 }
-:root.paper form:has(> h3) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 0.75rem;
-  max-width: 36rem;
-  margin: 1.5rem 0;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
+:root.paper .files-table thead + * th {
+  width: 46%;
 }
-:root.paper form:has(> h3) h3 {
+:root.paper .files-table thead + * th code {
+  font-size: 1rem;
+}
+:root.paper .paper-sheet .files-table thead + * th a {
+  text-decoration-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root.paper .paper-sheet .files-table thead + * th a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+:root.paper .files-table td.size {
+  width: 1%;
+}
+:root.paper .files-table td.about {
+  color: var(--muted-foreground);
+}
+:root.paper .files-table td.actions {
+  width: 1%;
+}
+/* Add a file: two blanks with their words above, then the choice and the action. */
+:root.paper .paper-sheet form:has(> h3) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 0.875rem 3rem;
+  margin: 2rem 0 0;
+}
+:root.paper form:has(> h3) > * {
+  grid-column: 1 / -1;
+}
+:root.paper form:has(> h3) > h3 {
   margin: 0;
 }
+:root.paper form:has(> h3) > label {
+  display: grid;
+  grid-column: auto;
+  gap: 0.25rem;
+  min-width: 0;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+:root.paper .paper-sheet form:has(> h3) > label > input:not([type='checkbox'], [type='file']) {
+  width: 100%;
+}
+:root.paper form:has(> h3) > label:has(> input[type='checkbox']) {
+  display: flex;
+  align-self: center;
+}
 :root.paper form:has(> h3) > button {
+  grid-column: auto;
   justify-self: start;
 }
 
-/* ===== T14: the middle (labels, bibliography, data, review, language, assistance) ===== */
-
-/* Forms that are a column of fields (language, writing assistance, and the ones in the end block). */
-:root.paper form.stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 1rem;
-  max-width: 36rem;
-}
-:root.paper form.stack > label {
-  width: 100%;
-}
-:root.paper form.stack textarea {
-  width: 100%;
-}
-
-/* What needs attention (undefined or doubled labels, missing citations): a list with a red edge,
-   each item a sentence that names the place, which is a link. */
-:root.paper .attention {
-  margin: 0.5rem 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-:root.paper .attention li {
-  margin: 0.5rem 0;
-  padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--finding-line);
-  background: var(--finding-wash);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-}
-
-/* Ruled lists: one item to a rule (data files and charts, what is waiting in review). Items that
-   are a kind of review carry its edge: a proposed change blue, a thread amber. */
+/* Review: what is waiting. Each line carries its kind's rule: a proposed change, a thread. */
 :root.paper .ruled {
-  margin: 0.5rem 0 1rem;
+  margin: 0.5rem 0 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border);
 }
 :root.paper .ruled li {
-  max-width: none;
-  margin: 0;
-  padding: 0.625rem 0 0.625rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid transparent;
+  margin: 0.625rem 0;
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--border);
 }
 :root.paper .ruled li[data-kind='proposal'] {
   border-left-color: var(--proposal-line);
@@ -580,18 +764,150 @@
 :root.paper .ruled li[data-kind='thread'] {
   border-left-color: var(--comment-line);
 }
-:root.paper .report strong {
-  color: var(--comment);
-  font-weight: 600;
+/* What needs attention (undefined or doubled labels, missing citations): a problem's rule. */
+:root.paper .attention {
+  padding: 0;
+  list-style: none;
 }
-:root.paper .report li > a:first-child code,
-:root.paper .report li > code:first-child {
-  font-weight: 500;
+:root.paper .attention li {
+  margin: 0.625rem 0;
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--finding-line);
 }
 
+/* People: a short list, an address with leaders to its role; then the invitation, a sentence. */
+:root.paper .wide:has(> .people-table) {
+  max-width: 44rem;
+}
+:root.paper .people-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:root.paper .people-table thead + * :is(th, td),
+:root.paper .people-table thead + * tr:first-child > :is(th, td),
+:root.paper .people-table thead + * tr:last-child > :is(th, td) {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+:root.paper .people-table thead + * th {
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+:root.paper .people-table td {
+  width: 1%;
+  white-space: nowrap;
+}
+:root.paper .people-table td.role-cell {
+  padding-right: 0.75rem;
+}
+:root.paper .people-table td.role-cell form {
+  gap: 0.25rem 0.75rem;
+}
+:root.paper .people-table td.actions:empty {
+  padding: 0;
+}
+:root.paper .pending {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root.paper .pending li {
+  max-width: 44rem;
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+:root.paper .paper-sheet .pending form {
+  display: inline;
+}
+:root.paper .paper-sheet .pending form.inline button {
+  display: inline;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A run-in head, as \paragraph sets one: the head begins the sentence the blanks finish. */
+:root.paper .runin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.625rem;
+  max-width: 54rem;
+  margin-top: 1.75rem;
+  font-family: var(--font-roman);
+  font-size: 1.1875rem;
+}
+:root.paper .runin h2 {
+  font-size: 1.1875rem;
+  line-height: 1.25;
+}
+:root.paper .paper-sheet .runin form {
+  flex: 1 1 26rem;
+  margin: 0;
+}
+:root.paper .paper-sheet .runin input[type='email'] {
+  flex: 1 1 13rem;
+  max-width: 20rem;
+}
+
+/* ===== The back matter: set smaller, with space between its parts and no rules ===== */
+
+:root.paper .back-matter {
+  margin-top: 3rem;
+  padding-top: 2.75rem;
+  border-top: 1px solid var(--border);
+}
+:root.paper .matter {
+  margin-bottom: 3rem;
+  font-family: var(--font-roman);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+:root.paper .matter > h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.1875rem;
+  line-height: 1.25;
+}
+:root.paper .matter-columns > .matter:last-child {
+  margin-bottom: 0;
+}
+:root.paper .matter-columns > .matter {
+  break-inside: avoid;
+}
+@media (min-width: 64rem) {
+  :root.paper .matter-columns {
+    columns: 2;
+    column-gap: 4rem;
+  }
+}
+/* A setting is a line: its name, leaders, the choice. */
+:root.paper .matter form.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1rem;
+}
+:root.paper .matter form.stack > label:not(.choice, :has(> input[type='checkbox'])) {
+  display: grid;
+  gap: 0.375rem;
+  width: 100%;
+}
+:root.paper .matter form.stack > label.choice {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+}
+:root.paper .matter form.stack > small {
+  margin-top: -0.625rem;
+}
 /* The bibliography's table: the entry, then what was checked about it, then the claims. */
-:root.paper [aria-label='Table of references'] :is(td, th) {
-  vertical-align: top;
+:root.paper [aria-label='Table of references'] thead + * th {
+  width: 30%;
+}
+:root.paper [aria-label='Table of references'] thead + * th code {
+  font-size: 0.9375rem;
 }
 :root.paper td ul {
   margin: 0.25rem 0;
@@ -601,73 +917,103 @@
 :root.paper td li {
   margin: 0.375rem 0;
 }
-:root.paper td li + li {
-  padding-top: 0.375rem;
-  border-top: 1px dotted var(--border);
-}
 :root.paper td strong {
-  font-weight: 600;
+  font-weight: 700;
 }
+:root.paper td small,
 :root.paper td > br + .role,
 :root.paper th .role {
   display: block;
   margin-top: 0.125rem;
 }
-:root.paper td details[open] > form {
+:root.paper .paper-sheet td:not(.actions) details[open] > form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 0.75rem;
   max-width: 24rem;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
 }
-:root.paper td details[open] > form > label,
-:root.paper td details[open] > form textarea {
+:root.paper td:not(.actions) details[open] > form > label {
+  display: grid;
+  gap: 0.25rem;
   width: 100%;
 }
+:root.paper .paper-sheet td:not(.actions) details[open] > form :is(input, select) {
+  width: 100%;
+}
+/* ===== The phone: the sheet is the screen, and a table's row is a few lines ===== */
 
-/* ===== T15: the end (revisions, people, invite, delete) ===== */
-
-/* Revisions and People are tables (the tests read their rows): ruled rows, the actions at the
-   right, quiet. A form that has fields and is the page's way to add something (invite) is a card. */
-:root.paper [aria-label='Table of revisions'] th[scope='row'] {
-  font-family: var(--pw-font-serif), 'Iowan Old Style', Georgia, serif;
-  font-size: 1rem;
-  font-weight: 600;
-}
-:root.paper [aria-label='Table of revisions'] :is(td, th),
-:root.paper [aria-label='Table of people'] :is(td, th) {
-  vertical-align: top;
-}
-:root.paper [aria-label='Table of revisions'] td.actions {
-  white-space: nowrap;
-}
-:root.paper td.actions form.inline {
-  vertical-align: middle;
-}
-:root.paper [aria-label='Table of people'] tbody td {
-  vertical-align: middle;
-}
-:root.paper form.card {
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-rest);
-}
-:root.paper form.card select {
-  min-width: 10rem;
-}
-
-/* Delete this paper: quiet until asked for. The heading is as every other; the link has danger
-   text, and the page it leads to asks before anything goes. */
-:root.paper a.danger {
-  color: var(--destructive);
-  font-weight: 550;
-}
-:root.paper #delete {
-  margin-top: 3rem;
+@media (max-width: 40rem) {
+  :root.paper .onpage {
+    display: none;
+  }
+  :root.paper .part {
+    margin-top: 2.25rem;
+    padding-top: 2rem;
+  }
+  :root.paper thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :root.paper :is(table, thead + *, tr, th, td) {
+    display: block;
+  }
+  :root.paper thead + * tr {
+    padding: 0.625rem 0;
+  }
+  :root.paper thead + * :is(th, td),
+  :root.paper thead + * tr:first-child > :is(th, td),
+  :root.paper thead + * tr:last-child > :is(th, td),
+  :root.paper .people-table thead + * :is(th, td) {
+    width: auto;
+    padding: 0.125rem 0;
+    text-align: left;
+    white-space: normal;
+  }
+  :root.paper thead + * td:empty {
+    display: none;
+  }
+  :root.paper .entry::after {
+    display: none;
+  }
+  :root.paper td.actions > * {
+    margin: 0 0.75rem 0 0;
+  }
+  /* A file: its name and its size on one line, then what it is, then what can be done. */
+  :root.paper .files-table thead + * tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: baseline;
+  }
+  :root.paper .files-table thead + * :is(th, td):is(th, .size, .about, .actions) {
+    width: auto;
+  }
+  :root.paper .files-table td.size {
+    white-space: nowrap;
+  }
+  :root.paper .paper-sheet td form.inline,
+  :root.paper td.actions details[open] {
+    flex-wrap: wrap;
+  }
+  :root.paper .paper-sheet td.actions details > form input {
+    flex: 1 1 8rem;
+    max-width: 100%;
+  }
+  :root.paper .files-table td:is(.about, .actions) {
+    grid-column: 1 / -1;
+  }
+  :root.paper .files-table thead + * th code {
+    overflow-wrap: anywhere;
+  }
+  :root.paper .paper-sheet form:has(> h3) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root.paper .back-matter {
+    margin-top: 3rem;
+    padding-top: 2.25rem;
+  }
 }

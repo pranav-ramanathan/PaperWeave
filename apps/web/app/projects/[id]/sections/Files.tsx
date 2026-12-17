@@ -106,7 +106,7 @@ export function Files({
     return '';
   };
   return (
-    <>
+    <div className="part">
       <h2 id="files" tabIndex={-1}>
         Files
       </h2>
@@ -119,27 +119,25 @@ export function Files({
               <>
                 <a href={`/projects/${id}/export`}>Download ZIP</a>{' '}
                 <a href={`/projects/${id}/export?review`}>ZIP with review data</a>{' '}
-                {heldLine(heldAway) && (
-                  <>
-                    <br />
-                    <small>{heldLine(heldAway)}</small>
-                    <br />
-                  </>
-                )}
+              </>
+            )}
+            <Link prefetch={false} href={`/projects/${id}/submit`}>
+              Check before submitting
+            </Link>
+            {can(project.role, 'project.export') && (
+              <>
+                {heldLine(heldAway) && <small>{heldLine(heldAway)}</small>}
                 <small>
-                  Comments and proposed changes come too; saved revisions, citation checks, data
-                  descriptions, chart settings and language settings do not.
+                  With review data, comments and proposed changes come too; saved revisions,
+                  citation checks, data descriptions, chart settings and language settings do not.
                   {heldAway.length > 0 &&
                     ' Comments and proposed changes on the files kept back are left out too.'}
                 </small>
               </>
-            )}{' '}
-            <Link prefetch={false} href={`/projects/${id}/submit`}>
-              Check before submitting
-            </Link>
+            )}
           </p>
           {canWrite && (
-            <form action={compilerAction.bind(null, id)} className="inline">
+            <form action={compilerAction.bind(null, id)} className="inline files-compiler">
               <label>
                 Change compiler{' '}
                 <select name="compiler" defaultValue={project.compiler}>
@@ -154,11 +152,13 @@ export function Files({
             </form>
           )}
           <Wide label="Table of files">
-            <table>
+            <table className="booktabs files-table">
               <thead>
                 <tr>
                   <th scope="col">File</th>
-                  <th scope="col">Size</th>
+                  <th scope="col" className="size">
+                    Size
+                  </th>
                   <th scope="col">In the visual editor</th>
                   <th scope="col">
                     <span className="sr-only">Actions</span>
@@ -169,20 +169,22 @@ export function Files({
                 {files.map((f) => (
                   <tr key={f.id}>
                     <th scope="row">
-                      {f.readonly ? (
-                        <code>{f.path}</code>
-                      ) : (
-                        <Link prefetch={false} href={`/projects/${id}/files/${f.id}`}>
+                      <span className="entry">
+                        {f.readonly ? (
                           <code>{f.path}</code>
-                        </Link>
-                      )}
+                        ) : (
+                          <Link prefetch={false} href={`/projects/${id}/files/${f.id}`}>
+                            <code>{f.path}</code>
+                          </Link>
+                        )}
+                      </span>
                     </th>
                     <td className="size">
                       {f.size < 1024 ? `${f.size} B` : `${Math.round(f.size / 1024)} KB`}
                     </td>
-                    <td>{note(f.path, f.readonly)}</td>
+                    <td className="about">{note(f.path, f.readonly)}</td>
                     <td className="actions">
-                      {f.path === project.root && 'Root file '}
+                      {f.path === project.root && <span className="caps">Root file </span>}
                       {canWrite && f.path !== project.root && !f.readonly && TEX.test(f.path) && (
                         <form action={rootAction.bind(null, id, f.id)} className="inline">
                           <Once type="submit" aria-label={`Make root file ${f.path}`}>
@@ -238,7 +240,7 @@ export function Files({
       )}
       {report && (
         <>
-          <h2>Import report</h2>
+          <h2 className="sub">Import report</h2>
           <ul className="report">
             <li>{summarizeImport(report)}</li>
             {report.notes.map((n) => (
@@ -315,6 +317,6 @@ export function Files({
           </ul>
         </>
       )}
-    </>
+    </div>
   );
 }

@@ -72,7 +72,7 @@ export function Bibliography({
   return (
     <>
       {show && (
-        <>
+        <div className="matter wide">
           <h2 id="bibliography" tabIndex={-1}>
             Bibliography
           </h2>
@@ -123,7 +123,7 @@ export function Bibliography({
               </p>
               {listedEntries.length > 0 && (
                 <Wide label="Table of references">
-                  <table>
+                  <table className="booktabs">
                     <thead>
                       <tr>
                         <th scope="col">Entry</th>
@@ -284,7 +284,7 @@ export function Bibliography({
               )}
             </>
           )}
-        </>
+        </div>
       )}
     </>
   );

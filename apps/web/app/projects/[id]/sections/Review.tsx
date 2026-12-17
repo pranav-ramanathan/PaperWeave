@@ -21,7 +21,7 @@ export function Review({
   return (
     <>
       {show && (
-        <>
+        <div className="part">
           <h2 id="review" tabIndex={-1}>
             Review
           </h2>
@@ -59,7 +59,7 @@ export function Review({
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </>
   );
