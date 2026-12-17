@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ORIGIN, emailedLink, person, run } from './helpers';
+import { ORIGIN, emailedLink, person, run, signInByEmail } from './helpers';
 
 const FIRST = 'correct horse battery';
 const SECOND = 'staple gun and paper';
@@ -37,11 +37,25 @@ test('a password account is made, confirmed from the email, signed in to, and it
   await signIn(page, email, FIRST);
   await expect(page.locator('main [role=alert]')).toContainText('Confirm your email address first');
 
-  // The emailed page changes nothing until its button is pressed; then the person is signed in
-  // and sent where they were going.
-  await page.goto(await emailedLink(email, '/sign-up/confirm'));
+  // The emailed page changes nothing until its button is pressed, and the button asks for the
+  // password chosen at sign-up. A wrong one confirms nothing: the password still cannot sign in.
+  const link = await emailedLink(email, '/sign-up/confirm');
+  await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Confirm your email address' })).toBeVisible();
   await expect(page.locator('#who')).toContainText(`${email[0]}…@example.org`);
+  const chosen = page.getByLabel('Password', { exact: true });
+  await expect(chosen).toHaveAttribute('required', '');
+  await chosen.fill('not what was chosen');
+  await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('nothing is confirmed');
+  await expect(page).toHaveURL(/\/sign-up\/confirm\?/);
+  const elsewhere = (await person(browser, 'password-unconfirmed')).page;
+  await signIn(elsewhere, email, FIRST);
+  await expect(elsewhere.locator('main [role=alert]')).toContainText(
+    'Confirm your email address first',
+  );
+  // With the right one the person is signed in and sent where they were going.
+  await chosen.fill(FIRST);
   await page.getByRole('button', { name: 'Confirm and sign in' }).click();
   await expect(page).toHaveURL(`${ORIGIN}/projects?from=sign-up`);
   await expect(page.getByRole('heading', { name: 'Your papers' })).toBeVisible();
@@ -97,4 +111,34 @@ test('signing up with an address that has no invitation looks the same and makes
   await expect(page.getByRole('status')).toContainText(email);
   await signIn(page, email, FIRST);
   await expect(page.locator('main [role=alert]')).toContainText('do not match');
+});
+
+test('a password someone else set on an address never works once its owner signs in by link', async ({
+  browser,
+}) => {
+  const stranger = await person(browser, 'password-stranger');
+  const email = `prehijack-${run}@example.org`;
+  // A stranger signs up with an address that is not theirs.
+  await stranger.page.goto('/sign-up');
+  await stranger.page.getByLabel('Name', { exact: true }).fill('Not The Owner');
+  await stranger.page.getByLabel('Email address').fill(email);
+  await stranger.page.getByLabel('Password', { exact: true }).fill(FIRST);
+  await stranger.page.getByRole('button', { name: 'Create account' }).click();
+  await expect(stranger.page.getByRole('status')).toContainText('Check your email');
+
+  // The owner opens the email. Without the password the page confirms nothing.
+  const owner = (await person(browser, 'password-owner')).page;
+  await owner.goto(await emailedLink(email, '/sign-up/confirm'));
+  await owner.getByLabel('Password', { exact: true }).fill('the owner has no idea');
+  await owner.getByRole('button', { name: 'Confirm and sign in' }).click();
+  await expect(owner.locator('main [role=alert]')).toContainText('nothing is confirmed');
+
+  // The owner signs in with a sign-in link instead, and never sets a password.
+  await owner.goto('/sign-in');
+  await signInByEmail(owner, email);
+  await expect(owner.getByRole('heading', { name: 'Your papers' })).toBeVisible();
+
+  // The stranger's password does not sign in.
+  await signIn(stranger.page, email, FIRST);
+  await expect(stranger.page.locator('main [role=alert]')).toContainText('do not match');
 });

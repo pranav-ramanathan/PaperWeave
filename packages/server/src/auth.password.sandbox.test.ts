@@ -1,7 +1,13 @@
 // Needs the services in infra/compose.yaml. Run: pnpm test:sandbox
 import { createHash } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { PASSWORD_REFUSED, PASSWORD_TRIES, confirmationAddress, createAuth } from './auth.ts';
+import {
+  PASSWORD_REFUSED,
+  PASSWORD_TRIES,
+  confirmSignUp,
+  confirmationAddress,
+  createAuth,
+} from './auth.ts';
 import { TEST_ENV, testDb } from './testing.ts';
 
 let t: Awaited<ReturnType<typeof testDb>>;
@@ -38,6 +44,15 @@ function service(env: Record<string, string> = {}) {
     mail,
     post,
     to: (email: string) => mail.filter((m) => m.to === email),
+    /** What the confirm page's button does, with the link from the sign-up email. */
+    confirm: (email: string, password = PASSWORD) =>
+      confirmSignUp(
+        auth,
+        t.pool,
+        linkIn(mail.find((m) => m.to === email)!).searchParams.get('token')!,
+        password,
+        new Headers(),
+      ),
     signUp: (email: string, password = PASSWORD, name = 'A Reader') =>
       post('/sign-up/email', { name, email, password, callbackURL: '/projects' }),
     signIn: (email: string, password = PASSWORD) => post('/sign-in/email', { email, password }),
@@ -120,22 +135,66 @@ test('a password account cannot be used until its address is confirmed, and the 
   ).toBe(404);
   expect(await users(email)).toEqual([{ verified: false }]);
 
-  // What the confirm page's button does: the address is confirmed and the person is signed in.
-  const confirmed = await s.auth.api.verifyEmail({
-    query: { token },
-    headers: new Headers(),
-    returnHeaders: true,
-  });
-  expect(confirmed.headers.getSetCookie().join()).toContain('session_token=');
+  // What the confirm page's button does, with the password: the address is confirmed and the
+  // person is signed in.
+  const confirmed = await s.confirm(email);
+  expect(confirmed).toBeInstanceOf(Headers);
+  expect((confirmed as Headers).getSetCookie().join()).toContain('session_token=');
   expect(await users(email)).toEqual([{ verified: true }]);
   const signedIn = await s.signIn(email);
   expect(signedIn.status).toBe(200);
   expect(session(signedIn)).toBe(true);
   expect((await s.signIn(email, 'not the password')).status).toBe(401);
-  // A token that is not the service's own confirms nothing.
-  await expect(
-    s.auth.api.verifyEmail({ query: { token: token.slice(0, -2) + 'xx' }, headers: new Headers() }),
-  ).rejects.toThrow();
+  // A token that is not the service's own confirms nothing, whatever the password.
+  await s.signUp('forged@example.org');
+  expect(
+    await confirmSignUp(s.auth, t.pool, token.slice(0, -2) + 'xx', PASSWORD, new Headers()),
+  ).toBe('invalid');
+  const [head, , tail] = token.split('.');
+  const forged = [
+    head,
+    Buffer.from(JSON.stringify({ email: 'forged@example.org' })).toString('base64url'),
+    tail,
+  ].join('.');
+  expect(await confirmSignUp(s.auth, t.pool, forged, PASSWORD, new Headers())).toBe('invalid');
+  expect(await users('forged@example.org')).toEqual([{ verified: false }]);
+});
+
+test('the emailed link confirms nothing without the password the account was made with', async () => {
+  const s = service();
+  const email = 'owner@example.org';
+  // A stranger signs up with an address that is not theirs, and a password they chose.
+  await s.signUp(email, 'the stranger knows this');
+  // The owner of the address has the email, and not the password: pressing the button with
+  // none, or with a guess, confirms nothing and starts no session.
+  expect(await s.confirm(email, '')).toBe('wrong');
+  expect(await s.confirm(email, 'the owner guesses')).toBe('wrong');
+  expect(await users(email)).toEqual([{ verified: false }]);
+  const refused = await s.signIn(email, 'the stranger knows this');
+  expect(refused.status).toBe(403);
+  expect(session(refused)).toBe(false);
+
+  // The owner then only ever uses a sign-in link. The stranger's password never signs in, and
+  // the old confirmation link is no use to anyone.
+  await t.signIn(email);
+  expect(await users(email)).toEqual([{ verified: true }]);
+  expect((await s.signIn(email, 'the stranger knows this')).status).toBe(401);
+  expect(await s.confirm(email, 'the stranger knows this')).toBe('invalid');
+  expect((await s.signIn(email, 'the stranger knows this')).status).toBe(401);
+});
+
+test('wrong passwords at the confirm page count toward the hold, which then refuses the right one', async () => {
+  const s = service();
+  const email = 'confirm-guessed@example.org';
+  await s.signUp(email);
+  for (let i = 0; i < PASSWORD_TRIES; i++)
+    expect(await s.confirm(email, `guess ${i}`)).toBe('wrong');
+  expect(await s.confirm(email)).toBe('held');
+  expect((await s.signIn(email)).status).toBe(429);
+  expect(await users(email)).toEqual([{ verified: false }]);
+  await t.pool.query("update sign_in_links set sent_at = sent_at - interval '16 minutes'");
+  expect(await s.confirm(email)).toBeInstanceOf(Headers);
+  expect(await users(email)).toEqual([{ verified: true }]);
 });
 
 test('a password shorter than ten characters is refused, at sign-up and at reset', async () => {
@@ -248,10 +307,7 @@ test('ten wrong passwords for an address hold up the next, right or wrong, and n
   const s = service();
   const email = 'guessed@example.org';
   await s.signUp(email);
-  await s.auth.api.verifyEmail({
-    query: { token: linkIn(s.to(email)[0]).searchParams.get('token')! },
-    headers: new Headers(),
-  });
+  expect(await s.confirm(email)).toBeInstanceOf(Headers);
   for (let i = 0; i < PASSWORD_TRIES; i++)
     expect((await s.signIn(email, `wrong guess ${i}`)).status).toBe(401);
   const held = await s.signIn(email);

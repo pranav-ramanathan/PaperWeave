@@ -2,6 +2,7 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { parseSetCookieHeader, toCookieOptions } from 'better-auth/cookies';
+import { verifyJWT } from 'better-auth/crypto';
 import { emailOTP, haveIBeenPwned, magicLink } from 'better-auth/plugins';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -184,9 +185,7 @@ export const authOptions = (
           error.statusCode === 401 &&
           typeof ctx.body?.email === 'string'
         )
-          await pool.query('insert into sign_in_links (email_hash, waitlisted) values ($1, true)', [
-            addressHash(`password ${ctx.body.email}`),
-          ]);
+          await countWrongPassword(pool, ctx.body.email);
         // One answer for an account made, an address that has one already and an address that may
         // not join: the library's own answers differ in the name as stored and in the fields.
         if (ctx.path === '/sign-up/email' && !isAPIError(error))
@@ -285,13 +284,13 @@ export const authOptions = (
           'sign-up',
           user.email,
           'Confirm your email address for PaperWeave',
-          `To finish creating your PaperWeave account, go to this page and press "Confirm and sign in":\n\n${confirmUrl(base, token, url, '/sign-up/confirm')}\n\nThe link expires in an hour. If you did not ask for it, ignore this email.`,
+          `To finish creating your PaperWeave account, go to this page and enter the password you chose:\n\n${confirmUrl(base, token, url, '/sign-up/confirm')}\n\nThe link expires in an hour. If you did not create an account, ignore this email: without the password, the link confirms nothing.`,
         );
       },
     },
     // The library's own links act on a plain GET: signing in, and confirming an address. Neither
     // is reachable through the handler; the confirm pages' actions call `magicLinkVerify` and
-    // `verifyEmail` directly. A confirmation is asked for again by resetting the password.
+    // `confirmSignUp` directly. A confirmation is asked for again by resetting the password.
     // Only the combined email can issue a code. The other OTP flows are unused.
     disabledPaths: [
       '/magic-link/verify',
@@ -460,6 +459,49 @@ const passwordTries = async (pool: pg.Pool, email: string) =>
       )
     ).rows[0].n,
   );
+
+const countWrongPassword = (pool: pg.Pool, email: string) =>
+  pool.query('insert into sign_in_links (email_hash, waitlisted) values ($1, true)', [
+    addressHash(`password ${email}`),
+  ]);
+
+/**
+ * Confirm the address of a password account and start a session: what the button on the page in
+ * the sign-up email does. It takes the emailed link and the password chosen at sign-up, both.
+ * Anyone can sign up with an address that is not theirs; if the link alone confirmed it, its
+ * owner pressing the button would make a stranger's password work. With the password asked for,
+ * only whoever chose it and can read the address's mail can confirm.
+ *
+ * 'invalid': the link is not the service's own, has expired, or is for an account with no
+ * password (its owner signed in by link since, which removed it). 'wrong': not the password;
+ * nothing is confirmed, and it counts as a wrong password at sign-in does. 'held': too many of
+ * those, so the password was not looked at.
+ */
+export async function confirmSignUp(
+  auth: Auth,
+  pool: pg.Pool,
+  token: string,
+  password: string,
+  headers: Headers,
+): Promise<Headers | 'invalid' | 'wrong' | 'held'> {
+  const context = await auth.$context;
+  // The signature first: without the emailed link, no password is looked at.
+  const email = (await verifyJWT<{ email?: unknown }>(token, context.secret))?.email;
+  if (typeof email !== 'string') return 'invalid';
+  if ((await passwordTries(pool, email)) >= PASSWORD_TRIES) return 'held';
+  const found = await context.internalAdapter.findUserByEmail(email, { includeAccounts: true });
+  const hash = found?.accounts.find((a) => a.providerId === 'credential')?.password;
+  if (!hash) return 'invalid';
+  if (!(await context.password.verify({ hash, password }))) {
+    await countWrongPassword(pool, email);
+    return 'wrong';
+  }
+  try {
+    return (await auth.api.verifyEmail({ query: { token }, headers, returnHeaders: true })).headers;
+  } catch {
+    return 'invalid';
+  }
+}
 
 /** Take the newest sign-in link off the record for an address: it was not sent after all. */
 export async function forgetSignInLink(pool: pg.Pool, email: string): Promise<void> {
