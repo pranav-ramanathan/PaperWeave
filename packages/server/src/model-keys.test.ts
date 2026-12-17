@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Db } from './db.ts';
+import { resolveProvider } from './model-provider.ts';
 import { getKey, redactModelError, saveKey } from './model-keys.ts';
 
 const apiKey = 'sk-ant-test_only-4321';
@@ -81,4 +82,14 @@ test('redacts every supported key prefix from error text', () => {
   expect(redactModelError('key sk-x_1, sk-ant-test-X_Y / sk-or-v1-more')).toBe(
     'key [redacted], [redacted] / [redacted]',
   );
+});
+
+test('a deployment can pay only when explicitly enabled and configured', async () => {
+  const db = { query: vi.fn().mockResolvedValue({ rows: [] }) } as Db;
+  vi.stubEnv('ANTHROPIC_API_KEY', undefined);
+  expect(await resolveProvider(db, 'alice', 'anthropic')).toBeNull();
+  vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-deployment');
+  expect(await resolveProvider(db, 'alice', '')).toBeNull();
+  expect((await resolveProvider(db, 'alice', 'anthropic'))?.source).toBe('paperweave');
+  expect(request).not.toHaveBeenCalled();
 });

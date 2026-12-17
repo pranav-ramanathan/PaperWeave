@@ -1,6 +1,7 @@
 // Needs the services in infra/compose.yaml. Run: pnpm test:sandbox
 // No model is asked anything here: the answer is supplied by the test.
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
 import { readZip, writeZip } from './archive.ts';
 import { blobStore } from './blobs.ts';
@@ -9,6 +10,7 @@ import { type Ask, MAX_PASSAGE, reviewPassage } from './critique.ts';
 import { setLanguageSettings } from './grammar.ts';
 import { exportZip, importZip, listFiles } from './import.ts';
 import { acceptInvitation, invite, modelProcessing, setModelProcessing } from './projects.ts';
+import { deleteKey, saveKey } from './model-keys.ts';
 import { listProposals } from './proposals.ts';
 import { cutRevision } from './revisions.ts';
 import { startVersion } from './versions.ts';
@@ -275,4 +277,55 @@ test('a paper with no versions counts its own reviews alone, as before', async (
   expect(await go(p.id, p.file)).toBe('conflict');
   // Another paper of the same person has its own hour.
   expect(await go(other.id, other.file)).toBe('ok');
+});
+
+test('a review uses the reviewer’s own Anthropic key and records usage', async () => {
+  const p = await paper();
+  await setModelProcessing(t.pool, users.owner.id, p.id, true);
+  const at = await ends(p.file, PASSAGE);
+  const reviewer = users.reviewer.id;
+  const apiKey = 'sk-ant-fixture-reviewer';
+  const request = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response())
+    .mockResolvedValueOnce(
+      Response.json({
+        id: 'msg_fixture',
+        type: 'message',
+        role: 'assistant',
+        model: 'actual-model',
+        content: [{ type: 'text', text: JSON.stringify({ suggestions: [], questions: [] }) }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 101, output_tokens: 8 },
+      }),
+    );
+  vi.stubEnv('MODEL_KEYS_KEK', randomBytes(32).toString('base64'));
+  vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-deployment');
+  vi.stubGlobal('fetch', request);
+  try {
+    await saveKey(t.pool, reviewer, 'anthropic', apiKey);
+    const result = await reviewPassage(t.pool, store, reviewer, p.id, p.file, at, { provider: '' });
+    expect(result).toEqual({ proposed: 0, asked: 0, left: 0 });
+    const [, init] = request.mock.calls[1];
+    expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${apiKey}`);
+    expect(String(init?.body)).toContain('suggestions');
+    expect(String(init?.body)).not.toContain(SECRET);
+    const usage = await t.pool.query(
+      'select user_id, provider, model, input_tokens, output_tokens from model_requests where project_id=$1',
+      [p.id],
+    );
+    expect(usage.rows).toEqual([
+      {
+        user_id: reviewer,
+        provider: 'anthropic',
+        model: 'actual-model',
+        input_tokens: 101,
+        output_tokens: 8,
+      },
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    await deleteKey(t.pool, reviewer, 'anthropic');
+  }
 });

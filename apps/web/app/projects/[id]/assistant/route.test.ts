@@ -150,3 +150,10 @@ test('maps AppError to status with error message and code', async () => {
     code: 'invalid_input',
   });
 });
+
+test('redacts model credentials from error messages', async () => {
+  mocks.askAssistant.mockRejectedValue(new AppError('unavailable', 'Rejected sk-or-v1-example.'));
+  const result = await post({ prompt: 'Help' });
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ error: 'Rejected [redacted].', code: 'unavailable' });
+});
