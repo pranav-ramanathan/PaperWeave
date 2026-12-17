@@ -238,11 +238,6 @@
   }
 }
 
-/* The foot margin of a long slip stays inside the desk, so no band of the page shows under it. */
-:root .desk:has(> .form-sheet > .account) {
-  display: flow-root;
-}
-
 /*
  * The account: a sheet with its matters one under another, each under its heading. Your name is a
  * blank with its save at the end of the rule; leaving is last, and its action is red letters in a
